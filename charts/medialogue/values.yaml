@@ -1,0 +1,30 @@
+replicaCount: 1
+
+image:
+  repository: nandanjp/medialogue
+  # Rewritten by CI on every push to main. Must stay an immutable sha- tag.
+  tag: sha-pending
+  pullPolicy: IfNotPresent
+
+service:
+  port: 8080
+
+ingress:
+  # Single-level: the Cloudflare wildcard matches one label.
+  host: medialogue.nandan-hl.dev
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 64Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+
+rollout:
+  # How long the new pod must hold Ready before the old one is retired.
+  minReadySeconds: 10
+  progressDeadlineSeconds: 180
+  revisionHistoryLimit: 5
+  # Must exceed the drain plus shutdown budget in the application.
+  terminationGracePeriodSeconds: 30
