@@ -63,6 +63,23 @@ Cluster commands run on the node (`ssh homelab`); the dev machine has no kubecon
    Then push a commit to `main` that touches no chart or docs path and watch that
    value change with no manual step. Step 2 is done when it does.
 
+7. **Database secret** (roadmap step 3), **before that PR merges** — otherwise the new
+   pod's init container cannot start, the rollout stalls, and the old pod keeps
+   serving until the secret exists. The password appears twice, alone for Postgres
+   and inside the URL the migrator reads, because a chart cannot compose a secret
+   into another env var.
+
+   ```sh
+   ssh homelab 'PG_PASSWORD="$(openssl rand -base64 32 | tr -d "/+=" | head -c 40)" && \
+     kubectl -n medialogue create secret generic medialogue \
+       --from-literal=postgres-password="$PG_PASSWORD" \
+       --from-literal=database-url="postgres://medialogue:${PG_PASSWORD}@medialogue-postgres:5432/medialogue"'
+   ```
+
+   Later keys are added with `kubectl -n medialogue patch secret medialogue -p
+   '{"stringData":{"key":"value"}}'` and a `rollout restart`; `create` fails on an
+   existing secret, and `create --dry-run | apply` drops every other key.
+
 ## Rollback
 
 Revert the `deploy: pin` commit on `main`. It touches only the chart, so no image is
@@ -74,3 +91,5 @@ on Docker Hub.
 Filled in as the steps above are performed, including what failed.
 
 - 2026-12-03 — `DOCKERHUB_TOKEN` already present on the repo (step 1).
+- 2026-12-03 — Deploy key, Application and webhook applied by the owner. First deploy
+  `sha-4dd2c3f`, read back off `https://medialogue.nandan-hl.dev/health`; ready 200.

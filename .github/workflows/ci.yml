@@ -12,6 +12,22 @@ jobs:
   check:
     name: Test, Lint & Build
     runs-on: ubuntu-latest
+    # Database tests skip without DATABASE_URL locally; here they must run.
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: medialogue
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: medialogue
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U medialogue"
+          --health-interval 2s
+          --health-timeout 2s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgres://medialogue:ci@localhost:5432/medialogue
     steps:
       - uses: actions/checkout@v4
 
@@ -23,6 +39,8 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      # Fails if the schema has changes no migration captures.
+      - run: npx drizzle-kit check && npx drizzle-kit generate --name ci-drift && test -z "$(git status --porcelain -- drizzle)"
       - run: helm lint charts/medialogue
 
       - uses: docker/setup-buildx-action@v3

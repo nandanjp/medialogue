@@ -15,7 +15,11 @@ An init container runs `dist/migrate.js` with only `DATABASE_URL`, as in
 queue and the later ones find nothing to do.
 
 ## Consequences
-- Safe at any replica count, at the cost of one extra statement.
+- Safe at any replica count, at the cost of one extra statement. **Verified, not
+  assumed:** three of Drizzle's migrators started together on an empty database
+  without the lock left two failed (`duplicate key value violates unique constraint
+  "pg_namespace_nspname_index"` — both raced to create the `drizzle` schema). With
+  the lock all three succeed; `test/migrations.test.ts` keeps it that way.
 - **Every migration must be backward compatible for the length of a rollout**: the old
   pod serves against the new schema while the new pod starts. Expand, deploy, then
   contract. This is the most likely way to cause an outage.
