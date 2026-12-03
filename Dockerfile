@@ -20,5 +20,8 @@ WORKDIR /app
 ENV NODE_ENV=production
 # Dependencies are inlined by esbuild, so there is no node_modules in the image.
 COPY --from=build /app/dist ./dist
+# Migrations are SQL read at runtime by the init container, so unlike code they
+# cannot be bundled. .dockerignore must never exclude them.
+COPY --from=build /app/drizzle ./drizzle
 EXPOSE 8080
 CMD ["dist/server.js"]

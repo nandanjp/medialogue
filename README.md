@@ -12,12 +12,12 @@ work.
 
 - [x] **1 — Walking skeleton.** Hono on Node with `/health` and nothing else. Boots
       with no environment, no required configuration.
-- [ ] **2 — CI/CD and infra.** Helm chart, Argo CD Application, image build that
+- [x] **2 — CI/CD and infra.** Helm chart, Argo CD Application, image build that
       pins its own tag. Adds probes, graceful shutdown and the rollout strategy.
       Proven by pushing a commit and reading the SHA back off `/health`.
-- [ ] **3 — Postgres and migrations.** In-cluster Postgres, Drizzle, the migration
-      init container holding an advisory lock (ADR-0007). Readiness checks the
-      database. No tables beyond what proves the path.
+- [x] **3 — Postgres and migrations.** In-cluster Postgres, Drizzle, the migration
+      init container holding an advisory lock (ADR-0007), and database tests in CI.
+      One table, `users`, to prove the path; the app itself connects from step 4.
 - [ ] **4 — Sign in with Google.** OIDC authorization-code flow with PKCE, `users`
       and `sessions` tables, sign-out, sign-out-everywhere, the auth middleware and
       the cross-user isolation test harness every later route uses (ADR-0005). The
@@ -48,8 +48,10 @@ work.
 | --- | --- | --- |
 | `PORT` | no, `8080` | Listen port |
 | `BUILD_VERSION` | no | Baked in at build time; reported by `/health` |
+| `DATABASE_URL` | migrator: yes | Postgres connection string; read by `dist/migrate.js` |
+| `MIGRATIONS_DIR` | no, `./drizzle` | Where the migration SQL is |
 
-Later steps add `DATABASE_URL` (3), `PUBLIC_ORIGIN`, `GOOGLE_CLIENT_ID`,
+Later steps add `PUBLIC_ORIGIN`, `GOOGLE_CLIENT_ID`,
 `GOOGLE_CLIENT_SECRET` (4), `TMDB_READ_TOKEN` (5) and `IMAGES_DIR` (8) — each
 documented here as it lands.
 
@@ -82,6 +84,18 @@ docker build --platform linux/amd64 --target production -t medialogue:local .
 npm test
 npm run typecheck
 ```
+
+Database tests skip without `DATABASE_URL`; CI always runs them. Locally:
+
+```bash
+docker run -d --name medialogue-pg -p 5432:5432 -e POSTGRES_USER=medialogue \
+  -e POSTGRES_PASSWORD=dev -e POSTGRES_DB=medialogue postgres:18-alpine
+export DATABASE_URL=postgres://medialogue:dev@localhost:5432/medialogue
+npm test
+```
+
+A schema change needs its migration: `npx drizzle-kit generate --name <what>`. CI fails
+when the schema and `drizzle/` disagree.
 
 ## Deployment
 

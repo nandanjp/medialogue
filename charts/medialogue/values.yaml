@@ -13,6 +13,34 @@ ingress:
   # Single-level: the Cloudflare wildcard matches one label.
   host: medialogue.nandan-hl.dev
 
+# Created out of band, never committed. See DEPLOY.md.
+secrets:
+  existingSecret: medialogue
+  keys:
+    postgresPassword: postgres-password
+    databaseUrl: database-url
+
+# In-cluster Postgres for the homelab. Off for a managed database, in which case
+# database-url points at it instead (ADR-0004).
+postgres:
+  enabled: true
+  image: postgres:18-alpine
+  database: medialogue
+  user: medialogue
+  # The alpine image runs as uid 70, unlike the Debian variant's 999. fsGroup
+  # must match, or the PVC mounts unwritable.
+  uid: 70
+  storage:
+    size: 10Gi
+    # Empty means the cluster default (local-path on k3s).
+    className: ""
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+
 resources:
   requests:
     cpu: 10m

@@ -10,3 +10,17 @@ export const PORT = Number(process.env.PORT ?? 8080);
 
 /** Replaced at bundle time by scripts/build-server.mjs, so the artifact is self-describing. */
 export const BUILD_VERSION = process.env.BUILD_VERSION ?? "dev";
+
+function requireEnv(name: string): string {
+  const value = process.env[name];
+  if (value === undefined || value === "") {
+    throw new Error(`${name} is required but was not set`);
+  }
+  return value;
+}
+
+/** Read at point of use, so code that needs no database boots without one. */
+export const databaseUrl = (): string => requireEnv("DATABASE_URL");
+
+/** Where the generated SQL lives in the image. */
+export const migrationsDir = (): string => process.env.MIGRATIONS_DIR ?? "./drizzle";
