@@ -58,6 +58,8 @@ documented here as it lands.
 | Method | Path            |
 | ------ | --------------- |
 | GET    | `/health`       |
+| GET    | `/health/live`  |
+| GET    | `/health/ready` |
 
 ## Local development
 
@@ -65,6 +67,13 @@ documented here as it lands.
 npm install
 npm run dev
 curl localhost:8080/health
+```
+
+The production bundle and image:
+
+```bash
+npm run build && npm start
+docker build --platform linux/amd64 --target production -t medialogue:local .
 ```
 
 ## Testing

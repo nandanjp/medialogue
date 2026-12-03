@@ -1,0 +1,6 @@
+apiVersion: v2
+name: medialogue
+description: A catalogue of the shows and films you watch, with rich reviews
+type: application
+# Bump when the templates change, not when the app does.
+version: 0.1.0
