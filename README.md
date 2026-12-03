@@ -1,0 +1,94 @@
+# medialogue
+
+A catalogue of the shows and films you watch — a watchlist with progress, and rich
+reviews written as documents. Multi-user, signed in with Google. Runs on a
+single-node k3s homelab, delivered continuously by Argo CD.
+
+## Roadmap
+
+Built lean, one deployable step at a time. The delivery pipeline comes before the
+features, so everything after step 2 lands through a mechanism already proven to
+work.
+
+- [ ] **1 — Walking skeleton.** Hono on Node with `/health` and nothing else. Boots
+      with no environment, no required configuration.
+- [ ] **2 — CI/CD and infra.** Helm chart, Argo CD Application, image build that
+      pins its own tag. Adds probes, graceful shutdown and the rollout strategy.
+      Proven by pushing a commit and reading the SHA back off `/health`.
+- [ ] **3 — Postgres and migrations.** In-cluster Postgres, Drizzle, the migration
+      init container holding an advisory lock (ADR-0007). Readiness checks the
+      database. No tables beyond what proves the path.
+- [ ] **4 — Sign in with Google.** OIDC authorization-code flow with PKCE, `users`
+      and `sessions` tables, sign-out, sign-out-everywhere, the auth middleware and
+      the cross-user isolation test harness every later route uses (ADR-0005). The
+      SPA arrives here with the kit (ADR-0009): a sign-in screen and an empty
+      signed-in shell.
+- [ ] **5 — Catalogue.** TMDB search and a title page (overview, seasons, poster),
+      read through a Postgres cache (ADR-0006). Attribution in the footer.
+- [ ] **6 — Library.** Add a title with a status — plan to watch, watching,
+      completed, on hold, dropped — and episode progress for shows. The library
+      page, grouped by status, with start and finish dates kept automatically.
+- [ ] **7 — Reviews.** A review per title and optionally per season: rating,
+      one-line verdict and a block-document body — text, headings, lists, to-dos,
+      quotes, dividers, spoilers, video and link blocks, and image blocks that
+      take a web link (ADR-0008). Private by default. The reviews page lists yours.
+- [ ] **8 — Uploaded images.** The image volume, browser-side resizing, upload and
+      authorised serving, the per-user quota and the orphan sweep (ADR-0010).
+      Image blocks take uploads; a review gains a header image, uploaded or one of
+      the title's TMDB backdrops.
+- [ ] **9 — Public reviews.** Make a review public; a public, signed-out page for
+      it and a public profile listing a user's public reviews. Account deletion and
+      off-node backups of Postgres and the image volume land here, before anyone
+      else is invited.
+- [ ] **10 — Discovery.** To be designed when we get here.
+
+## Configuration
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `PORT` | no, `8080` | Listen port |
+| `BUILD_VERSION` | no | Baked in at build time; reported by `/health` |
+
+Later steps add `DATABASE_URL` (3), `PUBLIC_ORIGIN`, `GOOGLE_CLIENT_ID`,
+`GOOGLE_CLIENT_SECRET` (4), `TMDB_READ_TOKEN` (5) and `IMAGES_DIR` (8) — each
+documented here as it lands.
+
+## Endpoints
+
+| Method | Path            |
+| ------ | --------------- |
+| GET    | `/health`       |
+
+## Local development
+
+```bash
+npm install
+npm run dev
+curl localhost:8080/health
+```
+
+## Testing
+
+```bash
+npm test
+npm run typecheck
+```
+
+## Deployment
+
+Push to `main`. CI builds an immutable `sha-` tagged image and commits that tag into
+the chart; Argo CD syncs it and Kubernetes rolls it out behind readiness probes.
+Nothing is deployed by hand.
+
+`/health` reports the build it was compiled from, so a deploy is observable:
+
+```bash
+curl -s https://medialogue.nandan-hl.dev/health
+# {"status":"ok","version":"sha-a1b2c3d"}
+```
+
+Bootstrap and rollback are in [`DEPLOY.md`](./DEPLOY.md). Conventions live in
+[`CLAUDE.md`](./CLAUDE.md); architecture in [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md).
+
+Film and TV data from [TMDB](https://www.themoviedb.org). This product uses the TMDB
+API but is not endorsed or certified by TMDB.
