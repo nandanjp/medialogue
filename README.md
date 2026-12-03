@@ -10,7 +10,7 @@ Built lean, one deployable step at a time. The delivery pipeline comes before th
 features, so everything after step 2 lands through a mechanism already proven to
 work.
 
-- [ ] **1 — Walking skeleton.** Hono on Node with `/health` and nothing else. Boots
+- [x] **1 — Walking skeleton.** Hono on Node with `/health` and nothing else. Boots
       with no environment, no required configuration.
 - [ ] **2 — CI/CD and infra.** Helm chart, Argo CD Application, image build that
       pins its own tag. Adds probes, graceful shutdown and the rollout strategy.
