@@ -80,6 +80,21 @@ Cluster commands run on the node (`ssh homelab`); the dev machine has no kubecon
    '{"stringData":{"key":"value"}}'` and a `rollout restart`; `create` fails on an
    existing secret, and `create --dry-run | apply` drops every other key.
 
+8. **Google sign-in** (roadmap step 4), before that PR merges, or the new pod cannot
+   start. In the Google Cloud console's OAuth web client, the redirect URIs are
+   `https://medialogue.nandan-hl.dev/api/auth/google/callback` and
+   `http://localhost:5173/api/auth/google/callback`; no JavaScript origins. On the node:
+
+   ```bash
+   read -r -p "Client ID: " GID; read -rs -p "Client secret: " GSECRET; echo
+   printf '{"stringData":{"google-client-id":"%s","google-client-secret":"%s"}}' "$GID" "$GSECRET" \
+     | kubectl -n medialogue patch secret medialogue --patch-file /dev/stdin
+   unset GID GSECRET
+   ```
+
+   The consent screen stays in Testing (100 listed test users) until it is published;
+   with only `openid email profile` publishing needs no verification review.
+
 ## Rollback
 
 Revert the `deploy: pin` commit on `main`. It touches only the chart, so no image is
@@ -93,3 +108,10 @@ Filled in as the steps above are performed, including what failed.
 - 2026-12-03 — `DOCKERHUB_TOKEN` already present on the repo (step 1).
 - 2026-12-03 — Deploy key, Application and webhook applied by the owner. First deploy
   `sha-4dd2c3f`, read back off `https://medialogue.nandan-hl.dev/health`; ready 200.
+- 2026-12-03 — Step 3 merged **before** the database secret existed. As predicted,
+  `medialogue-postgres-0` sat in `CreateContainerConfigError` (no `postgres-password`)
+  and the old pod kept serving `sha-4dd2c3f`. Once the owner created the secret the
+  rollout finished unaided: `sha-33eee13`. That also closed step 2's acceptance — a
+  merge changed `/health` with no manual deploy step.
+- 2026-12-03 — `google-client-id` and `google-client-secret` patched into the
+  `medialogue` secret ahead of step 4.
