@@ -11,9 +11,13 @@ export type ReviewSummary = {
   verdict: string;
   /** The opening words, never from inside a spoiler. */
   excerpt: string;
+  /** The picture across the top: an upload, or a still of the title from TMDB. */
+  header: Header;
   createdAt: string;
   updatedAt: string;
 };
+
+export type Header = { imageId: string } | { backdropPath: string } | null;
 
 export type Review = ReviewSummary & { blocks: Block[]; revision: number };
 

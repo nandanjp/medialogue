@@ -177,3 +177,16 @@ export async function details(kind: CatalogKind, externalId: number): Promise<Ti
     seasons: [],
   };
 }
+
+const imagesSchema = z.object({ backdrops: z.array(z.object({ file_path: z.string(), iso_639_1: z.string().nullish() })) });
+
+/**
+ * A title's stills for a review's header, in TMDB's order but with text-free
+ * ones first: a still with a title burnt into it fights the review's heading.
+ */
+export async function backdrops(kind: CatalogKind, externalId: number): Promise<string[]> {
+  const body = parse(imagesSchema, await tmdb(`/${kind}/${externalId}/images`, { include_image_language: "null,en" }), "images");
+  const textFree = body.backdrops.filter((b) => b.iso_639_1 == null);
+  const lettered = body.backdrops.filter((b) => b.iso_639_1 != null);
+  return [...textFree, ...lettered].slice(0, 24).map((b) => b.file_path);
+}

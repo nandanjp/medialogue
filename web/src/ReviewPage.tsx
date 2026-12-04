@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { MoreHorizontal, Trash2 } from "lucide-react";
+import { ImagePlus, MoreHorizontal, Trash2 } from "lucide-react";
 import { api } from "./api.ts";
 import { Link, navigate, titlePath, useCrumbs } from "./routing.ts";
 import type { CatalogKind, TitleDetail } from "../../src/catalog/shared.ts";
-import { MAX_VERDICT, type Review } from "../../src/reviews/shared.ts";
+import { MAX_VERDICT, type Header, type Review } from "../../src/reviews/shared.ts";
+import { Cover, CoverPicker } from "@/components/cover-picker.tsx";
 import { DocumentEditor } from "./editor/document-editor.tsx";
 import { Poster } from "@/components/poster.tsx";
 import { StarInput } from "@/components/stars.tsx";
@@ -19,6 +20,7 @@ export function ReviewPage({ kind, id, season }: { kind: CatalogKind; id: number
   const [title, setTitle] = useState<TitleDetail | null>(null);
   const [review, setReview] = useState<Review | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
+  const [choosingCover, setChoosingCover] = useState(false);
   const seasonName = season === null ? null : (title?.seasons.find((s) => s.number === season)?.name ?? `Season ${season}`);
   useCrumbs([{ label: "Reviews", href: "/reviews" }, { label: title === null ? "…" : seasonName === null ? title.name : `${title.name} · ${seasonName}` }]);
 
@@ -35,8 +37,12 @@ export function ReviewPage({ kind, id, season }: { kind: CatalogKind; id: number
   if (error !== null) return <p role="alert" className="text-danger">{error}</p>;
   if (title === null || review === undefined) return null;
 
+  const setHeader = (header: Header) => api.saveReviewDetails(kind, id, season, { header }).then(setReview);
+  const header = review?.header ?? null;
+
   return (
     <article>
+      <Cover header={header} onChange={() => setChoosingCover(true)} onRemove={() => void setHeader(null)} />
       <header className="flex items-end gap-5">
         <Link href={titlePath(kind, id)} className="shrink-0">
           <Poster path={title.posterPath} alt={`Poster for ${title.name}`} size="w185" className="w-20 shadow-md sm:w-24" />
@@ -53,8 +59,18 @@ export function ReviewPage({ kind, id, season }: { kind: CatalogKind; id: number
           </h1>
           {seasonName !== null && <p className="mt-1 text-lg text-ink-secondary">{seasonName}</p>}
         </div>
-        {review !== null && <ReviewMenu onDelete={() => api.deleteReview(kind, id, season).then(() => navigate(titlePath(kind, id)))} />}
+        <div className="flex gap-1 self-start">
+          {header === null && !choosingCover && (
+            <Button variant="ghost" size="sm" onClick={() => setChoosingCover(true)} className="text-ink-secondary">
+              <ImagePlus />
+              Add cover
+            </Button>
+          )}
+          {review !== null && <ReviewMenu onDelete={() => api.deleteReview(kind, id, season).then(() => navigate(titlePath(kind, id)))} />}
+        </div>
       </header>
+
+      {choosingCover && <CoverPicker kind={kind} id={id} onPick={setHeader} onClose={() => setChoosingCover(false)} />}
 
       <Details kind={kind} id={id} season={season} review={review} onSaved={setReview} />
 
@@ -69,7 +85,7 @@ function ReviewMenu({ onDelete }: { onDelete: () => void }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label="Review options" className="self-start text-ink-secondary">
+        <Button variant="ghost" size="icon-sm" aria-label="Review options" className="text-ink-secondary">
           <MoreHorizontal />
         </Button>
       </DropdownMenuTrigger>

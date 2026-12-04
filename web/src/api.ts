@@ -1,7 +1,7 @@
 import type { SessionUser } from "../../src/auth/account.ts";
 import type { CatalogKind, SearchPage, TitleDetail } from "../../src/catalog/shared.ts";
 import type { LibraryEntry, Progress, Status } from "../../src/library/shared.ts";
-import type { Review, ReviewSummary } from "../../src/reviews/shared.ts";
+import type { Header, Review, ReviewSummary } from "../../src/reviews/shared.ts";
 
 export type Account = SessionUser;
 
@@ -41,9 +41,10 @@ export const api = {
   watchedNext: (kind: CatalogKind, id: number) => request<LibraryEntry>("POST", `/api/library/${kind}/${id}/next`),
   removeEntry: (kind: CatalogKind, id: number) => request<void>("DELETE", `/api/library/${kind}/${id}`),
   reviews: () => request<ReviewSummary[]>("GET", "/api/reviews"),
+  backdrops: (kind: CatalogKind, id: number) => request<string[]>("GET", `/api/catalog/${kind}/${id}/backdrops`),
   reviewsOf: (kind: CatalogKind, id: number) => request<ReviewSummary[]>("GET", `/api/reviews/${kind}/${id}`),
   review: (kind: CatalogKind, id: number, season: number | null) => request<{ review: Review | null }>("GET", `/api/reviews/${kind}/${id}/review${seasonQuery(season)}`).then((r) => r.review),
-  saveReviewDetails: (kind: CatalogKind, id: number, season: number | null, details: { rating?: number | null; verdict?: string }) =>
+  saveReviewDetails: (kind: CatalogKind, id: number, season: number | null, details: { rating?: number | null; verdict?: string; header?: Header }) =>
     request<Review>("PATCH", `/api/reviews/${kind}/${id}/review${seasonQuery(season)}`, undefined, details),
   deleteReview: (kind: CatalogKind, id: number, season: number | null) => request<void>("DELETE", `/api/reviews/${kind}/${id}/review${seasonQuery(season)}`),
 };

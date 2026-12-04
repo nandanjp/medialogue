@@ -39,5 +39,11 @@ export const googleClientSecret = (): string => requireEnv("GOOGLE_CLIENT_SECRET
 /** TMDB's v4 read access token; sent only server-side, never to the browser (ADR-0006). */
 export const tmdbReadToken = (): string => requireEnv("TMDB_READ_TOKEN");
 
+/**
+ * Where uploaded image files are kept (ADR-0010). In the cluster this is the
+ * mounted volume; unset, it is a directory beside the code, for dev and tests.
+ */
+export const imagesDir = (): string => process.env.IMAGES_DIR ?? "./.data/images";
+
 /** Where the generated SQL lives in the image. */
 export const migrationsDir = (): string => process.env.MIGRATIONS_DIR ?? "./drizzle";

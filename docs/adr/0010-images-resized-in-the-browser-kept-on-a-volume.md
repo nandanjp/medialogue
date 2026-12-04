@@ -23,10 +23,12 @@ parts today.
   and under 1 MiB, and a thumbnail at most 400 px and under 64 KiB, plus the
   picture's aspect ratio so a page does not jump while it loads. EXIF is not read
   and the copies carry none.
-- **`POST /api/images`** takes both as a form with an `x-upload` header a cross-site
-  form cannot send, checks each starts like a JPEG and is under its cap, and writes
-  `<IMAGES_DIR>/<user_id>/<image_id>.jpg` and `.thumb.jpg`. A row in `images` records
-  owner, size and the review it belongs to, if any.
+- **`POST /api/images`** takes both as a form, checks each starts like a JPEG and is
+  under its cap, and writes `<IMAGES_DIR>/<user_id>/<image_id>.jpg` and `.thumb.jpg`
+  through `src/images/files.ts`, the only code that touches the bytes. A row in
+  `images` records owner, size, shape and the review it belongs to, if any.
+  *(Amended when built: no `x-upload` header. The Origin check every write already
+  passes (ADR-0005) refuses a cross-site form on its own.)*
 - **Reads go through the app and are authorised.** `GET /api/images/:id` (and
   `/thumb`) serves the file to its owner, or to anyone when it belongs to a public
   review. `Cache-Control: private, max-age=31536000, immutable`; an id never changes
@@ -35,8 +37,11 @@ parts today.
   - Saving a review attaches the images its body and header name, only if the saver
     owns them, and detaches any it no longer names.
   - An image unattached for 24 hours is deleted, row then files, swept on that
-    user's next upload. No worker.
-  - Deleting a review or an account deletes its images.
+    user's next upload. No worker. `unused_since` records when an image stopped
+    being used, falling back to when it was made.
+  - Deleting a review lets its images go to that sweep rather than deleting them
+    in the same request, so there is one path that removes files. Deleting an
+    account removes its directory (step 9).
 - **A quota of 250 MiB per user**, counted from `images`, checked on upload.
 - **A header image** is either an uploaded image or one of the title's TMDB
   backdrops, which costs no storage.
@@ -46,6 +51,9 @@ parts today.
   pinned to the node, `Retain`, declared in the chart as the siblings declare theirs,
   with `fsGroup` on the pod. Rollouts stay rolling: `ReadWriteOnce` binds a node,
   not a pod.
+
+Measured when built: a 5000 × 5000, 6 MB JPEG came out as a 125 KB display copy
+and a 16 KB thumbnail.
 
 ## Consequences
 - **The app is no longer stateless**, and ADR-0004's promise weakens: moving to the
@@ -57,6 +65,11 @@ parts today.
   were already owed before others are invited; they now cover both.
 - **Deletes are a row and two files.** A crash between them leaves orphan files, and
   nothing sweeps the directory itself.
+- **A header names an upload by id with no foreign key**, to avoid a cycle between
+  `reviews` and `images`. The sync keeps a header image attached, so the sweep
+  never takes it; if one went missing anyway, the cover shows "couldn't be loaded".
+- **A picture's file is read whole into memory to serve it.** At 1 MiB at most that
+  is fine; streaming would matter only for larger files.
 - **The directory must be made on the node by hand** before the release that adds it
   is merged, or the new pod waits for its volume.
 - **No original to go back to**; quality is the browser's resampling. A picture
