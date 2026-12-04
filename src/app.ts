@@ -4,6 +4,9 @@ import { authRoutes } from "./auth/routes.ts";
 import { catalogRoutes } from "./catalog/routes.ts";
 import { libraryRoutes } from "./library/routes.ts";
 import { imageRoutes } from "./images/routes.ts";
+import { profileRoutes } from "./people/routes.ts";
+import { publicRoutes } from "./public/routes.ts";
+import { previewHtml } from "./public/preview.ts";
 import { reviewRoutes } from "./reviews/routes.ts";
 import { BUILD_VERSION } from "./config.ts";
 import { headers, requireSession, sameOrigin, type AppEnv } from "./http/security.ts";
@@ -37,6 +40,8 @@ export function createApp(options: AppOptions = {}): Hono<AppEnv> {
   app.route("/api/library", libraryRoutes);
   app.route("/api/reviews", reviewRoutes);
   app.route("/api/images", imageRoutes);
+  app.route("/api/profile", profileRoutes);
+  app.route("/api/public", publicRoutes);
 
   // Ahead of the static handler, so an unknown API path answers as an API
   // rather than with the SPA's index.html and a 200.
@@ -44,6 +49,11 @@ export function createApp(options: AppOptions = {}): Hono<AppEnv> {
 
   if (options.staticRoot !== undefined) {
     const root = options.staticRoot;
+    // A public page's link preview has to be in the HTML itself: chat apps and
+    // search engines do not run the SPA (ADR-0003).
+    app.get("/:at{@[a-z0-9_]+}/:slug?", async (c) => {
+      return c.html(await previewHtml(root, c.req.param("at").slice(1), c.req.param("slug")));
+    });
     app.use("/*", serveStatic({ root }));
     // Client-side routing: anything not matched above is the SPA's.
     app.get("*", serveStatic({ path: `${root}/index.html` }));

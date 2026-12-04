@@ -1,7 +1,8 @@
 import type { SessionUser } from "../../src/auth/account.ts";
 import type { CatalogKind, SearchPage, TitleDetail } from "../../src/catalog/shared.ts";
 import type { LibraryEntry, Progress, Status } from "../../src/library/shared.ts";
-import type { Header, Review, ReviewSummary } from "../../src/reviews/shared.ts";
+import type { Header, Review, ReviewSummary, Visibility } from "../../src/reviews/shared.ts";
+import type { PublicProfile, PublicReview } from "../../src/public/shared.ts";
 
 export type Account = SessionUser;
 
@@ -31,6 +32,9 @@ export const api = {
   me: () => request<Account>("GET", "/api/auth/me"),
   signOut: () => request<void>("POST", "/api/auth/sign-out"),
   signOutEverywhere: () => request<void>("POST", "/api/auth/sign-out-everywhere"),
+  saveProfile: (profile: { handle?: string; publicName?: string }) => request<{ handle: string | null; publicName: string | null }>("PATCH", "/api/profile", undefined, profile),
+  publicProfile: (handle: string) => request<PublicProfile>("GET", `/api/public/people/${encodeURIComponent(handle)}`),
+  publicReview: (handle: string, slug: string) => request<PublicReview>("GET", `/api/public/people/${encodeURIComponent(handle)}/reviews/${encodeURIComponent(slug)}`),
   deleteAccount: (confirm: string) => request<void>("DELETE", "/api/auth/account", undefined, { confirm }),
   search: (query: string, page: number, signal?: AbortSignal) =>
     request<SearchPage>("GET", `/api/catalog/search?q=${encodeURIComponent(query)}&page=${page}`, signal),
@@ -45,7 +49,7 @@ export const api = {
   backdrops: (kind: CatalogKind, id: number) => request<string[]>("GET", `/api/catalog/${kind}/${id}/backdrops`),
   reviewsOf: (kind: CatalogKind, id: number) => request<ReviewSummary[]>("GET", `/api/reviews/${kind}/${id}`),
   review: (kind: CatalogKind, id: number, season: number | null) => request<{ review: Review | null }>("GET", `/api/reviews/${kind}/${id}/review${seasonQuery(season)}`).then((r) => r.review),
-  saveReviewDetails: (kind: CatalogKind, id: number, season: number | null, details: { rating?: number | null; verdict?: string; header?: Header }) =>
+  saveReviewDetails: (kind: CatalogKind, id: number, season: number | null, details: { rating?: number | null; verdict?: string; header?: Header; visibility?: Visibility }) =>
     request<Review>("PATCH", `/api/reviews/${kind}/${id}/review${seasonQuery(season)}`, undefined, details),
   deleteReview: (kind: CatalogKind, id: number, season: number | null) => request<void>("DELETE", `/api/reviews/${kind}/${id}/review${seasonQuery(season)}`),
 };

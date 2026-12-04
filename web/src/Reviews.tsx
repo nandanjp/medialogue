@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { PenLine, Search as SearchIcon } from "lucide-react";
+import { Globe, PenLine, Search as SearchIcon } from "lucide-react";
 import { api } from "./api.ts";
 import { Link, navigate, reviewPath, useCrumbs } from "./routing.ts";
 import type { ReviewSummary } from "../../src/reviews/shared.ts";
@@ -8,6 +8,7 @@ import { SortTh, useSorted } from "@/components/sort.tsx";
 import { Stars } from "@/components/stars.tsx";
 import { TitleLabel } from "@/components/title-label.tsx";
 import { AnimatedHeight } from "@/ui/animated-height.tsx";
+import { Badge } from "@/ui/badge.tsx";
 import { ClickableRow, Table, Td, Th } from "@/ui/table.tsx";
 
 type SortKey = "title" | "rating" | "written" | "updated";
@@ -97,6 +98,12 @@ export function Reviews() {
                         <p className="mt-1 flex flex-wrap items-center gap-1.5 text-caption text-ink-secondary">
                           <TitleLabel title={r.title} size="sm" />
                           {r.season !== null && <span>Season {r.season}</span>}
+                          {r.visibility === "public" && (
+                            <Badge color="green" size="sm">
+                              <Globe />
+                              Public
+                            </Badge>
+                          )}
                           {r.rating !== null && <Stars rating={r.rating} className="@md:hidden" />}
                         </p>
                         {/* On a narrow table the verdict column is gone; it goes here instead. */}
