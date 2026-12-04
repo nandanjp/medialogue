@@ -1,6 +1,9 @@
+import { isSafeHref } from "@/lib/embed";
 import { normalize, type Span, type Text } from "@/lib/rich-text";
 
-// Bridges the span model and the DOM inside a contentEditable element.
+/* Bridges the span model and the DOM inside a contentEditable element. A link is
+   written and read back only when it is a web or mail address, so a `javascript:`
+   href pasted in as HTML never survives into the document. */
 
 const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
@@ -20,7 +23,7 @@ export function spansToHtml(text: Text): string {
             if (span.strike) html = `<s>${html}</s>`;
             if (span.italic) html = `<em>${html}</em>`;
             if (span.bold) html = `<strong class="font-semibold">${html}</strong>`;
-            if (span.href) html = `<a href="${escape(span.href)}" target="_blank" rel="noreferrer" class="${UNDERLINE}">${html}</a>`;
+            if (span.href && isSafeHref(span.href)) html = `<a href="${escape(span.href)}" target="_blank" rel="noreferrer" class="${UNDERLINE}">${html}</a>`;
             return html;
         })
         .join("");
@@ -54,7 +57,8 @@ export function readSpans(root: HTMLElement): Text {
         if (tag === "I" || tag === "EM" || fontStyle === "italic") m.italic = true;
         if (tag === "S" || tag === "STRIKE" || tag === "DEL" || textDecorationLine.includes("line-through")) m.strike = true;
         if (tag === "CODE") m.code = true;
-        if (tag === "A" && node.getAttribute("href")) m.href = node.getAttribute("href")!;
+        const href = tag === "A" ? node.getAttribute("href") : null;
+        if (href !== null && isSafeHref(href)) m.href = href;
         node.childNodes.forEach((child) => walk(child, m));
     };
     root.childNodes.forEach((child) => walk(child, {}));

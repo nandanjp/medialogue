@@ -1,5 +1,6 @@
 
 import { useMemo, type ClipboardEvent, type KeyboardEvent, type MouseEvent } from "react";
+import { isWebUrl } from "@/lib/embed";
 import type { Text } from "@/lib/rich-text";
 import { readSpans, spansToHtml } from "@/lib/rich-text-dom";
 import { cn } from "@/lib/utils";
@@ -10,7 +11,11 @@ import { cn } from "@/lib/utils";
    spans. Bump `rev` only when you replace the text from outside (a split, a merge,
    a command), which is when the DOM has to be rewritten.
 
-   ⌘B and ⌘I are the browser's own; ⌘⇧S strikes through. Paste is plain text. */
+   ⌘B and ⌘I are the browser's own; ⌘⇧S strikes through. Paste is plain text,
+   except a web address: pasted over a selection it links the selection, and
+   pasted on its own it arrives as a link. */
+
+const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 export function EditableText({
     id,
     text,
@@ -47,7 +52,16 @@ export function EditableText({
 
     const onPaste = (e: ClipboardEvent<HTMLDivElement>) => {
         e.preventDefault();
-        document.execCommand("insertText", false, e.clipboardData.getData("text/plain"));
+        const pasted = e.clipboardData.getData("text/plain");
+        const url = pasted.trim();
+        if (/^\S+$/.test(url) && isWebUrl(url)) {
+            const selection = window.getSelection();
+            if (selection && !selection.isCollapsed) document.execCommand("createLink", false, url);
+            else document.execCommand("insertHTML", false, `<a href="${escape(url)}">${escape(url)}</a>&nbsp;`);
+            onInput(e.currentTarget);
+            return;
+        }
+        document.execCommand("insertText", false, pasted);
     };
 
     const onClick = (e: MouseEvent<HTMLDivElement>) => {
@@ -68,7 +82,8 @@ export function EditableText({
             spellCheck
             data-placeholder={placeholder}
             className={cn(
-                "min-w-0 break-words whitespace-pre-wrap outline-none [&_b]:font-semibold",
+                // A link the browser inserts (a paste) is styled before the text is redrawn.
+                "min-w-0 break-words whitespace-pre-wrap outline-none [&_a]:underline [&_a]:decoration-accent/50 [&_a]:underline-offset-[3px] [&_b]:font-semibold",
                 "empty:before:pointer-events-none empty:before:text-ink-tertiary",
                 alwaysShowPlaceholder
                     ? "empty:before:content-[attr(data-placeholder)]"
