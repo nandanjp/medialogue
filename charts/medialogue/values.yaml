@@ -13,12 +13,18 @@ ingress:
   # Single-level: the Cloudflare wildcard matches one label.
   host: medialogue.nandan-hl.dev
 
+# Where browsers reach the app. Every absolute URL and the Origin check derive
+# from it, never from request headers (TLS ends at Cloudflare).
+publicOrigin: https://medialogue.nandan-hl.dev
+
 # Created out of band, never committed. See DEPLOY.md.
 secrets:
   existingSecret: medialogue
   keys:
     postgresPassword: postgres-password
     databaseUrl: database-url
+    googleClientId: google-client-id
+    googleClientSecret: google-client-secret
 
 # In-cluster Postgres for the homelab. Off for a managed database, in which case
 # database-url points at it instead (ADR-0004).

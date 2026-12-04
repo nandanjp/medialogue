@@ -47,11 +47,12 @@ against Google's documented endpoints:
 
 **Request protection:**
 
-- Default deny: one middleware on `/api/*` requires a session except on routes
-  named public (`/api/auth/*`, `/api/public/*`, `GET /api/images/*`, health). The
-  image route authorises each read itself, since a public review's pictures are
-  seen signed out (ADR-0010). The user id handed to handlers comes only from the
-  session.
+- Default deny: one middleware on `/api/*` requires a session except on paths
+  named public in `src/http/security.ts` — today only the two Google routes; later
+  `/api/public/*` and `GET /api/images/*`, whose handler authorises each read
+  itself since a public review's pictures are seen signed out (ADR-0010). An
+  unknown API path answers 401 signed out. The user id handed to handlers comes
+  only from the session.
 - CSRF: `SameSite=Lax` plus an `Origin` check that every non-GET request's `Origin`
   equals `PUBLIC_ORIGIN`.
 - Security headers on every response: a CSP with scripts, styles and connections
@@ -60,6 +61,12 @@ against Google's documented endpoints:
   from the web (ADR-0010). Also `X-Content-Type-Options`, `Referrer-Policy`,
   `frame-ancestors 'none'`.
 - A Postgres-backed limit on callback attempts per IP (`cf-connecting-ip`).
+
+- The flow cookie (`state`, `nonce`, PKCE verifier, return path) is HttpOnly,
+  `SameSite=Lax` (Google's redirect back is a cross-site navigation and must carry
+  it), ten minutes long, spent by the callback, and not signed: its only job is
+  to be present in the browser that started the flow. The return path is
+  restricted to a path on this site.
 
 ## Consequences
 - **Google is a hard dependency for signing in**, and for recovering an account:
@@ -72,6 +79,11 @@ against Google's documented endpoints:
 - **The OAuth exchange is our code to get right.** It is small and tested against the
   real Google once per change to it, but no library is watching it for us.
 - Every authenticated request reads `sessions`; see ADR-0004.
+- `rate_limits` keeps one row per address that ever tried to sign in, reused
+  rather than deleted. Small, but it grows without bound.
+- The SPA's theme script is a file, not inline, because `script-src 'self'` allows
+  no inline script. Any future inline script needs the CSP changed deliberately,
+  not worked around.
 - **Account deletion is owed** before the app is opened to others: deleting a user
   must cascade to sessions, library and reviews.
 - Behind Cloudflare, `cf-connecting-ip` is trusted for the rate limit. In the cloud

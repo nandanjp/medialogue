@@ -18,7 +18,7 @@ work.
 - [x] **3 — Postgres and migrations.** In-cluster Postgres, Drizzle, the migration
       init container holding an advisory lock (ADR-0007), and database tests in CI.
       One table, `users`, to prove the path; the app itself connects from step 4.
-- [ ] **4 — Sign in with Google.** OIDC authorization-code flow with PKCE, `users`
+- [x] **4 — Sign in with Google.** OIDC authorization-code flow with PKCE, `users`
       and `sessions` tables, sign-out, sign-out-everywhere, the auth middleware and
       the cross-user isolation test harness every later route uses (ADR-0005). The
       SPA arrives here with the kit (ADR-0009): a sign-in screen and an empty
@@ -48,27 +48,43 @@ work.
 | --- | --- | --- |
 | `PORT` | no, `8080` | Listen port |
 | `BUILD_VERSION` | no | Baked in at build time; reported by `/health` |
-| `DATABASE_URL` | migrator: yes | Postgres connection string; read by `dist/migrate.js` |
+| `DATABASE_URL` | yes | Postgres connection string |
 | `MIGRATIONS_DIR` | no, `./drizzle` | Where the migration SQL is |
+| `PUBLIC_ORIGIN` | no, `http://localhost:5173` | Where browsers reach the app; source of every absolute URL, the OAuth redirect and the Origin check. Over `https` cookies get `Secure` and `__Host-` |
+| `GOOGLE_CLIENT_ID` | for sign-in | Google OAuth web client |
+| `GOOGLE_CLIENT_SECRET` | for sign-in | Its secret |
 
-Later steps add `PUBLIC_ORIGIN`, `GOOGLE_CLIENT_ID`,
-`GOOGLE_CLIENT_SECRET` (4), `TMDB_READ_TOKEN` (5) and `IMAGES_DIR` (8) — each
-documented here as it lands.
+Later steps add `TMDB_READ_TOKEN` (5) and `IMAGES_DIR` (8), each documented here as it
+lands.
 
 ## Endpoints
 
-| Method | Path            |
-| ------ | --------------- |
-| GET    | `/health`       |
-| GET    | `/health/live`  |
-| GET    | `/health/ready` |
+| Method | Path | |
+| ------ | ---- | - |
+| GET | `/health` | Build version |
+| GET | `/health/live` | Liveness |
+| GET | `/health/ready` | Readiness; 503 while draining |
+| GET | `/api/auth/google/start?return=/path` | Public. Redirects to Google |
+| GET | `/api/auth/google/callback` | Public. Google redirects here |
+| GET | `/api/auth/me` | The signed-in user |
+| POST | `/api/auth/sign-out` | Ends this session |
+| POST | `/api/auth/sign-out-everywhere` | Ends every session of this user |
+
+Every other `/api/*` path needs a session, and every non-GET needs `Origin` equal to
+`PUBLIC_ORIGIN`.
 
 ## Local development
 
+Needs Postgres (see Testing) and `.env.local` holding `GOOGLE_CLIENT_ID` and
+`GOOGLE_CLIENT_SECRET`. The Google client lists
+`http://localhost:5173/api/auth/google/callback` as a redirect URI, so the browser uses
+Vite on :5173, which proxies `/api` to the server on :8080.
+
 ```bash
-npm install
-npm run dev
-curl localhost:8080/health
+export DATABASE_URL=postgres://medialogue:dev@localhost:5432/medialogue
+npm run build && node dist/migrate.js
+npm run dev        # API on :8080, reads .env.local
+npm run dev:web    # open http://localhost:5173
 ```
 
 The production bundle and image:

@@ -31,7 +31,8 @@ redesign.
 browser
   └── Traefik (Cloudflare Tunnel, medialogue.nandan-hl.dev)
         └── medialogue  ── Hono on Node 24, :8080
-              ├── /api/auth/*      google start · google callback · sign out · me
+              ├── /api/auth/*      google start · google callback · me
+              │                    sign out · sign out everywhere
               ├── /api/catalog/*   search · title · season      ── TMDB (read-through)
               ├── /api/library/*   entries · status · progress
               ├── /api/reviews/*   title and season reviews · visibility

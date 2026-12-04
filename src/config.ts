@@ -22,5 +22,19 @@ function requireEnv(name: string): string {
 /** Read at point of use, so code that needs no database boots without one. */
 export const databaseUrl = (): string => requireEnv("DATABASE_URL");
 
+/**
+ * Where the browser reaches the app, e.g. `https://medialogue.nandan-hl.dev`.
+ * Every absolute URL — the OAuth redirect, post-sign-in redirects — and the
+ * Origin check come from this, because TLS ends at Cloudflare and request
+ * headers cannot be trusted to say it. The default is the Vite dev server.
+ */
+export const publicOrigin = (): string => new URL(process.env.PUBLIC_ORIGIN ?? "http://localhost:5173").origin;
+
+/** Over https the session cookie gets `Secure` and the `__Host-` prefix. */
+export const isSecureOrigin = (): boolean => publicOrigin().startsWith("https:");
+
+export const googleClientId = (): string => requireEnv("GOOGLE_CLIENT_ID");
+export const googleClientSecret = (): string => requireEnv("GOOGLE_CLIENT_SECRET");
+
 /** Where the generated SQL lives in the image. */
 export const migrationsDir = (): string => process.env.MIGRATIONS_DIR ?? "./drizzle";
