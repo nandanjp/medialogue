@@ -3,7 +3,7 @@ replicaCount: 1
 image:
   repository: nandanjp/medialogue
   # Rewritten by CI on every push to main. Must stay an immutable sha- tag.
-  tag: sha-1aed706
+  tag: sha-14fc716
   pullPolicy: IfNotPresent
 
 service:
