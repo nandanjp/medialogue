@@ -163,8 +163,8 @@ export function DocumentProvider({
     if (selected === null) return;
     (document.activeElement as HTMLElement | null)?.blur?.();
     const onKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (target?.closest("input, textarea, [contenteditable=true]")) return;
+      // The target is an element when focus is somewhere, the window or document otherwise.
+      if (e.target instanceof Element && e.target.closest("input, textarea, [contenteditable=true]")) return;
       const order = flat(tree.current);
       const index = order.findIndex((n) => n.id === selected);
       const node = order[index];
@@ -184,6 +184,7 @@ export function DocumentProvider({
         else {
           const id = counter.current++;
           commit(insert(tree.current, null, null, { type: "paragraph", text: [], id, children: [] } as Node));
+          schedule(CHANGE_DELAY_MS);
           setPendingFocus({ id, at: 0 });
         }
       } else if (e.key === "Enter") {
@@ -202,7 +203,7 @@ export function DocumentProvider({
     };
     // A press anywhere but on the selected block lets it go.
     const onDown = (e: PointerEvent) => {
-      if (!(e.target as HTMLElement | null)?.closest(`[data-block="${selected}"]`)) setSelected(null);
+      if (!(e.target instanceof Element && e.target.closest(`[data-block="${selected}"]`))) setSelected(null);
     };
     window.addEventListener("keydown", onKey);
     window.addEventListener("pointerdown", onDown);
