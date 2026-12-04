@@ -51,7 +51,7 @@ work.
       add to your library (ADR-0014).
 - [x] **11 — Browse with filters.** Pick a kind (K-drama, anime, film…), then genre,
       years, still airing, rating and order; a paged grid, every choice in the URL.
-- [ ] **12 — Reviews from other people.** Recent public reviews on Discover, and a
+- [x] **12 — Reviews from other people.** Recent public reviews on Discover, and a
       title's public reviews on its page.
 
 ## Configuration
@@ -83,6 +83,8 @@ work.
 | PATCH | `/api/profile` | `{ handle?, publicName? }`: the public side of an account |
 | GET | `/api/public/people/{handle}` | Public. A profile and its published reviews |
 | GET | `/api/public/people/{handle}/reviews/{slug}` | Public. One published review |
+| GET | `/api/public/reviews?after=` | Public. The newest published reviews, 20 a page; `after` is the previous page's `next` |
+| GET | `/api/public/titles/{tv\|movie}/{tmdbId}/reviews` | Public. Everyone's published reviews of one title |
 | DELETE | `/api/auth/account` | `{ "confirm": "delete my account" }`: deletes the account and everything it made |
 | GET | `/api/catalog/search?q=&page=` | TMDB search, films and shows only; 60 a minute per user |
 | GET | `/api/catalog/{tv\|movie}/{tmdbId}` | A title and its seasons, through the Postgres cache |

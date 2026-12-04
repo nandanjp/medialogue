@@ -40,11 +40,12 @@ export function Image({
       <span
         role="img"
         aria-label={alt ? `${alt} (could not be loaded)` : "A picture that could not be loaded"}
-        className={cn("flex min-h-20 flex-col items-center justify-center gap-1.5 bg-surface-sunken p-3 text-center text-caption text-ink-tertiary", className)}
+        className={cn("@container flex flex-col items-center justify-center gap-1.5 bg-surface-sunken p-1 text-center text-caption text-ink-tertiary", className)}
         style={{ ...(aspect !== undefined ? { aspectRatio: aspect } : null), ...style } as CSSProperties}
       >
-        <ImageOff className="size-5" />
-        <span>This picture couldn't be loaded</span>
+        <ImageOff className="size-5 shrink-0" />
+        {/* Words only where there is room for them; a thumbnail gets the icon alone. */}
+        <span className="hidden px-2 @min-[9rem]:inline">This picture couldn't be loaded</span>
       </span>
     );
   }

@@ -47,6 +47,7 @@ export type Route =
   | { page: "title"; kind: "tv" | "movie"; id: number }
   | { page: "reviews" }
   | { page: "discover" }
+  | { page: "community" }
   | { page: "browse"; filters: BrowseFilters }
   | { page: "settings" }
   | { page: "public-profile"; handle: string }
@@ -66,6 +67,7 @@ export function parseRoute(path: string, search: string): Route {
   }
   if (path === "/reviews") return { page: "reviews" };
   if (path === "/discover") return { page: "discover" };
+  if (path === "/discover/reviews") return { page: "community" };
   if (path === "/discover/browse") return { page: "browse", filters: filtersFrom(new URLSearchParams(search)) };
   if (path === "/settings") return { page: "settings" };
   const review = /^\/review\/(tv|movie)\/(\d+)$/.exec(path);

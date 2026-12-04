@@ -1,9 +1,9 @@
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, lt, or } from "drizzle-orm";
 import { getDb } from "../db/client.ts";
 import { reviews, seasons, titles, users } from "../db/schema.ts";
 import type { CatalogKind } from "../catalog/shared.ts";
 import { excerptOf } from "../reviews/store.ts";
-import type { PublicProfile, PublicReview, PublicReviewSummary } from "./shared.ts";
+import type { CommunityPage, CommunityReview, PublicProfile, PublicReview, PublicReviewSummary } from "./shared.ts";
 
 /**
  * The public side of the app reads through here only, and every query in it
@@ -74,4 +74,55 @@ export async function publicReview(handle: string, kind: CatalogKind, externalId
   );
   if (row === undefined) return null;
   return { ...toSummary(row), author: { handle: who.handle, name: who.name }, blocks: row.r.body, updatedAt: row.r.updatedAt.toISOString() };
+}
+
+/** Every published review with its author, the shape both lists below share. */
+const communityRows = () =>
+  getDb()
+    .select({ r: reviews, t: titles, seasonName: seasons.name, handle: users.handle, name: users.publicName })
+    .from(reviews)
+    .innerJoin(titles, eq(titles.id, reviews.titleId))
+    .innerJoin(users, eq(users.id, reviews.userId))
+    .leftJoin(seasons, and(eq(seasons.titleId, reviews.titleId), eq(seasons.number, reviews.season)));
+
+type CommunityRow = Row & { handle: string | null; name: string | null };
+
+const isPublished = and(eq(reviews.visibility, "public"), isNotNull(reviews.publishedAt), isNotNull(users.handle), isNotNull(users.publicName));
+
+const toCommunity = (row: CommunityRow): CommunityReview => ({ ...toSummary(row), author: { handle: row.handle!, name: row.name! } });
+
+export const FEED_PAGE = 20;
+
+export type Cursor = { at: Date; id: string };
+
+/**
+ * The newest published reviews across everyone. Paged from where the last page
+ * ended rather than by offset, so reviews published while someone reads do not
+ * shift the next page under them. The review id breaks ties, so two published
+ * in the same instant are never split across a page and skipped.
+ */
+export async function recentReviews(after: Cursor | null): Promise<CommunityPage> {
+  const rows = await communityRows()
+    .where(
+      after === null
+        ? isPublished
+        : and(isPublished, or(lt(reviews.publishedAt, after.at), and(eq(reviews.publishedAt, after.at), lt(reviews.id, after.id)))),
+    )
+    .orderBy(desc(reviews.publishedAt), desc(reviews.id))
+    .limit(FEED_PAGE + 1);
+  const page = rows.slice(0, FEED_PAGE);
+  const last = page.at(-1);
+  return {
+    reviews: page.map(toCommunity),
+    next: rows.length > FEED_PAGE && last !== undefined ? `${last.r.publishedAt!.toISOString()}_${last.r.id}` : null,
+  };
+}
+
+/** The published reviews of one title, its seasons' included, newest first. */
+export async function reviewsOfTitle(kind: CatalogKind, externalId: number): Promise<CommunityReview[]> {
+  const rows = await communityRows()
+    .where(and(isPublished, eq(titles.source, "tmdb"), eq(titles.kind, kind), eq(titles.externalId, externalId)))
+    .orderBy(desc(reviews.publishedAt))
+    .limit(100);
+  return rows.map(toCommunity);
 }

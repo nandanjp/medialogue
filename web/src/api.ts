@@ -2,7 +2,7 @@ import type { SessionUser } from "../../src/auth/account.ts";
 import type { CatalogKind, SearchPage, TitleDetail } from "../../src/catalog/shared.ts";
 import type { LibraryEntry, Progress, Status } from "../../src/library/shared.ts";
 import type { Header, Review, ReviewSummary, Visibility } from "../../src/reviews/shared.ts";
-import type { PublicProfile, PublicReview } from "../../src/public/shared.ts";
+import type { CommunityPage, CommunityReview, PublicProfile, PublicReview } from "../../src/public/shared.ts";
 import type { DiscoverRow, Genre } from "../../src/discover/shared.ts";
 
 export type Account = SessionUser;
@@ -34,6 +34,8 @@ export const api = {
   signOut: () => request<void>("POST", "/api/auth/sign-out"),
   signOutEverywhere: () => request<void>("POST", "/api/auth/sign-out-everywhere"),
   saveProfile: (profile: { handle?: string; publicName?: string }) => request<{ handle: string | null; publicName: string | null }>("PATCH", "/api/profile", undefined, profile),
+  recentReviews: (after: string | null) => request<CommunityPage>("GET", after === null ? "/api/public/reviews" : `/api/public/reviews?after=${encodeURIComponent(after)}`),
+  titleReviews: (kind: CatalogKind, id: number) => request<CommunityReview[]>("GET", `/api/public/titles/${kind}/${id}/reviews`),
   publicProfile: (handle: string) => request<PublicProfile>("GET", `/api/public/people/${encodeURIComponent(handle)}`),
   publicReview: (handle: string, slug: string) => request<PublicReview>("GET", `/api/public/people/${encodeURIComponent(handle)}/reviews/${encodeURIComponent(slug)}`),
   deleteAccount: (confirm: string) => request<void>("DELETE", "/api/auth/account", undefined, { confirm }),

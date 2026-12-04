@@ -32,12 +32,22 @@ handles, and a display name they choose over Google's.
   gets the plain page.
 - Public pages have their own frame: no sidebar, a way to sign in, spoilers closed.
 
+- **Reviews from other people** (step 12) read through the same module: a feed of
+  every published review, newest first, and a title's published reviews on its
+  page with the average of their ratings. The feed pages from where the last page
+  ended — publication time, then review id — not by offset: new reviews do not
+  shift a page under the reader, and two published in the same instant are never
+  split across pages and skipped (measured: without the id, 5 of 25 were).
+
 ## Consequences
 - **Handles can be squatted and are first come.** There is no reclaiming, renaming
   history or redirect from an old handle; changing it breaks every shared link.
 - **Each public page load is two or three queries** and, for the preview, a read of
   `index.html` cached in memory. A cached copy goes stale only across a deploy,
   which restarts the process.
+- **The feed is everyone's, unfiltered and unranked.** At a thousand people it
+  is a stream, not a selection; following people or ranking would be the next step
+  if it grows past reading.
 - **No moderation.** Anything a person publishes is up under their handle until
   they take it down or delete their account. Reporting is outside this app for now.
 - **A published review's pictures are fetchable by anyone who has their URL**,
