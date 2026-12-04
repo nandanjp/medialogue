@@ -12,6 +12,10 @@ export const users = pgTable("users", {
   email: text("email").notNull(),
   displayName: text("display_name").notNull(),
   avatarUrl: text("avatar_url"),
+  /** Chosen by the person before publishing; lowercase, unique. Their public address, /@handle. */
+  handle: text("handle").unique(),
+  /** The name on their public reviews. Never Google's name unless they typed it. */
+  publicName: text("public_name"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -148,6 +152,9 @@ export const reviews = pgTable(
     headerImageId: uuid("header_image_id"),
     headerBackdrop: text("header_backdrop"),
     revision: integer("revision").notNull().default(0),
+    /** Private until its author publishes it (ADR-0008). */
+    visibility: text("visibility", { enum: ["private", "public"] }).notNull().default("private"),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -158,6 +165,8 @@ export const reviews = pgTable(
     check("reviews_rating", sql`${t.rating} between 1 and 10`),
     check("reviews_season", sql`${t.season} > 0`),
     check("reviews_one_header", sql`${t.headerImageId} is null or ${t.headerBackdrop} is null`),
+    check("reviews_visibility", sql`${t.visibility} in ('private', 'public')`),
+    index("reviews_public_idx").on(t.userId, t.visibility, t.publishedAt),
   ],
 );
 

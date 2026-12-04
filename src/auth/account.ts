@@ -4,4 +4,7 @@ export type SessionUser = {
   email: string;
   displayName: string;
   avatarUrl: string | null;
+  /** Null until chosen; needed before anything is published. */
+  handle: string | null;
+  publicName: string | null;
 };

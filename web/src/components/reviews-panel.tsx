@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { ChevronDown, PenLine } from "lucide-react";
+import { ChevronDown, Globe, PenLine } from "lucide-react";
 import { api } from "../api.ts";
 import { Link, navigate, reviewPath } from "../routing.ts";
 import type { TitleDetail } from "../../../src/catalog/shared.ts";
 import type { ReviewSummary } from "../../../src/reviews/shared.ts";
 import { Stars } from "@/components/stars.tsx";
+import { Badge } from "@/ui/badge.tsx";
 import { Button } from "@/ui/button.tsx";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/ui/dropdown-menu.tsx";
 
@@ -66,6 +67,12 @@ export function ReviewsPanel({ title }: { title: TitleDetail }) {
                 <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-ink-secondary">
                   <span className="font-medium text-ink-secondary">{r.season === null ? "The whole thing" : seasonName(r.season)}</span>
                   {r.rating !== null && <Stars rating={r.rating} />}
+                  {r.visibility === "public" && (
+                    <Badge color="green" size="sm">
+                      <Globe />
+                      Public
+                    </Badge>
+                  )}
                 </p>
                 {r.verdict !== "" && <p className="mt-1.5 font-medium text-ink">{r.verdict}</p>}
                 {r.excerpt !== "" && <p className="mt-1 line-clamp-2 text-sm text-ink-secondary">{r.excerpt}</p>}

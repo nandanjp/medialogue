@@ -25,8 +25,9 @@ const details = z
       ])
       .nullable()
       .optional(),
+    visibility: z.enum(["private", "public"]).optional(),
   })
-  .refine((d) => d.rating !== undefined || d.verdict !== undefined || d.header !== undefined, "nothing to change");
+  .refine((d) => d.rating !== undefined || d.verdict !== undefined || d.header !== undefined || d.visibility !== undefined, "nothing to change");
 
 type Target = { kind: "tv" | "movie"; id: number; season: number | null };
 

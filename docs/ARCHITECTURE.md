@@ -37,7 +37,9 @@ browser
               ├── /api/library/*   entries · status · progress · next episode
               ├── /api/reviews/*   title and season reviews · rating · verdict · body
               ├── /api/images/*    upload · serve (authorised per image)
+              ├── /api/profile     handle · public name
               ├── /api/public/*    public reviews and profiles, no session needed
+              ├── /@handle[/slug]  index.html with that page's link preview (ADR-0013)
               ├── /api/*           404 as JSON, never the SPA
               ├── /*               React SPA, served as static assets
               └── /health*         startup · readiness · liveness
@@ -101,8 +103,10 @@ Durable state is Postgres plus the image volume. The rest of the pod is disposab
 - `reviews` — one per user per title, plus at most one per user per season
   (`UNIQUE NULLS NOT DISTINCT`, so the whole-title review is unique too): rating in
   half stars stored as 1–10, verdict, the body as `jsonb` blocks with a `revision`
-  for conflict detection (ADR-0008), and a cover (below). Visibility arrives with
-  step 9.
+  for conflict detection (ADR-0008), a cover (below), and `visibility` with
+  `published_at` (ADR-0013).
+- `users.handle` and `users.public_name` — the public side of an account; the
+  Google name, picture and email are never shown publicly.
 - `images` — owner, the review it belongs to (if any), shape, size and
   `unused_since`; the bytes are two files on the volume under the owner's
   directory, written and read only by `src/images/files.ts`. Unused for a day, they
