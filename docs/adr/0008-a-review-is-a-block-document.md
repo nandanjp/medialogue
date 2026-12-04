@@ -32,7 +32,12 @@ the model from the first table, not bolted on.
 - `visibility` is `private` (default) or `public`. Public reviews are readable
   signed out from the public-reviews step.
 - The editor is copied from `triptrack` (the newest copy) and owned, with the
-  spoiler block added.
+  spoiler block added. A spoiler holds any blocks (lists hold only list items);
+  Enter on its line starts what it hides, Enter on an empty last line inside it
+  steps out, Tab nests the block below into it, `!! ` makes one.
+- The body (`PUT …/body`, with its revision) and the rating and verdict
+  (`PATCH`, last write wins) are saved separately: a rating changed in one tab
+  never turns a long edit in another into a conflict.
 
 ## Consequences
 - **A document is saved whole.** Two tabs editing one review: last write wins. An

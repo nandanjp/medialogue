@@ -44,6 +44,8 @@ export type Route =
   | { page: "search"; query: string }
   | { page: "library"; statuses: Status[] }
   | { page: "title"; kind: "tv" | "movie"; id: number }
+  | { page: "reviews" }
+  | { page: "review"; kind: "tv" | "movie"; id: number; season: number | null }
   | { page: "not-found" };
 
 export function parseRoute(path: string, search: string): Route {
@@ -54,12 +56,19 @@ export function parseRoute(path: string, search: string): Route {
     const wanted = (new URLSearchParams(search).get("status") ?? "").split(",");
     return { page: "library", statuses: STATUSES.filter((s) => wanted.includes(s)) };
   }
+  if (path === "/reviews") return { page: "reviews" };
+  const review = /^\/review\/(tv|movie)\/(\d+)$/.exec(path);
+  if (review !== null) {
+    const season = Number(new URLSearchParams(search).get("season"));
+    return { page: "review", kind: review[1] as "tv" | "movie", id: Number(review[2]), season: Number.isInteger(season) && season > 0 ? season : null };
+  }
   const title = /^\/title\/(tv|movie)\/(\d+)$/.exec(path);
   if (title !== null) return { page: "title", kind: title[1] as "tv" | "movie", id: Number(title[2]) };
   return { page: "not-found" };
 }
 
 export const libraryPath = (statuses: Status[] = []): string => (statuses.length === 0 ? "/library" : `/library?status=${statuses.join(",")}`);
+export const reviewPath = (kind: "tv" | "movie", id: number, season: number | null = null): string => `/review/${kind}/${id}${season === null ? "" : `?season=${season}`}`;
 export const titlePath = (kind: "tv" | "movie", id: number): string => `/title/${kind}/${id}`;
 export const searchPath = (query: string): string => (query === "" ? "/search" : `/search?q=${encodeURIComponent(query)}`);
 

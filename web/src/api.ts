@@ -1,6 +1,7 @@
 import type { SessionUser } from "../../src/auth/account.ts";
 import type { CatalogKind, SearchPage, TitleDetail } from "../../src/catalog/shared.ts";
 import type { LibraryEntry, Progress, Status } from "../../src/library/shared.ts";
+import type { Review, ReviewSummary } from "../../src/reviews/shared.ts";
 
 export type Account = SessionUser;
 
@@ -24,6 +25,8 @@ async function request<T>(method: string, path: string, signal?: AbortSignal, bo
   return (res.status === 204 ? undefined : await res.json()) as T;
 }
 
+const seasonQuery = (season: number | null) => (season === null ? "" : `?season=${season}`);
+
 export const api = {
   me: () => request<Account>("GET", "/api/auth/me"),
   signOut: () => request<void>("POST", "/api/auth/sign-out"),
@@ -37,6 +40,12 @@ export const api = {
     request<LibraryEntry>("PUT", `/api/library/${kind}/${id}`, undefined, progress === undefined ? { status } : { status, progress }),
   watchedNext: (kind: CatalogKind, id: number) => request<LibraryEntry>("POST", `/api/library/${kind}/${id}/next`),
   removeEntry: (kind: CatalogKind, id: number) => request<void>("DELETE", `/api/library/${kind}/${id}`),
+  reviews: () => request<ReviewSummary[]>("GET", "/api/reviews"),
+  reviewsOf: (kind: CatalogKind, id: number) => request<ReviewSummary[]>("GET", `/api/reviews/${kind}/${id}`),
+  review: (kind: CatalogKind, id: number, season: number | null) => request<{ review: Review | null }>("GET", `/api/reviews/${kind}/${id}/review${seasonQuery(season)}`).then((r) => r.review),
+  saveReviewDetails: (kind: CatalogKind, id: number, season: number | null, details: { rating?: number | null; verdict?: string }) =>
+    request<Review>("PATCH", `/api/reviews/${kind}/${id}/review${seasonQuery(season)}`, undefined, details),
+  deleteReview: (kind: CatalogKind, id: number, season: number | null) => request<void>("DELETE", `/api/reviews/${kind}/${id}/review${seasonQuery(season)}`),
 };
 
 /** A full navigation, not fetch: the browser has to follow Google's redirects. */

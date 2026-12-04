@@ -30,10 +30,11 @@ work.
       page as a sortable table grouped by status and filtered by status chips, or as
       posters (ADR-0011), with start and finish dates kept automatically.
       "Continue watching" on the home page.
-- [ ] **7 — Reviews.** A review per title and optionally per season: rating,
+- [x] **7 — Reviews.** A review per title and optionally per season: rating,
       one-line verdict and a block-document body — text, headings, lists, to-dos,
       quotes, dividers, spoilers, video and link blocks, and image blocks that
-      take a web link (ADR-0008). Private by default. The reviews page lists yours.
+      take a web link (ADR-0008). Private by default. The reviews page lists yours
+      as a sortable table.
 - [ ] **8 — Uploaded images.** The image volume, browser-side resizing, upload and
       authorised serving, the per-user quota and the orphan sweep (ADR-0010).
       Image blocks take uploads; a review gains a header image, uploaded or one of
@@ -78,6 +79,12 @@ Step 8 adds `IMAGES_DIR`.
 | PUT | `/api/library/{tv\|movie}/{tmdbId}` | `{ status, progress? }`: add, change status, set an episode |
 | POST | `/api/library/{tv\|movie}/{tmdbId}/next` | One more episode watched |
 | DELETE | `/api/library/{tv\|movie}/{tmdbId}` | Remove from your library |
+| GET | `/api/reviews` | Your reviews, newest first |
+| GET | `/api/reviews/{tv\|movie}/{tmdbId}` | Your reviews of one title: the whole, then seasons |
+| GET | `/api/reviews/{tv\|movie}/{tmdbId}/review?season=` | `{ review }`, null if not written |
+| PATCH | `/api/reviews/{tv\|movie}/{tmdbId}/review?season=` | `{ rating?, verdict? }` |
+| PUT | `/api/reviews/{tv\|movie}/{tmdbId}/review/body?season=` | `{ blocks, revision }`; 409 with the stored review if `revision` is stale |
+| DELETE | `/api/reviews/{tv\|movie}/{tmdbId}/review?season=` | Delete that review |
 
 Every other `/api/*` path needs a session, and every non-GET needs `Origin` equal to
 `PUBLIC_ORIGIN`.

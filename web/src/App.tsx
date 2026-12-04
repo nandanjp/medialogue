@@ -1,9 +1,11 @@
 import { Fragment, useCallback, useEffect, useState, type ComponentType } from "react";
-import { ChevronsLeft, House, LibraryBig, Menu, Search as SearchIcon } from "lucide-react";
+import { ChevronsLeft, House, LibraryBig, Menu, NotebookPen, Search as SearchIcon } from "lucide-react";
 import { AccountMenu } from "./AccountMenu.tsx";
 import { api, SignedOut, type Account } from "./api.ts";
 import { Home } from "./Home.tsx";
 import { Library } from "./Library.tsx";
+import { ReviewPage } from "./ReviewPage.tsx";
+import { Reviews } from "./Reviews.tsx";
 import { CrumbsContext, Link, navigate, parseRoute, useLocation, type Crumb } from "./routing.ts";
 import { Search } from "./Search.tsx";
 import { SignIn } from "./SignIn.tsx";
@@ -21,6 +23,7 @@ type Session = { state: "checking" } | { state: "signed-out" } | { state: "signe
 const NAV: { href: string; label: string; icon: ComponentType<{ className?: string }>; current: (page: string) => boolean }[] = [
   { href: "/", label: "Home", icon: House, current: (page) => page === "home" },
   { href: "/library", label: "Library", icon: LibraryBig, current: (page) => page === "library" },
+  { href: "/reviews", label: "Reviews", icon: NotebookPen, current: (page) => page === "reviews" || page === "review" },
   { href: "/search", label: "Search", icon: SearchIcon, current: (page) => page === "search" || page === "title" },
 ];
 
@@ -159,6 +162,8 @@ export function App() {
           {route.page === "home" && <Home account={account} />}
           {route.page === "library" && <Library statuses={route.statuses} />}
           {route.page === "search" && <Search query={route.query} />}
+          {route.page === "reviews" && <Reviews />}
+          {route.page === "review" && <ReviewPage key={`${route.kind}:${route.id}:${route.season ?? ""}`} kind={route.kind} id={route.id} season={route.season} />}
           {route.page === "title" && <Title kind={route.kind} id={route.id} />}
           {route.page === "not-found" && (
             <div>

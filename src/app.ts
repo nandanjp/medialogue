@@ -3,6 +3,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { authRoutes } from "./auth/routes.ts";
 import { catalogRoutes } from "./catalog/routes.ts";
 import { libraryRoutes } from "./library/routes.ts";
+import { reviewRoutes } from "./reviews/routes.ts";
 import { BUILD_VERSION } from "./config.ts";
 import { headers, requireSession, sameOrigin, type AppEnv } from "./http/security.ts";
 import { isReady } from "./readiness.ts";
@@ -33,6 +34,7 @@ export function createApp(options: AppOptions = {}): Hono<AppEnv> {
   app.route("/api/auth", authRoutes);
   app.route("/api/catalog", catalogRoutes);
   app.route("/api/library", libraryRoutes);
+  app.route("/api/reviews", reviewRoutes);
 
   // Ahead of the static handler, so an unknown API path answers as an API
   // rather than with the SPA's index.html and a 200.

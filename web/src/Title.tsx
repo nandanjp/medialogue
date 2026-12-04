@@ -4,6 +4,7 @@ import { searchPath, useCrumbs } from "./routing.ts";
 import { tmdbImage, type CatalogKind, type TitleDetail } from "../../src/catalog/shared.ts";
 import { LibraryPanel } from "@/components/library-panel.tsx";
 import { Poster } from "@/components/poster.tsx";
+import { ReviewsPanel } from "@/components/reviews-panel.tsx";
 import { TitleLabel } from "@/components/title-label.tsx";
 import { TmdbCredit } from "@/components/tmdb-credit.tsx";
 import { Badge } from "@/ui/badge.tsx";
@@ -93,9 +94,11 @@ export function Title({ kind, id }: { kind: CatalogKind; id: number }) {
 
       {title.overview !== "" && <p className="mt-6 max-w-[42rem] leading-relaxed text-ink">{title.overview}</p>}
 
+      <ReviewsPanel title={title} />
+
       {regular.length > 0 && (
         <section className="mt-12">
-          <h2 className="text-heading text-ink">Seasons</h2>
+          <h2 className="text-h3 text-ink">Seasons</h2>
           <ul className="mt-3 flex flex-col">
             {[...regular, ...(specials === undefined ? [] : [specials])].map((s) => (
               <li key={s.number} className="flex items-center gap-3 py-2 shadow-[inset_0_-1px_0_var(--hairline)] last:shadow-none">

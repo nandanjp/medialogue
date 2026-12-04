@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, date, index, integer, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, date, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import type { Block } from "../reviews/model.ts";
 
 /**
  * A person, identified by Google's `sub` (ADR-0005). Email and names are
@@ -119,5 +120,39 @@ export const libraryEntries = pgTable(
     index("library_entries_user_status_idx").on(t.userId, t.status, t.updatedAt),
     check("library_entries_status", sql`${t.status} in ('watching', 'planned', 'completed', 'on_hold', 'dropped')`),
     check("library_entries_progress_pair", sql`(${t.progressSeason} is null) = (${t.progressEpisode} is null)`),
+  ],
+);
+
+/**
+ * One person's review of a title, or of one season of a show (ADR-0008). The
+ * body is a block document saved whole; `revision` refuses a save made on a
+ * version that has since moved on. Scoped by `user_id` like everything personal.
+ */
+export const reviews = pgTable(
+  "reviews",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    titleId: uuid("title_id")
+      .notNull()
+      .references(() => titles.id, { onDelete: "restrict" }),
+    /** Null for the title as a whole. */
+    season: integer("season"),
+    /** Half-stars as whole numbers, 1–10, so 3.5 stars is 7. Null when unrated. */
+    rating: smallint("rating"),
+    verdict: text("verdict").notNull().default(""),
+    body: jsonb("body").$type<Block[]>().notNull().default([]),
+    revision: integer("revision").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    // NULLS NOT DISTINCT: without it every whole-title review (season null) would count as different.
+    unique("reviews_user_title_season").on(t.userId, t.titleId, t.season).nullsNotDistinct(),
+    index("reviews_user_updated_idx").on(t.userId, t.updatedAt),
+    check("reviews_rating", sql`${t.rating} between 1 and 10`),
+    check("reviews_season", sql`${t.season} > 0`),
   ],
 );
