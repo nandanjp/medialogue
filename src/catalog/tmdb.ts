@@ -201,3 +201,9 @@ export async function backdrops(kind: CatalogKind, externalId: number): Promise<
   const lettered = body.backdrops.filter((b) => b.iso_639_1 != null);
   return [...textFree, ...lettered].slice(0, 24).map((b) => b.file_path);
 }
+
+const genreListSchema = z.object({ genres: z.array(z.object({ id: z.number(), name: z.string() })) });
+
+export async function genreList(type: "tv" | "movie"): Promise<{ id: number; name: string }[]> {
+  return parse(genreListSchema, await tmdb(`/genre/${type}/list`), "genres").genres;
+}

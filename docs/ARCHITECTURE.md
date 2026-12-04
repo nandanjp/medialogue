@@ -35,6 +35,7 @@ browser
               │                    sign out · sign out everywhere
               ├── /api/catalog/*   search · title · season      ── TMDB (read-through)
               ├── /api/discover    airing and trending rows     ── TMDB lists, cached 6 h
+              │                    browse · genres               ── TMDB discover, live
               ├── /api/library/*   entries · status · progress · next episode
               ├── /api/reviews/*   title and season reviews · rating · verdict · body
               ├── /api/images/*    upload · serve (authorised per image)

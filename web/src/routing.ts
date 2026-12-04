@@ -1,4 +1,5 @@
 import { STATUSES, type Status } from "../../src/library/shared.ts";
+import { BROWSE_KINDS, BROWSE_SORTS, type BrowseFilters, type BrowseKind, type BrowseSort } from "../../src/discover/shared.ts";
 import { createContext, createElement, useContext, useEffect, useState, type AnchorHTMLAttributes, type MouseEvent } from "react";
 
 const NAVIGATE = "medialogue:navigate";
@@ -46,6 +47,7 @@ export type Route =
   | { page: "title"; kind: "tv" | "movie"; id: number }
   | { page: "reviews" }
   | { page: "discover" }
+  | { page: "browse"; filters: BrowseFilters }
   | { page: "settings" }
   | { page: "public-profile"; handle: string }
   | { page: "public-review"; handle: string; slug: string }
@@ -64,6 +66,7 @@ export function parseRoute(path: string, search: string): Route {
   }
   if (path === "/reviews") return { page: "reviews" };
   if (path === "/discover") return { page: "discover" };
+  if (path === "/discover/browse") return { page: "browse", filters: filtersFrom(new URLSearchParams(search)) };
   if (path === "/settings") return { page: "settings" };
   const review = /^\/review\/(tv|movie)\/(\d+)$/.exec(path);
   if (review !== null) {
@@ -92,4 +95,34 @@ export function useCrumbs(crumbs: Crumb[]): void {
   useEffect(() => {
     set(JSON.parse(key) as Crumb[]);
   }, [set, key]);
+}
+
+const yearOf = (v: string | null) => (v !== null && /^\d{4}$/.test(v) ? Number(v) : null);
+
+/** Browse filters from the address, forgiving anything malformed rather than failing. */
+export function filtersFrom(q: URLSearchParams): BrowseFilters {
+  const kind = q.get("kind");
+  const sort = q.get("sort");
+  const rating = Number(q.get("rating"));
+  return {
+    kind: (BROWSE_KINDS as readonly string[]).includes(kind ?? "") ? (kind as BrowseKind) : "kdrama",
+    genres: (q.get("genres") ?? "").split(",").filter((g) => /^\d+$/.test(g)).map(Number).slice(0, 10),
+    from: yearOf(q.get("from")),
+    to: yearOf(q.get("to")),
+    airing: q.get("airing") === "1",
+    rating: rating >= 1 && rating <= 9.5 && rating % 0.5 === 0 ? rating : null,
+    sort: (BROWSE_SORTS as readonly string[]).includes(sort ?? "") ? (sort as BrowseSort) : "popular",
+  };
+}
+
+/** The address of a browse, naming only what differs from the defaults. */
+export function browsePath(f: BrowseFilters): string {
+  const q = new URLSearchParams({ kind: f.kind });
+  if (f.genres.length > 0) q.set("genres", f.genres.join(","));
+  if (f.from !== null) q.set("from", String(f.from));
+  if (f.to !== null) q.set("to", String(f.to));
+  if (f.airing) q.set("airing", "1");
+  if (f.rating !== null) q.set("rating", String(f.rating));
+  if (f.sort !== "popular") q.set("sort", f.sort);
+  return `/discover/browse?${q.toString()}`;
 }

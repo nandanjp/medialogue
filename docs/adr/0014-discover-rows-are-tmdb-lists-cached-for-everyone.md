@@ -23,6 +23,15 @@ recommendations were considered and left out by the owner.
 - **A row TMDB cannot give is left out**, not the page.
 - Region is Canada where TMDB asks for one (now playing); trending is worldwide.
 
+- **Browsing** (step 11) asks TMDB live, one page at a time: eight kinds (each
+  the reverse of how `labelFor` names a title), genres, years, still airing,
+  a TMDB rating floor and an order, all in the address. Not cached: the
+  combinations are endless and each is asked for rarely. It needs at least 10
+  votes (20–100 when sorting by rating), because unrated variety shows otherwise
+  lead the K-drama lists and five-vote 9.8s lead "best rated" (measured).
+  "Still airing" is an episode within two weeks either side of today, because
+  TMDB's "Returning Series" status is set for too few Korean shows.
+
 ## Consequences
 - **A new season of an old show drops out of the airing rows** (Signal, first
   aired 2016, airing again in 2026). The five-year rule trades that for keeping
@@ -33,5 +42,10 @@ recommendations were considered and left out by the owner.
   notice.
 - **The cache only grows by a few rows a day** and deletes anything older than two
   days whenever it writes.
+- **TMDB has no Romance genre for series**, the genre K-drama viewers want most;
+  the browse page says so rather than offering a filter that cannot work.
+- **Genres are cached per process for a day**, the one cache not in Postgres: a
+  copy each replica rebuilds with one call costs nothing to lose (ADR-0004).
+- **Browsing stops at page 500**, TMDB's own limit, whatever total it reports.
 - Tests share the developer's database: they clear `discover_rows` before and after
   so a local server never serves their made-up rows.

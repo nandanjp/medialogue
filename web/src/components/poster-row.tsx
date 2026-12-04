@@ -52,7 +52,7 @@ export function PosterRow({
       <ul ref={strip} className="-mx-1 mt-4 flex snap-x snap-mandatory scroll-px-1 gap-4 overflow-x-auto px-1 pb-3 [scrollbar-width:thin]">
         {items.map((item) => (
           <li key={`${item.kind}:${item.externalId}`} className="w-32 shrink-0 snap-start sm:w-36">
-            <Card item={item} owned={inLibrary(item.kind, item.externalId)} onAdd={() => onAdd(item.kind, item.externalId)} />
+            <PosterCard item={item} owned={inLibrary(item.kind, item.externalId)} onAdd={() => onAdd(item.kind, item.externalId)} />
           </li>
         ))}
       </ul>
@@ -60,7 +60,8 @@ export function PosterRow({
   );
 }
 
-function Card({ item, owned, onAdd }: { item: SearchResult; owned: boolean; onAdd: () => Promise<void> }) {
+/** A poster with its name and label, and a quick add to Plan to watch. Used by rows and grids. */
+export function PosterCard({ item, owned, onAdd }: { item: SearchResult; owned: boolean; onAdd: () => Promise<void> }) {
   const [busy, setBusy] = useState(false);
   return (
     <div className="group relative">
