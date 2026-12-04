@@ -40,7 +40,8 @@ browser
               ├── /api/reviews/*   title and season reviews · rating · verdict · body
               ├── /api/images/*    upload · serve (authorised per image)
               ├── /api/profile     handle · public name
-              ├── /api/public/*    public reviews and profiles, no session needed
+              ├── /api/public/*    public reviews, profiles, the feed and a title's
+              │                    reviews; no session needed
               ├── /@handle[/slug]  index.html with that page's link preview (ADR-0013)
               ├── /api/*           404 as JSON, never the SPA
               ├── /*               React SPA, served as static assets

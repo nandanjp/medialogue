@@ -18,3 +18,9 @@ export type PublicReviewSummary = {
 export type PublicProfile = { author: PublicAuthor; reviews: PublicReviewSummary[] };
 
 export type PublicReview = PublicReviewSummary & { author: PublicAuthor; blocks: Block[]; updatedAt: string };
+
+/** A published review in a list of several people's: who wrote it travels with it. */
+export type CommunityReview = PublicReviewSummary & { author: PublicAuthor };
+
+/** A page of the feed. `next` is the cursor for the page after, or null at the end. */
+export type CommunityPage = { reviews: CommunityReview[]; next: string | null };

@@ -3,6 +3,7 @@ import { ChevronsLeft, Compass, House, LibraryBig, Menu, NotebookPen, Search as 
 import { AccountMenu } from "./AccountMenu.tsx";
 import { api, SignedOut, type Account } from "./api.ts";
 import { Browse } from "./Browse.tsx";
+import { CommunityReviews } from "./CommunityReviews.tsx";
 import { Discover } from "./Discover.tsx";
 import { Home } from "./Home.tsx";
 import { Library } from "./Library.tsx";
@@ -26,7 +27,7 @@ type Session = { state: "checking" } | { state: "signed-out" } | { state: "signe
 
 const NAV: { href: string; label: string; icon: ComponentType<{ className?: string }>; current: (page: string) => boolean }[] = [
   { href: "/", label: "Home", icon: House, current: (page) => page === "home" },
-  { href: "/discover", label: "Discover", icon: Compass, current: (page) => page === "discover" || page === "browse" },
+  { href: "/discover", label: "Discover", icon: Compass, current: (page) => page === "discover" || page === "browse" || page === "community" },
   { href: "/library", label: "Library", icon: LibraryBig, current: (page) => page === "library" },
   { href: "/reviews", label: "Reviews", icon: NotebookPen, current: (page) => page === "reviews" || page === "review" },
   { href: "/search", label: "Search", icon: SearchIcon, current: (page) => page === "search" || page === "title" },
@@ -172,8 +173,9 @@ export function App() {
           {route.page === "library" && <Library statuses={route.statuses} />}
           {route.page === "search" && <Search query={route.query} />}
           {route.page === "reviews" && <Reviews />}
-          {route.page === "discover" && <Discover />}
+          {route.page === "discover" && <Discover myHandle={account.handle} />}
           {route.page === "browse" && <Browse filters={route.filters} />}
+          {route.page === "community" && <CommunityReviews myHandle={account.handle} />}
           {route.page === "settings" && (
             <Settings
               account={account}
@@ -185,7 +187,7 @@ export function App() {
             />
           )}
           {route.page === "review" && <ReviewPage key={`${route.kind}:${route.id}:${route.season ?? ""}`} kind={route.kind} id={route.id} season={route.season} account={account} />}
-          {route.page === "title" && <Title kind={route.kind} id={route.id} />}
+          {route.page === "title" && <Title kind={route.kind} id={route.id} myHandle={account.handle} />}
           {route.page === "not-found" && (
             <div>
               <h1 className="text-title text-ink">Nothing here</h1>

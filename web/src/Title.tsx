@@ -4,6 +4,7 @@ import { searchPath, useCrumbs } from "./routing.ts";
 import { tmdbImage, type CatalogKind, type TitleDetail } from "../../src/catalog/shared.ts";
 import { LibraryPanel } from "@/components/library-panel.tsx";
 import { Poster } from "@/components/poster.tsx";
+import { CommunityPanel } from "@/components/community-panel.tsx";
 import { ReviewsPanel } from "@/components/reviews-panel.tsx";
 import { TitleLabel } from "@/components/title-label.tsx";
 import { TmdbCredit } from "@/components/tmdb-credit.tsx";
@@ -37,7 +38,7 @@ function statusBadge(t: TitleDetail) {
   return null;
 }
 
-export function Title({ kind, id }: { kind: CatalogKind; id: number }) {
+export function Title({ kind, id, myHandle }: { kind: CatalogKind; id: number; myHandle: string | null }) {
   const [title, setTitle] = useState<TitleDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   useCrumbs([{ label: "Search", href: searchPath("") }, { label: title?.name ?? "…" }]);
@@ -95,6 +96,7 @@ export function Title({ kind, id }: { kind: CatalogKind; id: number }) {
       {title.overview !== "" && <p className="mt-6 max-w-[42rem] leading-relaxed text-ink">{title.overview}</p>}
 
       <ReviewsPanel title={title} />
+      <CommunityPanel title={title} myHandle={myHandle} />
 
       {regular.length > 0 && (
         <section className="mt-12">
