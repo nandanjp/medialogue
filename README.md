@@ -23,7 +23,7 @@ work.
       the cross-user isolation test harness every later route uses (ADR-0005). The
       SPA arrives here with the kit (ADR-0009): a sign-in screen and an empty
       signed-in shell.
-- [ ] **5 — Catalogue.** TMDB search and a title page (overview, seasons, poster),
+- [x] **5 — Catalogue.** TMDB search and a title page (overview, seasons, poster),
       read through a Postgres cache (ADR-0006). Attribution in the footer.
 - [ ] **6 — Library.** Add a title with a status — plan to watch, watching,
       completed, on hold, dropped — and episode progress for shows. The library
@@ -53,9 +53,9 @@ work.
 | `PUBLIC_ORIGIN` | no, `http://localhost:5173` | Where browsers reach the app; source of every absolute URL, the OAuth redirect and the Origin check. Over `https` cookies get `Secure` and `__Host-` |
 | `GOOGLE_CLIENT_ID` | for sign-in | Google OAuth web client |
 | `GOOGLE_CLIENT_SECRET` | for sign-in | Its secret |
+| `TMDB_READ_TOKEN` | for the catalogue | TMDB v4 read access token; never sent to the browser |
 
-Later steps add `TMDB_READ_TOKEN` (5) and `IMAGES_DIR` (8), each documented here as it
-lands.
+Step 8 adds `IMAGES_DIR`.
 
 ## Endpoints
 
@@ -69,14 +69,16 @@ lands.
 | GET | `/api/auth/me` | The signed-in user |
 | POST | `/api/auth/sign-out` | Ends this session |
 | POST | `/api/auth/sign-out-everywhere` | Ends every session of this user |
+| GET | `/api/catalog/search?q=&page=` | TMDB search, films and shows only; 60 a minute per user |
+| GET | `/api/catalog/{tv\|movie}/{tmdbId}` | A title and its seasons, through the Postgres cache |
 
 Every other `/api/*` path needs a session, and every non-GET needs `Origin` equal to
 `PUBLIC_ORIGIN`.
 
 ## Local development
 
-Needs Postgres (see Testing) and `.env.local` holding `GOOGLE_CLIENT_ID` and
-`GOOGLE_CLIENT_SECRET`. The Google client lists
+Needs Postgres (see Testing) and `.env.local` holding `GOOGLE_CLIENT_ID`,
+`GOOGLE_CLIENT_SECRET` and `TMDB_READ_TOKEN`. The Google client lists
 `http://localhost:5173/api/auth/google/callback` as a redirect URI, so the browser uses
 Vite on :5173, which proxies `/api` to the server on :8080.
 

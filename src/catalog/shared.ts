@@ -1,0 +1,64 @@
+/**
+ * What the catalogue API returns. Shared with the SPA, so it imports nothing.
+ */
+export type CatalogKind = "tv" | "movie";
+
+export type SearchResult = {
+  kind: CatalogKind;
+  externalId: number;
+  name: string;
+  originalName: string;
+  year: number | null;
+  posterPath: string | null;
+  originCountries: string[];
+  originalLanguage: string;
+  animation: boolean;
+};
+
+export type SearchPage = { results: SearchResult[]; page: number; totalPages: number };
+
+export type Season = { number: number; name: string; episodeCount: number; airDate: string | null; posterPath: string | null };
+
+export type TitleDetail = {
+  kind: CatalogKind;
+  externalId: number;
+  name: string;
+  originalName: string;
+  overview: string;
+  posterPath: string | null;
+  backdropPath: string | null;
+  releasedOn: string | null;
+  status: string | null;
+  airing: boolean;
+  genres: string[];
+  originCountries: string[];
+  originalLanguage: string;
+  animation: boolean;
+  runtimeMinutes: number | null;
+  seasonCount: number | null;
+  episodeCount: number | null;
+  /** Specials (season 0) last: they are extras, not the next thing to watch. */
+  seasons: Season[];
+};
+
+const DRAMA_BY_COUNTRY: Record<string, string> = { KR: "K-drama", CN: "C-drama", TW: "Taiwanese drama", JP: "J-drama", TH: "Thai drama" };
+
+/**
+ * What to call a title. TMDB knows film or TV only (ADR-0006); "anime" and
+ * "K-drama" are read off language, country and genre, which is imperfect: a
+ * Japanese animated film made for children is "Anime" here too.
+ */
+export function labelFor(t: Pick<SearchResult, "kind" | "originCountries" | "originalLanguage" | "animation">): string {
+  if (t.animation && t.originalLanguage === "ja") return "Anime";
+  if (t.kind === "movie") return t.animation ? "Animated film" : "Film";
+  if (t.animation) return "Animated series";
+  for (const country of t.originCountries) {
+    const drama = DRAMA_BY_COUNTRY[country];
+    if (drama !== undefined) return drama;
+  }
+  return "Series";
+}
+
+/** TMDB serves its own images; the size is chosen per use (ADR-0006). */
+export const tmdbImage = (path: string, size: "w185" | "w342" | "w500" | "w780" | "w1280"): string =>
+  `https://image.tmdb.org/t/p/${size}${path}`;

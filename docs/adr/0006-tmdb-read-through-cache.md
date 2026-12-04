@@ -29,9 +29,14 @@ touch.
 ## Consequences
 - **One upstream is load-bearing for discovery of new titles.** When TMDB is down,
   search fails with a message; everything already in someone's library still renders.
-- **`TMDB_READ_TOKEN` is a required secret from step 5.** It has to be requested on a
-  TMDB account; it was not verified from this machine at the time of writing, so the
-  real response shapes are checked when step 5 begins.
+- **`TMDB_READ_TOKEN` is a required secret from step 5.** Verified against the real
+  API when step 5 began: search 11–51 ms warm, details ~40 ms and ~2 KB. A season's
+  detail is ~100 KB, mostly cast and crew per episode, so it is not fetched: the
+  show's own response carries each season's episode count, which is all progress
+  needs. Responses are parsed with zod, so a renamed field fails loudly as a 502
+  rather than rendering blank.
+- **Search is limited to 60 a minute per user**, counted in Postgres, because
+  TMDB's limit is per address and every user shares the cluster's.
 - TMDB's per-IP rate limit (roughly 50 requests per second) is shared by every user
   behind one egress IP. At 1,000 users searching occasionally this is far away; a
   search debounce in the UI keeps it there.

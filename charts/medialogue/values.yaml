@@ -25,6 +25,7 @@ secrets:
     databaseUrl: database-url
     googleClientId: google-client-id
     googleClientSecret: google-client-secret
+    tmdbReadToken: tmdb-read-token
 
 # In-cluster Postgres for the homelab. Off for a managed database, in which case
 # database-url points at it instead (ADR-0004).

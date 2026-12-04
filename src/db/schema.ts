@@ -1,4 +1,4 @@
-import { index, integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, date, index, integer, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 
 /**
  * A person, identified by Google's `sub` (ADR-0005). Email and names are
@@ -41,3 +41,50 @@ export const rateLimits = pgTable("rate_limits", {
   windowStartedAt: timestamp("window_started_at", { withTimezone: true }).notNull(),
   hits: integer("hits").notNull(),
 });
+
+/**
+ * TMDB's metadata for every title someone has opened: a cache, not a mirror
+ * (ADR-0006). Library entries and reviews will reference `id`, never TMDB's.
+ */
+export const titles = pgTable(
+  "titles",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    source: text("source").notNull().default("tmdb"),
+    kind: text("kind", { enum: ["tv", "movie"] }).notNull(),
+    externalId: integer("external_id").notNull(),
+    name: text("name").notNull(),
+    originalName: text("original_name").notNull(),
+    overview: text("overview").notNull(),
+    posterPath: text("poster_path"),
+    backdropPath: text("backdrop_path"),
+    releasedOn: date("released_on"),
+    status: text("status"),
+    airing: boolean("airing").notNull(),
+    genres: text("genres").array().notNull(),
+    originCountries: text("origin_countries").array().notNull(),
+    originalLanguage: text("original_language").notNull(),
+    animation: boolean("animation").notNull(),
+    runtimeMinutes: integer("runtime_minutes"),
+    seasonCount: integer("season_count"),
+    episodeCount: integer("episode_count"),
+    fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [unique("titles_source_kind_external_id").on(t.source, t.kind, t.externalId)],
+);
+
+/** A show's seasons as TMDB lists them, specials as season 0. */
+export const seasons = pgTable(
+  "seasons",
+  {
+    titleId: uuid("title_id")
+      .notNull()
+      .references(() => titles.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    name: text("name").notNull(),
+    episodeCount: integer("episode_count").notNull(),
+    airDate: date("air_date"),
+    posterPath: text("poster_path"),
+  },
+  (t) => [primaryKey({ columns: [t.titleId, t.number] })],
+);
