@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { tmdbReadToken } from "../config.ts";
-import type { CatalogKind, SearchPage, Season, TitleDetail } from "./shared.ts";
+import type { CatalogKind, SearchPage, SearchResult, Season, TitleDetail } from "./shared.ts";
 
 const BASE = "https://api.themoviedb.org/3";
 const ANIMATION_GENRE = 16;
@@ -44,7 +44,7 @@ const searchSchema = z.object({
   total_pages: z.number(),
   results: z.array(
     z.looseObject({
-      media_type: z.string(),
+      media_type: z.string().optional(),
       id: z.number(),
       name: z.string().optional(),
       title: z.string().optional(),
@@ -60,28 +60,39 @@ const searchSchema = z.object({
   ),
 });
 
+type ListResult = z.infer<typeof searchSchema>["results"][number];
+
+/**
+ * One result as this app shows it. `kind` is the result's own `media_type` where
+ * TMDB gives one (search, trending), or the list's when it does not (discover).
+ * People, and anything else that cannot be watched, are dropped.
+ */
+function toResult(r: ListResult, kind: CatalogKind | null): SearchResult[] {
+  const type = r.media_type ?? kind;
+  if (type !== "tv" && type !== "movie") return [];
+  const name = r.name ?? r.title ?? "";
+  return [{
+    kind: type,
+    externalId: r.id,
+    name,
+    originalName: r.original_name ?? r.original_title ?? name,
+    year: yearOf(type === "tv" ? r.first_air_date : r.release_date),
+    posterPath: r.poster_path,
+    originCountries: r.origin_country ?? [],
+    originalLanguage: r.original_language,
+    animation: (r.genre_ids ?? []).includes(ANIMATION_GENRE),
+  }];
+}
+
 export async function search(query: string, page: number): Promise<SearchPage> {
   const body = parse(searchSchema, await tmdb("/search/multi", { query, page: String(page), include_adult: "false" }), "search");
-  return {
-    page: body.page,
-    totalPages: body.total_pages,
-    // People come back too; only what can be watched belongs here.
-    results: body.results.flatMap((r) => {
-      if (r.media_type !== "tv" && r.media_type !== "movie") return [];
-      const name = r.name ?? r.title ?? "";
-      return [{
-        kind: r.media_type,
-        externalId: r.id,
-        name,
-        originalName: r.original_name ?? r.original_title ?? name,
-        year: yearOf(r.media_type === "tv" ? r.first_air_date : r.release_date),
-        posterPath: r.poster_path,
-        originCountries: r.origin_country ?? [],
-        originalLanguage: r.original_language,
-        animation: (r.genre_ids ?? []).includes(ANIMATION_GENRE),
-      }];
-    }),
-  };
+  return { page: body.page, totalPages: body.total_pages, results: body.results.flatMap((r) => toResult(r, null)) };
+}
+
+/** A page of one of TMDB's lists (discover, trending, now playing). `kind` names what a discover list holds. */
+export async function listPage(path: string, params: Record<string, string>, kind: CatalogKind | null): Promise<SearchPage> {
+  const body = parse(searchSchema, await tmdb(path, { include_adult: "false", ...params }), "list");
+  return { page: body.page, totalPages: body.total_pages, results: body.results.flatMap((r) => toResult(r, kind)) };
 }
 
 const genres = z.array(z.object({ id: z.number(), name: z.string() })).nullish().transform((v) => v ?? []);

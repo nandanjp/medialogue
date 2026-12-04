@@ -45,7 +45,14 @@ work.
 - [x] **9b — Public reviews.** Handles and display names; make a review public; a
       public, signed-out page for it and a public profile listing a person's public
       reviews; link previews written by the server (ADR-0013).
-- [ ] **10 — Discovery.** To be designed when we get here.
+- [x] **10 — Discover: airing and trending.** A Discover page of rows — K-dramas
+      airing this week, anime this season, C-dramas, trending shows and films, in
+      theatres — cached in Postgres for everyone, with two rows on Home and a quick
+      add to your library (ADR-0014).
+- [ ] **11 — Browse with filters.** Pick a kind (K-drama, anime, film…), then genre,
+      years, still airing, rating and order; a paged grid, every choice in the URL.
+- [ ] **12 — Reviews from other people.** Recent public reviews on Discover, and a
+      title's public reviews on its page.
 
 ## Configuration
 
@@ -80,6 +87,7 @@ work.
 | GET | `/api/catalog/search?q=&page=` | TMDB search, films and shows only; 60 a minute per user |
 | GET | `/api/catalog/{tv\|movie}/{tmdbId}` | A title and its seasons, through the Postgres cache |
 | GET | `/api/catalog/{tv\|movie}/{tmdbId}/backdrops` | The title's stills, for a review's cover |
+| GET | `/api/discover?rows=` | Discover rows, cached for everyone; all of them, or those named |
 | POST | `/api/images` | Multipart `display`, `thumb` (JPEGs ≤ 1 MiB, ≤ 64 KiB), `width`, `height` |
 | GET | `/api/images/{id}[/thumb]` | A picture: to its owner, or to anyone when its review is public; 404 otherwise |
 | GET | `/api/library?status=` | Your entries, most recently changed first |

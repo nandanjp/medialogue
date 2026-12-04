@@ -3,6 +3,7 @@ import type { CatalogKind, SearchPage, TitleDetail } from "../../src/catalog/sha
 import type { LibraryEntry, Progress, Status } from "../../src/library/shared.ts";
 import type { Header, Review, ReviewSummary, Visibility } from "../../src/reviews/shared.ts";
 import type { PublicProfile, PublicReview } from "../../src/public/shared.ts";
+import type { DiscoverRow } from "../../src/discover/shared.ts";
 
 export type Account = SessionUser;
 
@@ -46,6 +47,7 @@ export const api = {
   watchedNext: (kind: CatalogKind, id: number) => request<LibraryEntry>("POST", `/api/library/${kind}/${id}/next`),
   removeEntry: (kind: CatalogKind, id: number) => request<void>("DELETE", `/api/library/${kind}/${id}`),
   reviews: () => request<ReviewSummary[]>("GET", "/api/reviews"),
+  discover: (rows?: string[]) => request<DiscoverRow[]>("GET", rows === undefined ? "/api/discover" : `/api/discover?rows=${rows.join(",")}`),
   backdrops: (kind: CatalogKind, id: number) => request<string[]>("GET", `/api/catalog/${kind}/${id}/backdrops`),
   reviewsOf: (kind: CatalogKind, id: number) => request<ReviewSummary[]>("GET", `/api/reviews/${kind}/${id}`),
   review: (kind: CatalogKind, id: number, season: number | null) => request<{ review: Review | null }>("GET", `/api/reviews/${kind}/${id}/review${seasonQuery(season)}`).then((r) => r.review),
