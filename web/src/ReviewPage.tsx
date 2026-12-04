@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { ImagePlus, MoreHorizontal, Trash2 } from "lucide-react";
+import { Copy, Globe, ImagePlus, Lock, MoreHorizontal, Trash2 } from "lucide-react";
 import { api } from "./api.ts";
 import { Link, navigate, titlePath, useCrumbs } from "./routing.ts";
 import type { CatalogKind, TitleDetail } from "../../src/catalog/shared.ts";
 import { MAX_VERDICT, type Header, type Review } from "../../src/reviews/shared.ts";
+import { reviewSlug } from "../../src/people/shared.ts";
+import type { Account } from "./api.ts";
 import { Cover, CoverPicker } from "@/components/cover-picker.tsx";
 import { DocumentEditor } from "./editor/document-editor.tsx";
 import { Poster } from "@/components/poster.tsx";
@@ -16,7 +18,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 const VERDICT_DELAY_MS = 600;
 
 /** Writing a review: the rating and the one-line verdict on top, the document below. */
-export function ReviewPage({ kind, id, season }: { kind: CatalogKind; id: number; season: number | null }) {
+export function ReviewPage({ kind, id, season, account }: { kind: CatalogKind; id: number; season: number | null; account: Account }) {
   const [title, setTitle] = useState<TitleDetail | null>(null);
   const [review, setReview] = useState<Review | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
@@ -71,6 +73,13 @@ export function ReviewPage({ kind, id, season }: { kind: CatalogKind; id: number
       </header>
 
       {choosingCover && <CoverPicker kind={kind} id={id} onPick={setHeader} onClose={() => setChoosingCover(false)} />}
+
+      <Sharing
+        account={account}
+        review={review}
+        path={account.handle === null ? null : `/@${account.handle}/${reviewSlug(title.name, kind, id, season)}`}
+        onChange={(visibility) => api.saveReviewDetails(kind, id, season, { visibility }).then(setReview)}
+      />
 
       <Details kind={kind} id={id} season={season} review={review} onSaved={setReview} />
 
@@ -160,6 +169,74 @@ function Details({ kind, id, season, review, onSaved }: { kind: CatalogKind; id:
         <p role="alert" className="text-sm text-danger">
           {error}
         </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Private or public, said plainly: what publishing shows, under which name, at
+ * which address. Publishing needs a handle first, so it points there.
+ */
+function Sharing({ account, review, path, onChange }: { account: Account; review: Review | null; path: string | null; onChange: (v: "private" | "public") => Promise<void> }) {
+  const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const isPublic = review?.visibility === "public";
+  const ready = account.handle !== null && account.publicName !== null;
+  const url = path === null ? null : `${window.location.origin}${path}`;
+
+  const set = (v: "private" | "public") => {
+    setError(null);
+    onChange(v).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+  };
+
+  return (
+    <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+      <div role="radiogroup" aria-label="Who can read this review" className="flex rounded-control bg-tint-hover p-0.5">
+        {([["private", "Private", Lock], ["public", "Public", Globe]] as const).map(([value, label, Icon]) => {
+          const on = (value === "public") === isPublic;
+          return (
+            <button
+              key={value}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              disabled={value === "public" && !ready}
+              onClick={() => !on && set(value)}
+              className={`flex h-7 items-center gap-1.5 rounded-[3px] px-2.5 font-medium transition-colors duration-100 disabled:text-ink-disabled ${on ? "bg-surface-overlay text-ink shadow-xs" : "text-ink-secondary hover:text-ink"}`}
+            >
+              <Icon className="size-3.5" />
+              {label}
+            </button>
+          );
+        })}
+      </div>
+      {!ready ? (
+        <span className="text-ink-secondary">
+          To publish, <Link href="/settings" className="font-medium text-ink underline decoration-ink-tertiary underline-offset-2">choose a handle and name</Link> first.
+        </span>
+      ) : isPublic && url !== null ? (
+        <span className="flex min-w-0 items-center gap-2 text-ink-secondary">
+          Anyone with the link can read it, as {account.publicName}.
+          <Link href={path!} className="truncate font-medium text-ink underline decoration-ink-tertiary underline-offset-2">
+            View
+          </Link>
+          <button
+            type="button"
+            onClick={() => void navigator.clipboard.writeText(url).then(() => setCopied(true))}
+            className="flex items-center gap-1 rounded-control px-1.5 py-0.5 hover:bg-tint-hover hover:text-ink"
+          >
+            <Copy className="size-3.5" />
+            {copied ? "Copied" : "Copy link"}
+          </button>
+        </span>
+      ) : (
+        <span className="text-ink-secondary">Only you can read this.</span>
+      )}
+      {error !== null && (
+        <span role="alert" className="w-full text-danger">
+          {error}
+        </span>
       )}
     </div>
   );

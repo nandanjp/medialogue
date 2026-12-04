@@ -39,10 +39,12 @@ work.
       authorised serving, the per-user quota and the orphan sweep (ADR-0010).
       Image blocks take uploads; a review gains a header image, uploaded or one of
       the title's TMDB backdrops.
-- [ ] **9 — Public reviews.** Make a review public; a public, signed-out page for
-      it and a public profile listing a user's public reviews. Account deletion and
-      off-node backups of Postgres and the image volume land here, before anyone
-      else is invited.
+- [x] **9a — Backups and account deletion.** Nightly dumps of Postgres and a
+      mirror of the pictures on the second disk (ADR-0012); deleting an account
+      removes everything it made, files included.
+- [x] **9b — Public reviews.** Handles and display names; make a review public; a
+      public, signed-out page for it and a public profile listing a person's public
+      reviews; link previews written by the server (ADR-0013).
 - [ ] **10 — Discovery.** To be designed when we get here.
 
 ## Configuration
@@ -71,11 +73,15 @@ work.
 | GET | `/api/auth/me` | The signed-in user |
 | POST | `/api/auth/sign-out` | Ends this session |
 | POST | `/api/auth/sign-out-everywhere` | Ends every session of this user |
+| PATCH | `/api/profile` | `{ handle?, publicName? }`: the public side of an account |
+| GET | `/api/public/people/{handle}` | Public. A profile and its published reviews |
+| GET | `/api/public/people/{handle}/reviews/{slug}` | Public. One published review |
+| DELETE | `/api/auth/account` | `{ "confirm": "delete my account" }`: deletes the account and everything it made |
 | GET | `/api/catalog/search?q=&page=` | TMDB search, films and shows only; 60 a minute per user |
 | GET | `/api/catalog/{tv\|movie}/{tmdbId}` | A title and its seasons, through the Postgres cache |
 | GET | `/api/catalog/{tv\|movie}/{tmdbId}/backdrops` | The title's stills, for a review's cover |
 | POST | `/api/images` | Multipart `display`, `thumb` (JPEGs ≤ 1 MiB, ≤ 64 KiB), `width`, `height` |
-| GET | `/api/images/{id}[/thumb]` | A picture, to its owner; 404 to anyone else |
+| GET | `/api/images/{id}[/thumb]` | A picture: to its owner, or to anyone when its review is public; 404 otherwise |
 | GET | `/api/library?status=` | Your entries, most recently changed first |
 | GET | `/api/library/{tv\|movie}/{tmdbId}` | `{ entry }`, null when not in your library |
 | PUT | `/api/library/{tv\|movie}/{tmdbId}` | `{ status, progress? }`: add, change status, set an episode |
@@ -84,7 +90,7 @@ work.
 | GET | `/api/reviews` | Your reviews, newest first |
 | GET | `/api/reviews/{tv\|movie}/{tmdbId}` | Your reviews of one title: the whole, then seasons |
 | GET | `/api/reviews/{tv\|movie}/{tmdbId}/review?season=` | `{ review }`, null if not written |
-| PATCH | `/api/reviews/{tv\|movie}/{tmdbId}/review?season=` | `{ rating?, verdict?, header? }`; a header is `{ imageId }`, `{ backdropPath }` or null |
+| PATCH | `/api/reviews/{tv\|movie}/{tmdbId}/review?season=` | `{ rating?, verdict?, header?, visibility? }`; a header is `{ imageId }`, `{ backdropPath }` or null; publishing needs a handle |
 | PUT | `/api/reviews/{tv\|movie}/{tmdbId}/review/body?season=` | `{ blocks, revision }`; 409 with the stored review if `revision` is stale |
 | DELETE | `/api/reviews/{tv\|movie}/{tmdbId}/review?season=` | Delete that review |
 

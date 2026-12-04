@@ -1,11 +1,11 @@
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { getDb } from "../db/client.ts";
-import { images, reviews, titles } from "../db/schema.ts";
+import { images, reviews, titles, users } from "../db/schema.ts";
 import { assertOwned, imageIdsIn, syncAttachments } from "../images/store.ts";
 import type { CatalogKind, TitleDetail } from "../catalog/shared.ts";
 import { resolveTitle } from "../catalog/store.ts";
 import type { Block } from "./model.ts";
-import type { Header, Review, ReviewSummary } from "./shared.ts";
+import type { Header, Review, ReviewSummary, Visibility } from "./shared.ts";
 
 /** A request the rules refuse; the message is shown to the person. */
 export class ReviewRuleError extends Error {}
@@ -56,6 +56,8 @@ function toSummary(r: Row, t: TitleRow): ReviewSummary {
     verdict: r.verdict,
     excerpt: excerptOf(r.body),
     header: r.headerImageId !== null ? { imageId: r.headerImageId } : r.headerBackdrop !== null ? { backdropPath: r.headerBackdrop } : null,
+    visibility: r.visibility,
+    publishedAt: r.publishedAt?.toISOString() ?? null,
     createdAt: r.createdAt.toISOString(),
     updatedAt: r.updatedAt.toISOString(),
   };
@@ -135,8 +137,12 @@ export async function saveBody(userId: string, kind: CatalogKind, externalId: nu
 }
 
 /** Rating and verdict: small fields, saved as they change, last write wins. */
-export async function saveDetails(userId: string, kind: CatalogKind, externalId: number, season: number | null, details: { rating?: number | null; verdict?: string; header?: Header }): Promise<Review> {
+export async function saveDetails(userId: string, kind: CatalogKind, externalId: number, season: number | null, details: { rating?: number | null; verdict?: string; header?: Header; visibility?: Visibility }): Promise<Review> {
   const header = details.header;
+  if (details.visibility === "public") {
+    const [me] = await getDb().select({ handle: users.handle, publicName: users.publicName }).from(users).where(eq(users.id, userId));
+    if (me?.handle == null || me.publicName == null) throw new ReviewRuleError("Choose a handle and the name to sign with in Settings before publishing.");
+  }
   if (header != null && "imageId" in header) await assertOwned(userId, [header.imageId]);
   const titleId = await ensure(userId, kind, externalId, season);
   await getDb()
@@ -147,6 +153,7 @@ export async function saveDetails(userId: string, kind: CatalogKind, externalId:
       ...(header === undefined
         ? {}
         : { headerImageId: header !== null && "imageId" in header ? header.imageId : null, headerBackdrop: header !== null && "backdropPath" in header ? header.backdropPath : null }),
+      ...(details.visibility === undefined ? {} : { visibility: details.visibility, ...(details.visibility === "public" ? { publishedAt: sql`now()` } : {}) }),
       updatedAt: sql`now()`,
     })
     .where(and(eq(reviews.userId, userId), eq(reviews.titleId, titleId), seasonIs(season)));

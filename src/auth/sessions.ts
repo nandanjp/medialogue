@@ -38,6 +38,8 @@ export async function findSession(token: string): Promise<{ user: SessionUser; t
       email: users.email,
       displayName: users.displayName,
       avatarUrl: users.avatarUrl,
+      handle: users.handle,
+      publicName: users.publicName,
       lastSeenAt: sessions.lastSeenAt,
     })
     .from(sessions)

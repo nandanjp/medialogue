@@ -13,11 +13,14 @@ export type ReviewSummary = {
   excerpt: string;
   /** The picture across the top: an upload, or a still of the title from TMDB. */
   header: Header;
+  visibility: Visibility;
+  publishedAt: string | null;
   createdAt: string;
   updatedAt: string;
 };
 
 export type Header = { imageId: string } | { backdropPath: string } | null;
+export type Visibility = "private" | "public";
 
 export type Review = ReviewSummary & { blocks: Block[]; revision: number };
 

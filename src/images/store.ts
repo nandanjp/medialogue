@@ -41,14 +41,18 @@ export async function addImage(userId: string, display: Uint8Array, thumb: Uint8
   return { id, width, height };
 }
 
-/** The image if `viewerId` may see it. Until reviews can be public, that is its owner only. */
+/**
+ * The image if `viewerId` may see it: its owner always; anyone, signed in or
+ * not, when it belongs to a published review (ADR-0010).
+ */
 export async function viewable(imageId: string, viewerId: string | null) {
-  if (viewerId === null) return undefined;
   const [row] = await getDb()
-    .select({ id: images.id, userId: images.userId })
+    .select({ id: images.id, userId: images.userId, visibility: reviews.visibility })
     .from(images)
-    .where(and(eq(images.id, imageId), eq(images.userId, viewerId)));
-  return row;
+    .leftJoin(reviews, eq(reviews.id, images.reviewId))
+    .where(eq(images.id, imageId));
+  if (row === undefined) return undefined;
+  return row.userId === viewerId || row.visibility === "public" ? { id: row.id, userId: row.userId } : undefined;
 }
 
 /** Every uploaded picture a review's body names, inside spoilers too. */

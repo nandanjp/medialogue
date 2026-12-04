@@ -8,6 +8,8 @@ import { ReviewPage } from "./ReviewPage.tsx";
 import { Reviews } from "./Reviews.tsx";
 import { CrumbsContext, Link, navigate, parseRoute, useLocation, type Crumb } from "./routing.ts";
 import { Search } from "./Search.tsx";
+import { PublicProfilePage, PublicReviewPage } from "./Public.tsx";
+import { Settings } from "./Settings.tsx";
 import { SignIn } from "./SignIn.tsx";
 import { Title } from "./Title.tsx";
 import { BrandMark } from "@/components/brand-mark.tsx";
@@ -61,6 +63,10 @@ export function App() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  // Public pages are for everyone, signed in or not, and wait for nothing.
+  if (route.page === "public-review") return <PublicReviewPage handle={route.handle} slug={route.slug} signedIn={session.state === "signed-in"} />;
+  if (route.page === "public-profile") return <PublicProfilePage handle={route.handle} signedIn={session.state === "signed-in"} />;
 
   // Nothing until the check answers, so a signed-in reload does not flash the sign-in screen.
   if (session.state === "checking") return null;
@@ -163,7 +169,17 @@ export function App() {
           {route.page === "library" && <Library statuses={route.statuses} />}
           {route.page === "search" && <Search query={route.query} />}
           {route.page === "reviews" && <Reviews />}
-          {route.page === "review" && <ReviewPage key={`${route.kind}:${route.id}:${route.season ?? ""}`} kind={route.kind} id={route.id} season={route.season} />}
+          {route.page === "settings" && (
+            <Settings
+              account={account}
+              onProfile={(profile) => setSession({ state: "signed-in", account: { ...account, ...profile } })}
+              onSignedOut={() => {
+                window.history.replaceState({}, "", "/");
+                setSession({ state: "signed-out" });
+              }}
+            />
+          )}
+          {route.page === "review" && <ReviewPage key={`${route.kind}:${route.id}:${route.season ?? ""}`} kind={route.kind} id={route.id} season={route.season} account={account} />}
           {route.page === "title" && <Title kind={route.kind} id={route.id} />}
           {route.page === "not-found" && (
             <div>

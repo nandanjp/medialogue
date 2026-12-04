@@ -45,11 +45,16 @@ export type Route =
   | { page: "library"; statuses: Status[] }
   | { page: "title"; kind: "tv" | "movie"; id: number }
   | { page: "reviews" }
+  | { page: "settings" }
+  | { page: "public-profile"; handle: string }
+  | { page: "public-review"; handle: string; slug: string }
   | { page: "review"; kind: "tv" | "movie"; id: number; season: number | null }
   | { page: "not-found" };
 
 export function parseRoute(path: string, search: string): Route {
   if (path === "/") return { page: "home" };
+  const at = /^\/@([a-z0-9_]+)(?:\/([a-z0-9-]+))?\/?$/.exec(path);
+  if (at !== null) return at[2] === undefined ? { page: "public-profile", handle: at[1]! } : { page: "public-review", handle: at[1]!, slug: at[2] };
   if (path === "/search") return { page: "search", query: new URLSearchParams(search).get("q") ?? "" };
   if (path === "/library") {
     // A comma list, so a filtered view can be bookmarked; unknown names are dropped.
@@ -57,6 +62,7 @@ export function parseRoute(path: string, search: string): Route {
     return { page: "library", statuses: STATUSES.filter((s) => wanted.includes(s)) };
   }
   if (path === "/reviews") return { page: "reviews" };
+  if (path === "/settings") return { page: "settings" };
   const review = /^\/review\/(tv|movie)\/(\d+)$/.exec(path);
   if (review !== null) {
     const season = Number(new URLSearchParams(search).get("season"));

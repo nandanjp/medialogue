@@ -50,7 +50,8 @@ const PUBLIC_API = new Set(["/api/auth/google/start", "/api/auth/google/callback
  * Reads of uploaded pictures are reachable signed out, because a public
  * review's pictures will be (ADR-0010); the route decides who sees what.
  */
-const isPublic = (method: string, path: string): boolean => PUBLIC_API.has(path) || (method === "GET" && path.startsWith("/api/images/"));
+const isPublic = (method: string, path: string): boolean =>
+  PUBLIC_API.has(path) || (method === "GET" && (path.startsWith("/api/images/") || path.startsWith("/api/public/")));
 
 /**
  * Default deny: a route is public only if named above, so a new route that

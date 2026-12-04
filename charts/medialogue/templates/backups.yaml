@@ -1,0 +1,139 @@
+{{- if .Values.backups.enabled }}
+# Nightly backup to a second disk (ADR-0012): the database dumped, the uploaded
+# pictures mirrored. On the same machine, so it survives a disk, not the machine.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Chart.Name }}-backup
+  labels:
+    app: {{ .Chart.Name }}
+data:
+  backup.sh: |
+{{ .Files.Get "files/backup.sh" | indent 4 }}
+---
+# A static volume on drive2, as the images volume is on drive1: local-path
+# cannot be pointed at a chosen disk reliably.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: {{ .Chart.Name }}-backups
+  labels:
+    app: {{ .Chart.Name }}
+  annotations:
+    # Holds the only other copy of everything; never prune on a rename.
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  capacity:
+    storage: {{ .Values.backups.size }}
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: {{ .Chart.Name }}-backups
+  local:
+    path: {{ .Values.backups.hostPath }}
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values:
+                - {{ .Values.images.node }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ .Chart.Name }}-backups
+  labels:
+    app: {{ .Chart.Name }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: {{ .Chart.Name }}-backups
+  volumeName: {{ .Chart.Name }}-backups
+  resources:
+    requests:
+      storage: {{ .Values.backups.size }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ .Chart.Name }}-backup
+  labels:
+    app: {{ .Chart.Name }}
+spec:
+  schedule: {{ .Values.backups.schedule | quote }}
+  timeZone: {{ .Values.backups.timeZone | quote }}
+  # A backup still running when the next is due finishes; the next is skipped.
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 3600
+      template:
+        metadata:
+          labels:
+            app: {{ .Chart.Name }}-backup
+        spec:
+          restartPolicy: Never
+          # The app's own user, so the pictures are readable and the copies are
+          # owned like the originals; fsGroup matches the images volume's, so
+          # mounting it here changes nothing there.
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            fsGroup: 65532
+            fsGroupChangePolicy: OnRootMismatch
+          containers:
+            - name: backup
+              # The same Postgres as the database, so pg_dump matches its server.
+              image: {{ .Values.postgres.image }}
+              command: ["sh", "/scripts/backup.sh"]
+              env:
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ .Values.secrets.existingSecret }}
+                      key: {{ .Values.secrets.keys.databaseUrl }}
+                - name: RETENTION_DAYS
+                  value: {{ .Values.backups.retentionDays | quote }}
+              volumeMounts:
+                - name: script
+                  mountPath: /scripts
+                - name: backups
+                  mountPath: /backups
+                - name: images
+                  mountPath: /images
+                  readOnly: true
+                - name: tmp
+                  mountPath: /tmp
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 256Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+          volumes:
+            - name: script
+              configMap:
+                name: {{ .Chart.Name }}-backup
+            - name: backups
+              persistentVolumeClaim:
+                claimName: {{ .Chart.Name }}-backups
+            - name: images
+              persistentVolumeClaim:
+                claimName: {{ .Chart.Name }}-images
+                readOnly: true
+            - name: tmp
+              emptyDir: {}
+{{- end }}

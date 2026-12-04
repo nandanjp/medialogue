@@ -1,5 +1,6 @@
 import { Hono } from "hono";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
+import { removeUserImages } from "../images/files.ts";
 import { publicOrigin } from "../config.ts";
 import { getDb } from "../db/client.ts";
 import { users } from "../db/schema.ts";
@@ -68,6 +69,23 @@ export const authRoutes = new Hono<AppEnv>()
 
   .post("/sign-out-everywhere", async (c) => {
     await deleteAllSessions(c.get("user").id);
+    clearSessionCookie(c);
+    return c.body(null, 204);
+  })
+
+  /**
+   * Deletes the account and everything it made: sessions, library, reviews and
+   * pictures, by the database's cascades, then the pictures' files. Titles stay;
+   * they are TMDB's, shared by everyone. Asks for a confirmation in the body so
+   * a stray request cannot do it.
+   */
+  .delete("/account", async (c) => {
+    const body = (await c.req.json().catch(() => null)) as { confirm?: unknown } | null;
+    if (body?.confirm !== "delete my account") return c.json({ error: 'confirm with { "confirm": "delete my account" }' }, 400);
+    const userId = c.get("user").id;
+    await getDb().delete(users).where(eq(users.id, userId));
+    // After the rows: a failure here leaves files nothing can reach, not a person half-deleted.
+    await removeUserImages(userId).catch((e: unknown) => console.error(`removing pictures of a deleted account failed: ${String(e)}`));
     clearSessionCookie(c);
     return c.body(null, 204);
   });
