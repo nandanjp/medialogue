@@ -1,0 +1,197 @@
+import { before, describe, test, type TestContext } from "node:test";
+import assert from "node:assert/strict";
+import { isValidProgress, nextEpisode, totalEpisodes, watchedEpisodes, type LibraryEntry } from "../src/library/shared.ts";
+import { get, migrate, needsDb, send, signedIn, type Person } from "./helpers.ts";
+import { freshId, movieBody, season, tmdbReplies, tvBody } from "./tmdb.ts";
+
+const S = [
+  { number: 0, episodeCount: 6 },
+  { number: 2, episodeCount: 8 },
+  { number: 1, episodeCount: 16 },
+];
+
+test("progress counts regular seasons only, in order", () => {
+  assert.equal(totalEpisodes(S), 24);
+  assert.equal(watchedEpisodes(S, null), 0);
+  assert.equal(watchedEpisodes(S, { season: 1, episode: 5 }), 5);
+  assert.equal(watchedEpisodes(S, { season: 2, episode: 3 }), 19);
+});
+
+test("the next episode crosses into the next season and stops at the end", () => {
+  assert.deepEqual(nextEpisode(S, null), { season: 1, episode: 1 });
+  assert.deepEqual(nextEpisode(S, { season: 1, episode: 5 }), { season: 1, episode: 6 });
+  assert.deepEqual(nextEpisode(S, { season: 1, episode: 16 }), { season: 2, episode: 1 });
+  assert.equal(nextEpisode(S, { season: 2, episode: 8 }), null);
+});
+
+test("specials and positions past a season's end are not progress", () => {
+  assert.equal(isValidProgress(S, { season: 0, episode: 1 }), false);
+  assert.equal(isValidProgress(S, { season: 1, episode: 17 }), false);
+  assert.equal(isValidProgress(S, { season: 3, episode: 1 }), false);
+  assert.equal(isValidProgress(S, { season: 2, episode: 8 }), true);
+});
+
+describe("library", needsDb, () => {
+  let me: Person;
+  before(async () => {
+    await migrate();
+    me = await signedIn();
+  });
+
+  /** A two-season show (16 + 8 episodes) at a fresh id. */
+  function show(t: TestContext, overrides: Record<string, unknown> = {}) {
+    const id = freshId();
+    tmdbReplies(t, () => ({ body: tvBody(id, { number_of_seasons: 2, number_of_episodes: 24, seasons: [...tvBody(id).seasons, season(2, 8)], ...overrides }) }));
+    return id;
+  }
+
+  const put = (who: Person, path: string, body: unknown) => send("PUT", `/api/library/${path}`, { cookie: who.cookie, body });
+  const json = async (res: Response) => (await res.json()) as LibraryEntry;
+
+  test("signed out, the library is closed; a write from another site is refused", async (t) => {
+    const id = show(t);
+    assert.equal((await get("/api/library")).status, 401);
+    assert.equal((await send("PUT", `/api/library/tv/${id}`, { cookie: me.cookie, body: { status: "planned" }, origin: "https://evil.example" })).status, 403);
+  });
+
+  test("one person's library is invisible and untouchable to another", async (t) => {
+    const id = show(t);
+    const a = await signedIn();
+    const b = await signedIn();
+    assert.equal((await put(a, `tv/${id}`, { status: "watching", progress: { season: 1, episode: 3 } })).status, 200);
+
+    assert.deepEqual(await (await get("/api/library", b.cookie)).json(), []);
+    assert.deepEqual(await (await get(`/api/library/tv/${id}`, b.cookie)).json(), { entry: null });
+    assert.equal((await send("DELETE", `/api/library/tv/${id}`, { cookie: b.cookie })).status, 404);
+
+    // B adding the same title makes B's own entry and leaves A's alone.
+    await put(b, `tv/${id}`, { status: "planned" });
+    await send("POST", `/api/library/tv/${id}/next`, { cookie: b.cookie });
+    const mine = ((await (await get(`/api/library/tv/${id}`, a.cookie)).json()) as { entry: LibraryEntry }).entry;
+    assert.equal(mine.status, "watching");
+    assert.deepEqual(mine.progress, { season: 1, episode: 3 });
+    assert.equal(((await (await get("/api/library", a.cookie)).json()) as LibraryEntry[]).length, 1);
+  });
+
+  test("statuses keep their dates: started once, finished on completing, forgotten on planning", async (t) => {
+    const id = show(t);
+    const planned = await json(await put(me, `tv/${id}`, { status: "planned" }));
+    assert.equal(planned.startedAt, null);
+    assert.equal(planned.title.name, "Test Drama");
+
+    const watching = await json(await put(me, `tv/${id}`, { status: "watching" }));
+    assert.ok(watching.startedAt !== null);
+    assert.equal(watching.finishedAt, null);
+
+    const done = await json(await put(me, `tv/${id}`, { status: "completed" }));
+    assert.equal(done.startedAt, watching.startedAt, "started once");
+    assert.ok(done.finishedAt !== null);
+    assert.deepEqual(done.progress, { season: 2, episode: 8 }, "completing a show means every episode");
+    assert.equal(done.watchedEpisodes, 24);
+    assert.equal(done.totalEpisodes, 24, "specials are not counted");
+
+    const again = await json(await put(me, `tv/${id}`, { status: "completed" }));
+    assert.equal(again.finishedAt, done.finishedAt, "re-saying completed keeps the date");
+
+    const rewatch = await json(await put(me, `tv/${id}`, { status: "watching" }));
+    assert.equal(rewatch.status, "watching", "a rewatch does not complete itself again");
+    assert.equal(rewatch.finishedAt, null);
+    assert.equal(rewatch.progress, null, "a rewatch starts from the beginning");
+
+    const back = await json(await put(me, `tv/${id}`, { status: "planned" }));
+    assert.deepEqual([back.startedAt, back.finishedAt, back.progress], [null, null, null]);
+  });
+
+  test("watched next starts a show, crosses seasons, and completes it at the end", async (t) => {
+    const id = show(t);
+    const first = await json(await send("POST", `/api/library/tv/${id}/next`, { cookie: me.cookie }));
+    assert.equal(first.status, "watching");
+    assert.deepEqual(first.progress, { season: 1, episode: 1 });
+
+    await put(me, `tv/${id}`, { status: "watching", progress: { season: 1, episode: 16 } });
+    const crossed = await json(await send("POST", `/api/library/tv/${id}/next`, { cookie: me.cookie }));
+    assert.deepEqual(crossed.progress, { season: 2, episode: 1 });
+    assert.equal(crossed.watchedEpisodes, 17);
+
+    await put(me, `tv/${id}`, { status: "watching", progress: { season: 2, episode: 7 } });
+    const finished = await json(await send("POST", `/api/library/tv/${id}/next`, { cookie: me.cookie }));
+    assert.equal(finished.status, "completed");
+    assert.ok(finished.finishedAt !== null);
+
+    const past = await send("POST", `/api/library/tv/${id}/next`, { cookie: me.cookie });
+    assert.equal(past.status, 422);
+  });
+
+  test("a show still airing stays in Watching when caught up", async (t) => {
+    const id = show(t, { in_production: true, status: "Returning Series" });
+    await put(me, `tv/${id}`, { status: "watching", progress: { season: 2, episode: 7 } });
+    const caughtUp = await json(await send("POST", `/api/library/tv/${id}/next`, { cookie: me.cookie }));
+    assert.equal(caughtUp.status, "watching");
+    const more = await send("POST", `/api/library/tv/${id}/next`, { cookie: me.cookie });
+    assert.equal(more.status, 422);
+    assert.match(((await more.json()) as { error: string }).error, /caught up/);
+  });
+
+  test("rapid presses of watched next each count", async (t) => {
+    const id = show(t);
+    await put(me, `tv/${id}`, { status: "watching", progress: { season: 1, episode: 1 } });
+    const presses = await Promise.all(Array.from({ length: 5 }, () => send("POST", `/api/library/tv/${id}/next`, { cookie: me.cookie })));
+    assert.deepEqual(presses.map((r) => r.status), [200, 200, 200, 200, 200]);
+    const entry = ((await (await get(`/api/library/tv/${id}`, me.cookie)).json()) as { entry: LibraryEntry }).entry;
+    assert.deepEqual(entry.progress, { season: 1, episode: 6 });
+  });
+
+  test("a first add from two tabs at once makes one entry", async (t) => {
+    const id = show(t);
+    const who = await signedIn();
+    const results = await Promise.all([put(who, `tv/${id}`, { status: "planned" }), put(who, `tv/${id}`, { status: "watching" })]);
+    assert.deepEqual(results.map((r) => r.status), [200, 200]);
+    assert.equal(((await (await get("/api/library", who.cookie)).json()) as LibraryEntry[]).length, 1);
+  });
+
+  test("progress outside the show, or on a film, is refused", async (t) => {
+    const id = show(t);
+    for (const progress of [{ season: 1, episode: 17 }, { season: 3, episode: 1 }]) {
+      assert.equal((await put(me, `tv/${id}`, { status: "watching", progress })).status, 422);
+    }
+    // Specials and episode zero never reach the rules: the request shape refuses them.
+    assert.equal((await put(me, `tv/${id}`, { status: "watching", progress: { season: 0, episode: 1 } })).status, 400);
+    assert.equal((await put(me, `tv/${id}`, { status: "watching", progress: { season: 1, episode: 0 } })).status, 400);
+    assert.equal((await put(me, `tv/${id}`, { status: "binged" })).status, 400);
+
+    t.mock.restoreAll();
+    const film = freshId();
+    tmdbReplies(t, () => ({ body: movieBody(film) }));
+    assert.equal((await put(me, `movie/${film}`, { status: "watching", progress: { season: 1, episode: 1 } })).status, 422);
+    assert.equal((await send("POST", `/api/library/movie/${film}/next`, { cookie: me.cookie })).status, 422);
+    const watched = await json(await put(me, `movie/${film}`, { status: "completed" }));
+    assert.deepEqual([watched.progress, watched.totalEpisodes], [null, 0]);
+  });
+
+  test("the list filters by status, most recently touched first", async (t) => {
+    const who = await signedIn();
+    const [x, y, z] = [freshId(), freshId(), freshId()];
+    tmdbReplies(t, (path) => ({ body: tvBody(Number(path.split("/")[2])) }));
+    await put(who, `tv/${x}`, { status: "watching" });
+    await put(who, `tv/${y}`, { status: "planned" });
+    await put(who, `tv/${z}`, { status: "watching" });
+
+    const watching = (await (await get("/api/library?status=watching", who.cookie)).json()) as LibraryEntry[];
+    assert.deepEqual(watching.map((e) => e.title.externalId), [z, x]);
+    assert.equal(((await (await get("/api/library", who.cookie)).json()) as LibraryEntry[]).length, 3);
+    assert.equal((await get("/api/library?status=binged", who.cookie)).status, 400);
+  });
+
+  test("removing takes the title out of this library only", async (t) => {
+    const id = show(t);
+    await put(me, `tv/${id}`, { status: "planned" });
+    assert.equal((await send("DELETE", `/api/library/tv/${id}`, { cookie: me.cookie })).status, 204);
+    assert.deepEqual(await (await get(`/api/library/tv/${id}`, me.cookie)).json(), { entry: null });
+    assert.equal((await send("DELETE", `/api/library/tv/${id}`, { cookie: me.cookie })).status, 404);
+  });
+
+  test("adding a title TMDB does not know is a 404", async (t) => {
+    tmdbReplies(t, () => ({ status: 404, body: {} }));
+    assert.equal((await put(me, `tv/${freshId()}`, { status: "planned" })).status, 404);
+  });
+});

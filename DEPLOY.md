@@ -128,3 +128,7 @@ Filled in as the steps above are performed, including what failed.
 - 2026-12-04 — Step 4 live as `sha-78f4e8c`; `/api/auth/google/start` redirects with the
   production callback and a `__Host-oauth; Secure` cookie. `tmdb-read-token` patched in
   ahead of step 5.
+- 2026-12-04 — Step 5 live as `sha-2a5381e`. Measured on the node with `kubectl top`:
+  app 34 Mi, Postgres 32 Mi — a quarter of the ~141 Mi seen under amd64 emulation on
+  the dev machine. The 256 Mi limit stands. `/mnt/drive1/medialogue` made ahead of step
+  8; 434 GB free on drive1.
