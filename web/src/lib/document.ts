@@ -1,4 +1,4 @@
-import type { Text } from "@/lib/rich-text";
+import type { Text } from "./rich-text.ts";
 
 /*
  * A document as data: Notion's blocks, nested where Notion nests them. Plain
