@@ -1,5 +1,6 @@
 import type { SessionUser } from "../../src/auth/account.ts";
 import type { CatalogKind, SearchPage, TitleDetail } from "../../src/catalog/shared.ts";
+import type { LibraryEntry, Progress, Status } from "../../src/library/shared.ts";
 
 export type Account = SessionUser;
 
@@ -7,8 +8,13 @@ export class SignedOut extends Error {}
 export class NotFound extends Error {}
 
 /** The server's own wording when it has some; it is written for people. */
-async function request<T>(method: string, path: string, signal?: AbortSignal): Promise<T> {
-  const res = await fetch(path, { method, headers: { accept: "application/json" }, signal });
+async function request<T>(method: string, path: string, signal?: AbortSignal, body?: unknown): Promise<T> {
+  const res = await fetch(path, {
+    method,
+    headers: { accept: "application/json", ...(body === undefined ? {} : { "content-type": "application/json" }) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal,
+  });
   if (res.status === 401) throw new SignedOut();
   if (res.status === 404) throw new NotFound();
   if (!res.ok) {
@@ -25,6 +31,12 @@ export const api = {
   search: (query: string, page: number, signal?: AbortSignal) =>
     request<SearchPage>("GET", `/api/catalog/search?q=${encodeURIComponent(query)}&page=${page}`, signal),
   title: (kind: CatalogKind, id: number) => request<TitleDetail>("GET", `/api/catalog/${kind}/${id}`),
+  library: (status?: Status) => request<LibraryEntry[]>("GET", status === undefined ? "/api/library" : `/api/library?status=${status}`),
+  entry: (kind: CatalogKind, id: number) => request<{ entry: LibraryEntry | null }>("GET", `/api/library/${kind}/${id}`).then((r) => r.entry),
+  setEntry: (kind: CatalogKind, id: number, status: Status, progress?: Progress | null) =>
+    request<LibraryEntry>("PUT", `/api/library/${kind}/${id}`, undefined, progress === undefined ? { status } : { status, progress }),
+  watchedNext: (kind: CatalogKind, id: number) => request<LibraryEntry>("POST", `/api/library/${kind}/${id}/next`),
+  removeEntry: (kind: CatalogKind, id: number) => request<void>("DELETE", `/api/library/${kind}/${id}`),
 };
 
 /** A full navigation, not fetch: the browser has to follow Google's redirects. */

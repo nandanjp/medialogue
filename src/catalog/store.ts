@@ -35,9 +35,9 @@ async function read(kind: CatalogKind, externalId: number): Promise<{ row: Title
 }
 
 /** Writes a title and replaces its seasons, in one transaction so a reader never sees half. */
-async function write(detail: TitleDetail): Promise<void> {
+async function write(detail: TitleDetail): Promise<string> {
   const { seasons: list, ...fields } = detail;
-  await getDb().transaction(async (tx) => {
+  return getDb().transaction(async (tx) => {
     const [row] = await tx
       .insert(titles)
       .values({ ...fields, source: "tmdb", fetchedAt: sql`now()` })
@@ -48,6 +48,7 @@ async function write(detail: TitleDetail): Promise<void> {
       .returning({ id: titles.id });
     await tx.delete(seasons).where(eq(seasons.titleId, row!.id));
     if (list.length > 0) await tx.insert(seasons).values(list.map((s) => ({ ...s, titleId: row!.id })));
+    return row!.id;
   });
 }
 
@@ -58,7 +59,7 @@ function refreshInBackground(kind: CatalogKind, externalId: number): void {
   // A failed refresh keeps the old row; the next stale read tries again.
   tmdb
     .details(kind, externalId)
-    .then(write)
+    .then((detail) => write(detail))
     .catch((e: unknown) => console.error(`refresh of ${key} failed: ${e instanceof Error ? e.message : String(e)}`))
     .finally(() => refreshing.delete(key));
 }
@@ -69,12 +70,16 @@ function refreshInBackground(kind: CatalogKind, externalId: number): void {
  * or down costs nothing for anything already seen.
  */
 export async function getTitle(kind: CatalogKind, externalId: number): Promise<TitleDetail> {
+  return (await resolveTitle(kind, externalId)).detail;
+}
+
+/** As getTitle, with our own id for the row: what library entries and reviews reference. */
+export async function resolveTitle(kind: CatalogKind, externalId: number): Promise<{ id: string; detail: TitleDetail }> {
   const cached = await read(kind, externalId);
   if (cached !== null) {
     if (Date.now() - cached.row.fetchedAt.getTime() > freshFor(cached.row.airing)) refreshInBackground(kind, externalId);
-    return cached.detail;
+    return { id: cached.row.id, detail: cached.detail };
   }
   const detail = await tmdb.details(kind, externalId);
-  await write(detail);
-  return detail;
+  return { id: await write(detail), detail };
 }

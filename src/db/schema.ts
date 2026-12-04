@@ -1,4 +1,5 @@
-import { boolean, date, index, integer, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { boolean, check, date, index, integer, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 
 /**
  * A person, identified by Google's `sub` (ADR-0005). Email and names are
@@ -87,4 +88,36 @@ export const seasons = pgTable(
     posterPath: text("poster_path"),
   },
   (t) => [primaryKey({ columns: [t.titleId, t.number] })],
+);
+
+/**
+ * One title in one person's library. Every query on this table is scoped by
+ * `user_id` from the session (CLAUDE.md).
+ */
+export const libraryEntries = pgTable(
+  "library_entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    titleId: uuid("title_id")
+      .notNull()
+      .references(() => titles.id, { onDelete: "restrict" }),
+    status: text("status", { enum: ["watching", "planned", "completed", "on_hold", "dropped"] }).notNull(),
+    /** Watched up to and including (season, episode); both null for nothing yet, and for films. */
+    progressSeason: integer("progress_season"),
+    progressEpisode: integer("progress_episode"),
+    /** Instants, not dates: shown in the reader's own timezone. */
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("library_entries_user_title").on(t.userId, t.titleId),
+    index("library_entries_user_status_idx").on(t.userId, t.status, t.updatedAt),
+    check("library_entries_status", sql`${t.status} in ('watching', 'planned', 'completed', 'on_hold', 'dropped')`),
+    check("library_entries_progress_pair", sql`(${t.progressSeason} is null) = (${t.progressEpisode} is null)`),
+  ],
 );

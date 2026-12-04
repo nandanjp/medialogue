@@ -1,3 +1,4 @@
+import { STATUSES, type Status } from "../../src/library/shared.ts";
 import { createContext, createElement, useContext, useEffect, useState, type AnchorHTMLAttributes, type MouseEvent } from "react";
 
 const NAVIGATE = "medialogue:navigate";
@@ -41,17 +42,23 @@ export function Link({ href, onClick, ...props }: AnchorHTMLAttributes<HTMLAncho
 export type Route =
   | { page: "home" }
   | { page: "search"; query: string }
+  | { page: "library"; status: Status }
   | { page: "title"; kind: "tv" | "movie"; id: number }
   | { page: "not-found" };
 
 export function parseRoute(path: string, search: string): Route {
   if (path === "/") return { page: "home" };
   if (path === "/search") return { page: "search", query: new URLSearchParams(search).get("q") ?? "" };
+  if (path === "/library") {
+    const status = new URLSearchParams(search).get("status");
+    return { page: "library", status: (STATUSES as readonly string[]).includes(status ?? "") ? (status as Status) : "watching" };
+  }
   const title = /^\/title\/(tv|movie)\/(\d+)$/.exec(path);
   if (title !== null) return { page: "title", kind: title[1] as "tv" | "movie", id: Number(title[2]) };
   return { page: "not-found" };
 }
 
+export const libraryPath = (status: Status = "watching"): string => (status === "watching" ? "/library" : `/library?status=${status}`);
 export const titlePath = (kind: "tv" | "movie", id: number): string => `/title/${kind}/${id}`;
 export const searchPath = (query: string): string => (query === "" ? "/search" : `/search?q=${encodeURIComponent(query)}`);
 

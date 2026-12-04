@@ -25,9 +25,10 @@ work.
       signed-in shell.
 - [x] **5 — Catalogue.** TMDB search and a title page (overview, seasons, poster),
       read through a Postgres cache (ADR-0006). Attribution in the footer.
-- [ ] **6 — Library.** Add a title with a status — plan to watch, watching,
+- [x] **6 — Library.** Add a title with a status — plan to watch, watching,
       completed, on hold, dropped — and episode progress for shows. The library
       page, grouped by status, with start and finish dates kept automatically.
+      "Continue watching" on the home page.
 - [ ] **7 — Reviews.** A review per title and optionally per season: rating,
       one-line verdict and a block-document body — text, headings, lists, to-dos,
       quotes, dividers, spoilers, video and link blocks, and image blocks that
@@ -71,6 +72,11 @@ Step 8 adds `IMAGES_DIR`.
 | POST | `/api/auth/sign-out-everywhere` | Ends every session of this user |
 | GET | `/api/catalog/search?q=&page=` | TMDB search, films and shows only; 60 a minute per user |
 | GET | `/api/catalog/{tv\|movie}/{tmdbId}` | A title and its seasons, through the Postgres cache |
+| GET | `/api/library?status=` | Your entries, most recently changed first |
+| GET | `/api/library/{tv\|movie}/{tmdbId}` | `{ entry }`, null when not in your library |
+| PUT | `/api/library/{tv\|movie}/{tmdbId}` | `{ status, progress? }`: add, change status, set an episode |
+| POST | `/api/library/{tv\|movie}/{tmdbId}/next` | One more episode watched |
+| DELETE | `/api/library/{tv\|movie}/{tmdbId}` | Remove from your library |
 
 Every other `/api/*` path needs a session, and every non-GET needs `Origin` equal to
 `PUBLIC_ORIGIN`.

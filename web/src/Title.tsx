@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, NotFound } from "./api.ts";
 import { searchPath, useCrumbs } from "./routing.ts";
 import { tmdbImage, type CatalogKind, type TitleDetail } from "../../src/catalog/shared.ts";
+import { LibraryPanel } from "@/components/library-panel.tsx";
 import { Poster } from "@/components/poster.tsx";
 import { TitleLabel } from "@/components/title-label.tsx";
 import { TmdbCredit } from "@/components/tmdb-credit.tsx";
@@ -77,6 +78,8 @@ export function Title({ kind, id }: { kind: CatalogKind; id: number }) {
           <p className="numeric mt-3 text-sm text-ink-secondary">{facts(title).join(" · ")}</p>
         </div>
       </div>
+
+      <LibraryPanel title={title} />
 
       {title.genres.length > 0 && (
         <ul className="mt-6 flex flex-wrap gap-1.5">

@@ -34,7 +34,7 @@ browser
               ├── /api/auth/*      google start · google callback · me
               │                    sign out · sign out everywhere
               ├── /api/catalog/*   search · title · season      ── TMDB (read-through)
-              ├── /api/library/*   entries · status · progress
+              ├── /api/library/*   entries · status · progress · next episode
               ├── /api/reviews/*   title and season reviews · visibility
               ├── /api/images/*    upload · serve (authorised per image)
               ├── /api/public/*    public reviews and profiles, no session needed
@@ -91,8 +91,13 @@ Durable state is Postgres plus the image volume. The rest of the pod is disposab
   and expiry. Deleting a row signs that browser out.
 - `titles`, `seasons` — the TMDB cache, keyed by `(source, kind, external_id)`, with
   `fetched_at` driving refresh (ADR-0006).
-- `library_entries` — one per user per title: status, progress (season, episode),
-  started and finished dates.
+- `library_entries` — one per user per title: status (watching, planned, completed,
+  on hold, dropped) and progress as "watched up to (season, episode)", both enforced
+  by check constraints. `started_at` and `finished_at` are instants, not dates, so
+  they show in the reader's timezone. The rules — dates follow the status, a rewatch
+  starts over, a show completes itself on its last episode unless still airing —
+  are `transition()` in `src/library/store.ts`. Episode counts come from the cached
+  seasons, so a show that gains episodes shows them once its row refreshes.
 - `reviews` — one per user per title, plus at most one per user per season: rating,
   verdict, header image, a block document as `jsonb`, visibility (ADR-0008).
 - `images` — owner, the review it belongs to (if any), size; the bytes are two files
