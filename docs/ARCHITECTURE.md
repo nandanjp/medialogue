@@ -34,6 +34,7 @@ browser
               ├── /api/auth/*      google start · google callback · me
               │                    sign out · sign out everywhere
               ├── /api/catalog/*   search · title · season      ── TMDB (read-through)
+              ├── /api/discover    airing and trending rows     ── TMDB lists, cached 6 h
               ├── /api/library/*   entries · status · progress · next episode
               ├── /api/reviews/*   title and season reviews · rating · verdict · body
               ├── /api/images/*    upload · serve (authorised per image)
@@ -93,6 +94,8 @@ Durable state is Postgres plus the image volume. The rest of the pod is disposab
   and expiry. Deleting a row signs that browser out.
 - `titles`, `seasons` — the TMDB cache, keyed by `(source, kind, external_id)`, with
   `fetched_at` driving refresh (ADR-0006).
+- `discover_rows` — TMDB's lists for the Discover page, one row per list (per day
+  for the ones that depend on the date), shared by everyone (ADR-0014).
 - `library_entries` — one per user per title: status (watching, planned, completed,
   on hold, dropped) and progress as "watched up to (season, episode)", both enforced
   by check constraints. `started_at` and `finished_at` are instants, not dates, so

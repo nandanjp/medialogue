@@ -3,7 +3,11 @@ import { Search as SearchIcon } from "lucide-react";
 import { api, type Account } from "./api.ts";
 import { libraryPath, Link, navigate, searchPath, useCrumbs } from "./routing.ts";
 import type { LibraryEntry } from "../../src/library/shared.ts";
+import type { DiscoverRow } from "../../src/discover/shared.ts";
+import { HOME_ROWS } from "../../src/discover/shared.ts";
 import { EntryCard } from "@/components/entry-card.tsx";
+import { PosterRow } from "@/components/poster-row.tsx";
+import { useLibraryKeys } from "@/lib/library-keys.ts";
 import { Input } from "@/ui/input.tsx";
 
 /** As many as fit one row at the widest layout. */
@@ -14,9 +18,13 @@ export function Home({ account }: { account: Account }) {
   const [text, setText] = useState("");
   const [watching, setWatching] = useState<LibraryEntry[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [rows, setRows] = useState<DiscoverRow[]>([]);
+  const library = useLibraryKeys();
 
   useEffect(() => {
     api.library("watching").then(setWatching, () => setWatching([]));
+    // Home shows a taste of Discover; if it cannot be had, Home is simply shorter.
+    api.discover(HOME_ROWS).then(setRows, () => setRows([]));
   }, []);
 
   const next = (entry: LibraryEntry) => {
@@ -64,6 +72,17 @@ export function Home({ account }: { account: Account }) {
             </ul>
           )}
         </section>
+      )}
+
+      {rows.length > 0 && (
+        <div className="mt-12">
+          {rows.map((row) => (
+            <PosterRow key={row.key} title={row.title} subtitle={row.subtitle} items={row.items} inLibrary={library.has} onAdd={library.add} />
+          ))}
+          <Link href="/discover" className="mt-6 inline-block text-sm text-ink-secondary hover:text-ink">
+            More on Discover →
+          </Link>
+        </div>
       )}
     </div>
   );

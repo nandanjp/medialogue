@@ -195,3 +195,14 @@ export const images = pgTable(
   // on its own, and the sweep falls back to `createdAt` when it has to.
   (t) => [index("images_user_idx").on(t.userId, t.reviewId)],
 );
+
+/**
+ * Discovery rows as TMDB last gave them (step 10): the same for everyone, so
+ * cached once in Postgres where every replica sees it, not per pod or per person.
+ */
+export const discoverRows = pgTable("discover_rows", {
+  /** The row and, for rows that depend on the date, the day it was fetched for. */
+  key: text("key").primaryKey(),
+  items: jsonb("items").notNull(),
+  fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull(),
+});

@@ -3,6 +3,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { authRoutes } from "./auth/routes.ts";
 import { catalogRoutes } from "./catalog/routes.ts";
 import { libraryRoutes } from "./library/routes.ts";
+import { discoverRoutes } from "./discover/routes.ts";
 import { imageRoutes } from "./images/routes.ts";
 import { profileRoutes } from "./people/routes.ts";
 import { publicRoutes } from "./public/routes.ts";
@@ -37,6 +38,7 @@ export function createApp(options: AppOptions = {}): Hono<AppEnv> {
 
   app.route("/api/auth", authRoutes);
   app.route("/api/catalog", catalogRoutes);
+  app.route("/api/discover", discoverRoutes);
   app.route("/api/library", libraryRoutes);
   app.route("/api/reviews", reviewRoutes);
   app.route("/api/images", imageRoutes);
