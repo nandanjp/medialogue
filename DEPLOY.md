@@ -116,6 +116,39 @@ Cluster commands run on the node (`ssh homelab`); the dev machine has no kubecon
     No `chown`: the pod's `fsGroup` takes it over on first mount. The volume is
     `Retain` and `Prune=false`, so deleting the Application leaves the files.
 
+11. **Backups** (roadmap step 9a, ADR-0012), before that PR merges, or the backup
+    Job cannot start (the app is unaffected):
+
+    ```bash
+    sudo mkdir -p /mnt/drive2/medialogue-backups
+    ```
+
+    To see it work without waiting for 03:30:
+
+    ```bash
+    kubectl -n medialogue create job --from=cronjob/medialogue-backup backup-now
+    kubectl -n medialogue logs -f job/backup-now
+    ls -la /mnt/drive2/medialogue-backups/db
+    ```
+
+## Restore
+
+From a dump in `/mnt/drive2/medialogue-backups/db` and the picture mirror. On the
+node, with the app scaled down so nothing writes while the database is replaced:
+
+```bash
+kubectl -n medialogue scale deploy/medialogue --replicas=0
+DUMP=/mnt/drive2/medialogue-backups/db/medialogue-<time>.dump
+kubectl -n medialogue exec -i medialogue-postgres-0 -- \
+  pg_restore --clean --if-exists --no-owner -U medialogue -d medialogue < "$DUMP"
+# Pictures: copy back anything missing; nothing in the mirror is ever wrong.
+sudo cp -Rpn /mnt/drive2/medialogue-backups/images/. /mnt/drive1/medialogue/
+kubectl -n medialogue scale deploy/medialogue --replicas=1
+```
+
+`cp -n` is GNU's here, on the node, which does descend into existing folders —
+unlike the busybox `cp` inside the backup image (ADR-0012).
+
 ## Rollback
 
 Revert the `deploy: pin` commit on `main`. It touches only the chart, so no image is

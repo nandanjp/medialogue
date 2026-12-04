@@ -31,6 +31,7 @@ export const api = {
   me: () => request<Account>("GET", "/api/auth/me"),
   signOut: () => request<void>("POST", "/api/auth/sign-out"),
   signOutEverywhere: () => request<void>("POST", "/api/auth/sign-out-everywhere"),
+  deleteAccount: (confirm: string) => request<void>("DELETE", "/api/auth/account", undefined, { confirm }),
   search: (query: string, page: number, signal?: AbortSignal) =>
     request<SearchPage>("GET", `/api/catalog/search?q=${encodeURIComponent(query)}&page=${page}`, signal),
   title: (kind: CatalogKind, id: number) => request<TitleDetail>("GET", `/api/catalog/${kind}/${id}`),

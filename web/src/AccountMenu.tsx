@@ -1,4 +1,5 @@
-import { ChevronsUpDown, LogOut, MonitorSmartphone } from "lucide-react";
+import { ChevronsUpDown, LogOut, MonitorSmartphone, Settings } from "lucide-react";
+import { navigate } from "./routing.ts";
 import type { Account } from "./api.ts";
 import { Avatar } from "@/components/avatar.tsx";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/ui/dropdown-menu.tsx";
@@ -14,6 +15,10 @@ export function AccountMenu({ account, onSignOut, onSignOutEverywhere }: { accou
       <DropdownMenuContent side="top" align="start" className="w-56">
         <DropdownMenuLabel className="truncate font-normal">{account.email}</DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => navigate("/settings")}>
+          <Settings />
+          Settings
+        </DropdownMenuItem>
         <DropdownMenuItem onSelect={onSignOut}>
           <LogOut />
           Sign out

@@ -39,10 +39,12 @@ work.
       authorised serving, the per-user quota and the orphan sweep (ADR-0010).
       Image blocks take uploads; a review gains a header image, uploaded or one of
       the title's TMDB backdrops.
-- [ ] **9 — Public reviews.** Make a review public; a public, signed-out page for
-      it and a public profile listing a user's public reviews. Account deletion and
-      off-node backups of Postgres and the image volume land here, before anyone
-      else is invited.
+- [x] **9a — Backups and account deletion.** Nightly dumps of Postgres and a
+      mirror of the pictures on the second disk (ADR-0012); deleting an account
+      removes everything it made, files included.
+- [ ] **9b — Public reviews.** Handles and display names; make a review public; a
+      public, signed-out page for it and a public profile listing a person's public
+      reviews.
 - [ ] **10 — Discovery.** To be designed when we get here.
 
 ## Configuration
@@ -71,6 +73,7 @@ work.
 | GET | `/api/auth/me` | The signed-in user |
 | POST | `/api/auth/sign-out` | Ends this session |
 | POST | `/api/auth/sign-out-everywhere` | Ends every session of this user |
+| DELETE | `/api/auth/account` | `{ "confirm": "delete my account" }`: deletes the account and everything it made |
 | GET | `/api/catalog/search?q=&page=` | TMDB search, films and shows only; 60 a minute per user |
 | GET | `/api/catalog/{tv\|movie}/{tmdbId}` | A title and its seasons, through the Postgres cache |
 | GET | `/api/catalog/{tv\|movie}/{tmdbId}/backdrops` | The title's stills, for a review's cover |

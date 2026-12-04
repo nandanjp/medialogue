@@ -45,6 +45,7 @@ export type Route =
   | { page: "library"; statuses: Status[] }
   | { page: "title"; kind: "tv" | "movie"; id: number }
   | { page: "reviews" }
+  | { page: "settings" }
   | { page: "review"; kind: "tv" | "movie"; id: number; season: number | null }
   | { page: "not-found" };
 
@@ -57,6 +58,7 @@ export function parseRoute(path: string, search: string): Route {
     return { page: "library", statuses: STATUSES.filter((s) => wanted.includes(s)) };
   }
   if (path === "/reviews") return { page: "reviews" };
+  if (path === "/settings") return { page: "settings" };
   const review = /^\/review\/(tv|movie)\/(\d+)$/.exec(path);
   if (review !== null) {
     const season = Number(new URLSearchParams(search).get("season"));

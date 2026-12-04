@@ -8,6 +8,7 @@ import { ReviewPage } from "./ReviewPage.tsx";
 import { Reviews } from "./Reviews.tsx";
 import { CrumbsContext, Link, navigate, parseRoute, useLocation, type Crumb } from "./routing.ts";
 import { Search } from "./Search.tsx";
+import { Settings } from "./Settings.tsx";
 import { SignIn } from "./SignIn.tsx";
 import { Title } from "./Title.tsx";
 import { BrandMark } from "@/components/brand-mark.tsx";
@@ -163,6 +164,7 @@ export function App() {
           {route.page === "library" && <Library statuses={route.statuses} />}
           {route.page === "search" && <Search query={route.query} />}
           {route.page === "reviews" && <Reviews />}
+          {route.page === "settings" && <Settings account={account} onSignedOut={() => { window.history.replaceState({}, "", "/"); setSession({ state: "signed-out" }); }} />}
           {route.page === "review" && <ReviewPage key={`${route.kind}:${route.id}:${route.season ?? ""}`} kind={route.kind} id={route.id} season={route.season} />}
           {route.page === "title" && <Title kind={route.kind} id={route.id} />}
           {route.page === "not-found" && (

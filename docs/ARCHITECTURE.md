@@ -111,10 +111,9 @@ Durable state is Postgres plus the image volume. The rest of the pod is disposab
   (`header_backdrop`), never both.
 
 On the homelab Postgres sits on a `local-path` PVC and images on a static PV, both
-node-local and unreplicated: **the backup is the only copy that survives a disk.** A
-nightly `pg_dump` and a copy of the image directory off the node are owed before
-inviting anyone other than the owner. They are two backups that must be restored
-together.
+node-local and unreplicated. A nightly CronJob dumps the database and mirrors the
+pictures to the second disk (ADR-0012), keeping 14 days of dumps; restoring is in
+`DEPLOY.md`. It survives a disk, not the machine.
 
 ## Contracts
 
