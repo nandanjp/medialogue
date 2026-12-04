@@ -83,7 +83,7 @@ export function ReviewPage({ kind, id, season, account }: { kind: CatalogKind; i
 
       <Details kind={kind} id={id} season={season} review={review} onSaved={setReview} />
 
-      <div className="mt-10 -ml-12 max-md:-ml-10">
+      <div className="mt-10 sm:-ml-12">
         <ReviewEditor target={{ kind, id, season }} blocks={review?.blocks ?? []} revision={review?.revision ?? 0} />
       </div>
     </article>

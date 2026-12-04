@@ -99,7 +99,7 @@ export function ReviewEditor({ target, blocks, revision }: { target: { kind: "tv
   return (
     <div>
       {state.kind === "conflict" && (
-        <div role="alert" className="mb-3 ml-12 flex flex-wrap items-center gap-3 rounded-surface bg-tag-orange-bg px-3 py-2 text-sm text-tag-orange-ink max-md:ml-10">
+        <div role="alert" className="mb-3 sm:ml-12 flex flex-wrap items-center gap-3 rounded-surface bg-tag-orange-bg px-3 py-2 text-sm text-tag-orange-ink">
           <span className="min-w-0 flex-1">This review was saved from another tab or device while you were writing here, so your latest changes were not saved.</span>
           <Button
             size="sm"
@@ -117,7 +117,7 @@ export function ReviewEditor({ target, blocks, revision }: { target: { kind: "tv
         </div>
       )}
       {state.kind === "failed" && (
-        <p role="alert" className="mb-3 ml-12 rounded-surface bg-danger-tint px-3 py-2 text-sm max-md:ml-10">
+        <p role="alert" className="mb-3 sm:ml-12 rounded-surface bg-danger-tint px-3 py-2 text-sm">
           A change could not be saved ({state.message}). It will be tried again with your next edit.
         </p>
       )}
