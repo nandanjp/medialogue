@@ -47,7 +47,7 @@ export function Home({ account }: { account: Account }) {
           <div className="flex items-baseline justify-between">
             <h2 className="text-heading text-ink">Continue watching</h2>
             {watching.length > CONTINUE && (
-              <Link href={libraryPath("watching")} className="text-sm text-ink-secondary hover:text-ink">
+              <Link href={libraryPath(["watching"])} className="text-sm text-ink-secondary hover:text-ink">
                 All {watching.length}
               </Link>
             )}

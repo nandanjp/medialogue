@@ -101,7 +101,7 @@ export function Search({ query }: { query: string }) {
         <ul className="mt-8 grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 @3xl:grid-cols-4 @5xl:grid-cols-5">
           {results.items.map((r) => (
             <li key={`${r.kind}:${r.externalId}`}>
-              <Link href={titlePath(r.kind, r.externalId)} className="group block rounded-card focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">
+              <Link href={titlePath(r.kind, r.externalId)} className="group block rounded-surface focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">
                 <Poster path={r.posterPath} alt="" size="w342" className="transition-[transform,box-shadow] duration-150 ease-out-notion group-hover:-translate-y-0.5 group-hover:shadow-md" />
                 <p className="mt-2 line-clamp-2 text-sm font-medium text-ink">{r.name}</p>
                 <p className="mt-1 flex items-center gap-1.5 text-caption text-ink-secondary">

@@ -42,7 +42,7 @@ export function Link({ href, onClick, ...props }: AnchorHTMLAttributes<HTMLAncho
 export type Route =
   | { page: "home" }
   | { page: "search"; query: string }
-  | { page: "library"; status: Status }
+  | { page: "library"; statuses: Status[] }
   | { page: "title"; kind: "tv" | "movie"; id: number }
   | { page: "not-found" };
 
@@ -50,15 +50,16 @@ export function parseRoute(path: string, search: string): Route {
   if (path === "/") return { page: "home" };
   if (path === "/search") return { page: "search", query: new URLSearchParams(search).get("q") ?? "" };
   if (path === "/library") {
-    const status = new URLSearchParams(search).get("status");
-    return { page: "library", status: (STATUSES as readonly string[]).includes(status ?? "") ? (status as Status) : "watching" };
+    // A comma list, so a filtered view can be bookmarked; unknown names are dropped.
+    const wanted = (new URLSearchParams(search).get("status") ?? "").split(",");
+    return { page: "library", statuses: STATUSES.filter((s) => wanted.includes(s)) };
   }
   const title = /^\/title\/(tv|movie)\/(\d+)$/.exec(path);
   if (title !== null) return { page: "title", kind: title[1] as "tv" | "movie", id: Number(title[2]) };
   return { page: "not-found" };
 }
 
-export const libraryPath = (status: Status = "watching"): string => (status === "watching" ? "/library" : `/library?status=${status}`);
+export const libraryPath = (statuses: Status[] = []): string => (statuses.length === 0 ? "/library" : `/library?status=${statuses.join(",")}`);
 export const titlePath = (kind: "tv" | "movie", id: number): string => `/title/${kind}/${id}`;
 export const searchPath = (query: string): string => (query === "" ? "/search" : `/search?q=${encodeURIComponent(query)}`);
 
