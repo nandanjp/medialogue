@@ -12,7 +12,7 @@ export function EntryCard({ entry, busy, onNext }: { entry: LibraryEntry; busy?:
   const showsProgress = t.kind === "tv" && entry.status !== "planned" && entry.status !== "completed" && entry.totalEpisodes > 0;
   return (
     <div>
-      <Link href={titlePath(t.kind, t.externalId)} className="group block rounded-card focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">
+      <Link href={titlePath(t.kind, t.externalId)} className="group block rounded-surface focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">
         <Poster path={t.posterPath} alt="" className="transition-[transform,box-shadow] duration-150 ease-out-notion group-hover:-translate-y-0.5 group-hover:shadow-md" />
         <p className="mt-2 line-clamp-2 text-sm font-medium text-ink">{t.name}</p>
       </Link>

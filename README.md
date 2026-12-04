@@ -27,7 +27,8 @@ work.
       read through a Postgres cache (ADR-0006). Attribution in the footer.
 - [x] **6 — Library.** Add a title with a status — plan to watch, watching,
       completed, on hold, dropped — and episode progress for shows. The library
-      page, grouped by status, with start and finish dates kept automatically.
+      page as a sortable table grouped by status and filtered by status chips, or as
+      posters (ADR-0011), with start and finish dates kept automatically.
       "Continue watching" on the home page.
 - [ ] **7 — Reviews.** A review per title and optionally per season: rating,
       one-line verdict and a block-document body — text, headings, lists, to-dos,
