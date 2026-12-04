@@ -1,7 +1,7 @@
 import { useState, type KeyboardEvent } from "react";
 import type { Text } from "../../../src/reviews/model.ts";
 import { CommandMenu } from "@/ui/command-menu.tsx";
-import { caretOffset, caretRect } from "./dom.ts";
+import { caretOffset, caretOnEdgeLine, caretRect } from "./dom.ts";
 import { EditableText } from "./editable-text.tsx";
 import { useEditor } from "./document.tsx";
 import { BLOCK_KINDS, MARKDOWN_SHORTCUTS, hasText, holds, isListType, kindOf, type BlockKind, type Draft, type Node, type TextNode } from "./kinds.ts";
@@ -136,12 +136,10 @@ export function BlockText({ block, placeholder, alwaysShowPlaceholder, className
       if (!prev) return;
       e.preventDefault();
       if (!hasText(prev)) {
-        // A picture or a card above is removed by its own menu, not by a stray Backspace.
-        if (length === 0) {
-          ed.remove(block.id);
-          const before = order.slice(0, order.indexOf(prev) + 1).findLast(hasText);
-          if (before) ed.focus(before.id);
-        }
+        // As in Notion: an empty line goes, and the picture or card above is
+        // selected; a second Backspace removes that. A line with words keeps them.
+        if (length === 0) ed.remove(block.id);
+        ed.select(prev.id);
         return;
       }
       const joinAt = plain(prev.text).length;
@@ -163,12 +161,30 @@ export function BlockText({ block, placeholder, alwaysShowPlaceholder, className
       return;
     }
 
-    if ((e.key === "ArrowUp" && caret === 0) || (e.key === "ArrowDown" && caret === length)) {
-      const order = flat(ed.blocks).filter(hasText);
+    // Delete at the end of a line takes in what follows: the next line's words,
+    // or, when a picture or card is next, selects it to be deleted.
+    if (e.key === "Delete" && caret === length && window.getSelection()?.isCollapsed) {
+      const order = flat(ed.blocks);
+      const next = order[order.findIndex((b) => b.id === block.id) + 1];
+      if (next === undefined || block.children.length > 0) return;
+      e.preventDefault();
+      if (!hasText(next)) return ed.select(next.id);
+      if (next.children.length > 0) return;
+      ed.edit(block.id, (b) => ({ ...b, text: normalize([...block.text, ...next.text]) }) as Node, { rewrite: true });
+      ed.remove(next.id);
+      ed.focus(block.id, length);
+      return;
+    }
+
+    // The arrows move through every block, landing on pictures and cards too. They
+    // leave from anywhere on a block's first or last line, not only its very ends.
+    if ((e.key === "ArrowUp" && (caret === 0 || caretOnEdgeLine(e.currentTarget, "first"))) || (e.key === "ArrowDown" && (caret === length || caretOnEdgeLine(e.currentTarget, "last")))) {
+      const order = flat(ed.blocks);
       const to = order[order.findIndex((b) => b.id === block.id) + (e.key === "ArrowUp" ? -1 : 1)];
       if (!to) return;
       e.preventDefault();
-      ed.focus(to.id, e.key === "ArrowUp" ? "end" : 0);
+      if (hasText(to)) ed.focus(to.id, e.key === "ArrowUp" ? "end" : 0);
+      else ed.select(to.id);
     }
   };
 

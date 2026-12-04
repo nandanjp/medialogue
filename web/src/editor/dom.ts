@@ -108,3 +108,17 @@ export function caretRect(): DOMRect | null {
   if (rect.width === 0 && rect.height === 0 && range.startContainer instanceof Element) return range.startContainer.getBoundingClientRect();
   return rect;
 }
+
+/**
+ * Whether the caret sits on the first or the last visual line of `root`, where
+ * ArrowUp or ArrowDown leaves the block, as in Notion. Measured, because a
+ * wrapped paragraph has several lines and only its edges lead out. An empty
+ * block, or a caret the browser cannot place, counts as both.
+ */
+export function caretOnEdgeLine(root: HTMLElement, edge: "first" | "last"): boolean {
+  const rect = caretRect();
+  if (rect === null || (rect.top === 0 && rect.bottom === 0)) return true;
+  const box = root.getBoundingClientRect();
+  const line = parseFloat(getComputedStyle(root).lineHeight) || rect.height || 20;
+  return edge === "first" ? rect.top - box.top < line * 0.8 : box.bottom - rect.bottom < line * 0.8;
+}
