@@ -6,7 +6,9 @@ import { reviewSlug } from "../../src/people/shared.ts";
 import type { PublicProfile, PublicReview, PublicReviewSummary } from "../../src/public/shared.ts";
 import { BrandMark } from "@/components/brand-mark.tsx";
 import { coverSrc } from "@/components/cover-picker.tsx";
-import { DocumentView } from "@/components/document-view.tsx";
+import { REVIEW_EXTENSIONS } from "@/components/review-editor.tsx";
+import { DocumentView } from "@/editor/index.ts";
+import { toKit } from "@/lib/review-blocks.ts";
 import { Poster } from "@/components/poster.tsx";
 import { Stars } from "@/components/stars.tsx";
 import { ThemeToggle } from "@/components/theme-toggle.tsx";
@@ -94,7 +96,7 @@ export function PublicReviewPage({ handle, slug, signedIn }: { handle: string; s
         {review.verdict !== "" && <p className="mt-3 text-xl font-medium text-ink">{review.verdict}</p>}
 
         <div className="mt-8 text-ink">
-          <DocumentView blocks={review.blocks} />
+          <DocumentView blocks={toKit(review.blocks)} extensions={REVIEW_EXTENSIONS} />
         </div>
 
         <TmdbCredit />

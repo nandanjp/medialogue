@@ -33,7 +33,8 @@ the model from the first table, not bolted on.
 - `visibility` is `private` (default) or `public`. Public reviews are readable
   signed out from the public-reviews step.
 - The editor is copied from `triptrack` (the newest copy) and owned, with the
-  spoiler block added. A spoiler holds any blocks (lists hold only list items);
+  spoiler block added. *(Superseded by ADR-0015: the editor is now `notion-ui`'s,
+  and the spoiler its `spoilerBlock` extension.)* A spoiler holds any blocks (lists hold only list items);
   Enter on its line starts what it hides, Enter on an empty last line inside it
   steps out, Tab nests the block below into it, `!! ` makes one.
 - **Every block can be reached and removed from the keyboard, as in Notion.**

@@ -7,7 +7,7 @@ import { MAX_VERDICT, type Header, type Review } from "../../src/reviews/shared.
 import { reviewSlug } from "../../src/people/shared.ts";
 import type { Account } from "./api.ts";
 import { Cover, CoverPicker } from "@/components/cover-picker.tsx";
-import { DocumentEditor } from "./editor/document-editor.tsx";
+import { ReviewEditor } from "@/components/review-editor.tsx";
 import { Poster } from "@/components/poster.tsx";
 import { StarInput } from "@/components/stars.tsx";
 import { TitleLabel } from "@/components/title-label.tsx";
@@ -84,7 +84,7 @@ export function ReviewPage({ kind, id, season, account }: { kind: CatalogKind; i
       <Details kind={kind} id={id} season={season} review={review} onSaved={setReview} />
 
       <div className="mt-10 -ml-12 max-md:-ml-10">
-        <DocumentEditor owner={{ kind, id, season }} blocks={review?.blocks ?? []} revision={review?.revision ?? 0} />
+        <ReviewEditor target={{ kind, id, season }} blocks={review?.blocks ?? []} revision={review?.revision ?? 0} />
       </div>
     </article>
   );

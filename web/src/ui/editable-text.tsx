@@ -1,0 +1,93 @@
+
+import { useMemo, type ClipboardEvent, type KeyboardEvent, type MouseEvent } from "react";
+import type { Text } from "@/lib/rich-text";
+import { readSpans, spansToHtml } from "@/lib/rich-text-dom";
+import { cn } from "@/lib/utils";
+
+/* Rich text edited in place: bold, italic, strike, code, links and page mentions
+   over the span model in lib/rich-text. The browser owns the DOM while the user
+   types: the markup is written once per `rev`, and every edit is read back into
+   spans. Bump `rev` only when you replace the text from outside (a split, a merge,
+   a command), which is when the DOM has to be rewritten.
+
+   ⌘B and ⌘I are the browser's own; ⌘⇧S strikes through. Paste is plain text. */
+export function EditableText({
+    id,
+    text,
+    rev = 0,
+    onChange,
+    onKeyDown,
+    onLink,
+    placeholder,
+    alwaysShowPlaceholder,
+    className,
+}: {
+    // Put on the element as data-text, so it can be found to move focus to it.
+    id?: string;
+    text: Text;
+    rev?: number;
+    onChange: (text: Text, el: HTMLElement) => void;
+    onKeyDown?: (e: KeyboardEvent<HTMLDivElement>) => void;
+    // A click on a link or a page mention. Without it, links open in a new tab and
+    // mentions do nothing: wire mentions to your router here.
+    onLink?: (link: { href?: string; page?: string }) => void;
+    placeholder?: string;
+    alwaysShowPlaceholder?: boolean;
+    className?: string;
+}) {
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- see the note above
+    const html = useMemo(() => spansToHtml(text), [rev]);
+
+    const onInput = (el: HTMLDivElement) => {
+        // An emptied element keeps a stray <br>, which would defeat :empty and read
+        // back as a newline.
+        if (el.textContent === "" && !el.querySelector("[data-page]")) el.innerHTML = "";
+        onChange(readSpans(el), el);
+    };
+
+    const onPaste = (e: ClipboardEvent<HTMLDivElement>) => {
+        e.preventDefault();
+        document.execCommand("insertText", false, e.clipboardData.getData("text/plain"));
+    };
+
+    const onClick = (e: MouseEvent<HTMLDivElement>) => {
+        const link = (e.target as Element).closest("a");
+        if (!link) return;
+        e.preventDefault();
+        const target = link.dataset.page ? { page: link.dataset.page } : { href: link.getAttribute("href") ?? undefined };
+        if (onLink) onLink(target);
+        else if (target.href) window.open(target.href, "_blank", "noreferrer");
+    };
+
+    return (
+        <div
+            data-text={id}
+            role="textbox"
+            contentEditable
+            suppressContentEditableWarning
+            spellCheck
+            data-placeholder={placeholder}
+            className={cn(
+                "min-w-0 break-words whitespace-pre-wrap outline-none [&_b]:font-semibold",
+                "empty:before:pointer-events-none empty:before:text-ink-tertiary",
+                alwaysShowPlaceholder
+                    ? "empty:before:content-[attr(data-placeholder)]"
+                    : "focus:empty:before:content-[attr(data-placeholder)]",
+                className,
+            )}
+            dangerouslySetInnerHTML={{ __html: html }}
+            onInput={(e) => onInput(e.currentTarget)}
+            onKeyDown={(e) => {
+                // The model has no underline.
+                if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "u") e.preventDefault();
+                if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "s") {
+                    e.preventDefault();
+                    document.execCommand("strikeThrough");
+                }
+                onKeyDown?.(e);
+            }}
+            onPaste={onPaste}
+            onClick={onClick}
+        />
+    );
+}
