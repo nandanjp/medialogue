@@ -70,6 +70,11 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.secrets.existingSecret }}
                   key: {{ .Values.secrets.keys.googleClientSecret }}
+            - name: TMDB_READ_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.existingSecret }}
+                  key: {{ .Values.secrets.keys.tmdbReadToken }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
           # Gates the other two, so neither needs an initialDelaySeconds guess.

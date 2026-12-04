@@ -1,0 +1,70 @@
+import { createContext, createElement, useContext, useEffect, useState, type AnchorHTMLAttributes, type MouseEvent } from "react";
+
+const NAVIGATE = "medialogue:navigate";
+
+/** A few path shapes do not justify a router dependency; history is driven directly. */
+export function useLocation(): { path: string; search: string } {
+  const read = () => ({ path: window.location.pathname, search: window.location.search });
+  const [location, setLocation] = useState(read);
+  useEffect(() => {
+    const onChange = () => setLocation(read());
+    window.addEventListener("popstate", onChange);
+    window.addEventListener(NAVIGATE, onChange);
+    return () => {
+      window.removeEventListener("popstate", onChange);
+      window.removeEventListener(NAVIGATE, onChange);
+    };
+  }, []);
+  return location;
+}
+
+export function navigate(to: string, { replace = false }: { replace?: boolean } = {}): void {
+  if (replace) window.history.replaceState({}, "", to);
+  else window.history.pushState({}, "", to);
+  window.dispatchEvent(new Event(NAVIGATE));
+}
+
+/** A real `<a href>`, so a page can open in a new tab, that moves within the app on a plain click. */
+export function Link({ href, onClick, ...props }: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) {
+  return createElement("a", {
+    href,
+    ...props,
+    onClick: (event: MouseEvent<HTMLAnchorElement>) => {
+      onClick?.(event);
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      navigate(href);
+    },
+  });
+}
+
+export type Route =
+  | { page: "home" }
+  | { page: "search"; query: string }
+  | { page: "title"; kind: "tv" | "movie"; id: number }
+  | { page: "not-found" };
+
+export function parseRoute(path: string, search: string): Route {
+  if (path === "/") return { page: "home" };
+  if (path === "/search") return { page: "search", query: new URLSearchParams(search).get("q") ?? "" };
+  const title = /^\/title\/(tv|movie)\/(\d+)$/.exec(path);
+  if (title !== null) return { page: "title", kind: title[1] as "tv" | "movie", id: Number(title[2]) };
+  return { page: "not-found" };
+}
+
+export const titlePath = (kind: "tv" | "movie", id: number): string => `/title/${kind}/${id}`;
+export const searchPath = (query: string): string => (query === "" ? "/search" : `/search?q=${encodeURIComponent(query)}`);
+
+/** One step of the trail in the top bar. Without `href` it is where you are. */
+export type Crumb = { label: string; href?: string };
+
+export const CrumbsContext = createContext<(crumbs: Crumb[]) => void>(() => {});
+
+/** Puts a page's trail in the top bar while the page shows. */
+export function useCrumbs(crumbs: Crumb[]): void {
+  const set = useContext(CrumbsContext);
+  const key = JSON.stringify(crumbs);
+  useEffect(() => {
+    set(JSON.parse(key) as Crumb[]);
+  }, [set, key]);
+}

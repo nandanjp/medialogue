@@ -95,6 +95,16 @@ Cluster commands run on the node (`ssh homelab`); the dev machine has no kubecon
    The consent screen stays in Testing (100 listed test users) until it is published;
    with only `openid email profile` publishing needs no verification review.
 
+9. **TMDB** (roadmap step 5), before that PR merges. A v4 read access token from a
+   TMDB account's API settings, on the node:
+
+   ```bash
+   read -rs -p "TMDB read token: " TMDB; echo
+   printf '{"stringData":{"tmdb-read-token":"%s"}}' "$TMDB" \
+     | kubectl -n medialogue patch secret medialogue --patch-file /dev/stdin
+   unset TMDB
+   ```
+
 ## Rollback
 
 Revert the `deploy: pin` commit on `main`. It touches only the chart, so no image is
@@ -115,3 +125,6 @@ Filled in as the steps above are performed, including what failed.
   merge changed `/health` with no manual deploy step.
 - 2026-12-03 — `google-client-id` and `google-client-secret` patched into the
   `medialogue` secret ahead of step 4.
+- 2026-12-04 — Step 4 live as `sha-78f4e8c`; `/api/auth/google/start` redirects with the
+  production callback and a `__Host-oauth; Secure` cookie. `tmdb-read-token` patched in
+  ahead of step 5.

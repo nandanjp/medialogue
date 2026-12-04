@@ -36,5 +36,8 @@ export const isSecureOrigin = (): boolean => publicOrigin().startsWith("https:")
 export const googleClientId = (): string => requireEnv("GOOGLE_CLIENT_ID");
 export const googleClientSecret = (): string => requireEnv("GOOGLE_CLIENT_SECRET");
 
+/** TMDB's v4 read access token; sent only server-side, never to the browser (ADR-0006). */
+export const tmdbReadToken = (): string => requireEnv("TMDB_READ_TOKEN");
+
 /** Where the generated SQL lives in the image. */
 export const migrationsDir = (): string => process.env.MIGRATIONS_DIR ?? "./drizzle";
