@@ -157,7 +157,7 @@ export function App() {
       <div key={path} className="mx-auto w-full max-w-[63.75rem] animate-rise-in px-5 pt-10 pb-24 sm:px-10 md:pt-14">
         <CrumbsContext value={setCrumbs}>
           {route.page === "home" && <Home account={account} />}
-          {route.page === "library" && <Library status={route.status} />}
+          {route.page === "library" && <Library statuses={route.statuses} />}
           {route.page === "search" && <Search query={route.query} />}
           {route.page === "title" && <Title kind={route.kind} id={route.id} />}
           {route.page === "not-found" && (
