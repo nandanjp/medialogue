@@ -1,9 +1,10 @@
-import { Fragment, useMemo, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, ChevronsUpDown, SkipForward } from "lucide-react";
+import { Fragment, useMemo, type ReactNode } from "react";
+import { SkipForward } from "lucide-react";
 import { formatProgress, STATUSES, type LibraryEntry, type Status } from "../../../src/library/shared.ts";
 import { navigate, titlePath } from "../routing.ts";
 import { Poster } from "@/components/poster.tsx";
 import { ProgressBar } from "@/components/progress-bar.tsx";
+import { SortTh, useSorted } from "@/components/sort.tsx";
 import { StatusBadge } from "@/components/status-badge.tsx";
 import { TitleLabel } from "@/components/title-label.tsx";
 import { cn } from "@/lib/utils.ts";
@@ -12,12 +13,11 @@ import { SelectMenu } from "@/ui/select-menu.tsx";
 import { ClickableRow, Table, Td, Th } from "@/ui/table.tsx";
 
 type SortKey = "title" | "status" | "progress" | "year" | "started" | "finished" | "updated";
-type Sort = { key: SortKey; dir: "asc" | "desc" };
 
 const share = (e: LibraryEntry) => (e.totalEpisodes === 0 ? (e.status === "completed" ? 1 : 0) : e.watchedEpisodes / e.totalEpisodes);
 const time = (iso: string | null) => (iso === null ? null : Date.parse(iso));
 
-/** What each column sorts by. Empty values sort last in either direction. */
+/** What each column sorts by. */
 const VALUE: Record<SortKey, (e: LibraryEntry) => string | number | null> = {
   title: (e) => e.title.name.toLocaleLowerCase(),
   status: (e) => STATUSES.indexOf(e.status),
@@ -28,37 +28,7 @@ const VALUE: Record<SortKey, (e: LibraryEntry) => string | number | null> = {
   updated: (e) => time(e.updatedAt),
 };
 
-function sortEntries(list: LibraryEntry[], { key, dir }: Sort): LibraryEntry[] {
-  const value = VALUE[key];
-  return [...list].sort((a, b) => {
-    const x = value(a);
-    const y = value(b);
-    if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
-    const order = x < y ? -1 : x > y ? 1 : 0;
-    return dir === "asc" ? order : -order;
-  });
-}
-
 const day = (iso: string | null) => (iso === null ? "" : new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }));
-
-/** A header that sorts its column: once descending for dates and progress, ascending for words. */
-function SortTh({ label, k, sort, onSort, className }: { label: string; k: SortKey; sort: Sort; onSort: (s: Sort) => void; className?: string }) {
-  const active = sort.key === k;
-  const firstDir = k === "title" || k === "status" ? "asc" : "desc";
-  const Icon = !active ? ChevronsUpDown : sort.dir === "asc" ? ArrowUp : ArrowDown;
-  return (
-    <Th className={cn("p-0", className)} aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
-      <button
-        type="button"
-        onClick={() => onSort({ key: k, dir: active ? (sort.dir === "asc" ? "desc" : "asc") : firstDir })}
-        className={cn("group/sort flex w-full items-center gap-1 px-[9px] py-[7px] text-left font-medium whitespace-nowrap transition-colors duration-100 hover:bg-tint-hover", active ? "text-ink" : "text-ink-secondary")}
-      >
-        {label}
-        <Icon className={cn("size-3.5 shrink-0", active ? "text-ink-secondary" : "text-ink-tertiary opacity-0 group-hover/sort:opacity-100")} />
-      </button>
-    </Th>
-  );
-}
 
 function ProgressCell({ entry, busy, onNext }: { entry: LibraryEntry; busy: boolean; onNext: () => void }) {
   if (entry.title.kind === "movie") return <span className="text-ink-tertiary">{entry.status === "completed" ? "Watched" : "Film"}</span>;
@@ -102,8 +72,7 @@ export function LibraryTable({
   onNext: (entry: LibraryEntry) => void;
   empty: ReactNode;
 }) {
-  const [sort, setSort] = useState<Sort>({ key: "updated", dir: "desc" });
-  const sorted = useMemo(() => sortEntries(entries, sort), [entries, sort]);
+  const { sorted, sort, setSort } = useSorted<LibraryEntry, SortKey>(entries, VALUE, { key: "updated", dir: "desc" });
   const groups = useMemo(() => {
     const present = STATUSES.filter((s) => entries.some((e) => e.status === s));
     // Grouping by status says nothing when sorting by it, or when only one is shown.
@@ -122,8 +91,8 @@ export function LibraryTable({
         <thead>
           <tr>
             <Th className="w-px" aria-label="Poster" />
-            <SortTh label="Title" k="title" sort={sort} onSort={setSort} className="w-full" />
-            <SortTh label="Status" k="status" sort={sort} onSort={setSort} />
+            <SortTh label="Title" k="title" first="asc" sort={sort} onSort={setSort} className="w-full" />
+            <SortTh label="Status" k="status" first="asc" sort={sort} onSort={setSort} />
             <SortTh label="Progress" k="progress" sort={sort} onSort={setSort} className="@max-xl:hidden" />
             <SortTh label="Year" k="year" sort={sort} onSort={setSort} className="@max-2xl:hidden" />
             <SortTh label="Started" k="started" sort={sort} onSort={setSort} className="@max-4xl:hidden" />

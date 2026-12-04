@@ -1,0 +1,20 @@
+/** What the reviews API returns. Shared with the SPA, so it imports only types. */
+import type { TitleSummary } from "../library/shared.ts";
+import type { Block } from "./model.ts";
+
+export type ReviewSummary = {
+  title: TitleSummary;
+  /** Null for the title as a whole. */
+  season: number | null;
+  /** 0.5–5 in halves, or null when unrated. */
+  rating: number | null;
+  verdict: string;
+  /** The opening words, never from inside a spoiler. */
+  excerpt: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type Review = ReviewSummary & { blocks: Block[]; revision: number };
+
+export const MAX_VERDICT = 200;

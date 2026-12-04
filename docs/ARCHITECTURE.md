@@ -35,7 +35,7 @@ browser
               │                    sign out · sign out everywhere
               ├── /api/catalog/*   search · title · season      ── TMDB (read-through)
               ├── /api/library/*   entries · status · progress · next episode
-              ├── /api/reviews/*   title and season reviews · visibility
+              ├── /api/reviews/*   title and season reviews · rating · verdict · body
               ├── /api/images/*    upload · serve (authorised per image)
               ├── /api/public/*    public reviews and profiles, no session needed
               ├── /api/*           404 as JSON, never the SPA
@@ -98,8 +98,11 @@ Durable state is Postgres plus the image volume. The rest of the pod is disposab
   starts over, a show completes itself on its last episode unless still airing —
   are `transition()` in `src/library/store.ts`. Episode counts come from the cached
   seasons, so a show that gains episodes shows them once its row refreshes.
-- `reviews` — one per user per title, plus at most one per user per season: rating,
-  verdict, header image, a block document as `jsonb`, visibility (ADR-0008).
+- `reviews` — one per user per title, plus at most one per user per season
+  (`UNIQUE NULLS NOT DISTINCT`, so the whole-title review is unique too): rating in
+  half stars stored as 1–10, verdict, the body as `jsonb` blocks with a `revision`
+  for conflict detection (ADR-0008). The header image arrives with step 8 and
+  visibility with step 9.
 - `images` — owner, the review it belongs to (if any), size; the bytes are two files
   on the volume under the owner's directory. Unattached for a day, they are swept;
   a 250 MiB quota per user (ADR-0010).

@@ -22,7 +22,8 @@ the model from the first table, not bolted on.
   Vimeo) and link card — plus one block of our own, **spoiler**, a collapsed block
   whose children stay hidden until pressed. Rich text spans as the kit defines them.
 - Images are stored as in ADR-0010; an image block names an uploaded image by id or
-  holds an `https` URL. Video and link blocks hold a URL, checked with the kit's
+  holds an `https` URL. Until uploads arrive it holds only the URL, and a link that
+  stops working shows "This picture couldn't be loaded" rather than an empty sliver. Video and link blocks hold a URL, checked with the kit's
   `lib/embed` rules on the server as well as in the browser.
 - The body is **validated with a zod schema on every write** and rendered as React
   elements. It is never stored or rendered as HTML. Only `https:` URLs are accepted
@@ -32,7 +33,12 @@ the model from the first table, not bolted on.
 - `visibility` is `private` (default) or `public`. Public reviews are readable
   signed out from the public-reviews step.
 - The editor is copied from `triptrack` (the newest copy) and owned, with the
-  spoiler block added.
+  spoiler block added. A spoiler holds any blocks (lists hold only list items);
+  Enter on its line starts what it hides, Enter on an empty last line inside it
+  steps out, Tab nests the block below into it, `!! ` makes one.
+- The body (`PUT …/body`, with its revision) and the rating and verdict
+  (`PATCH`, last write wins) are saved separately: a rating changed in one tab
+  never turns a long edit in another into a conflict.
 
 ## Consequences
 - **A document is saved whole.** Two tabs editing one review: last write wins. An
