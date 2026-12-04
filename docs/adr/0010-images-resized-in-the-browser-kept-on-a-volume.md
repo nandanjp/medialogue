@@ -36,12 +36,15 @@ parts today.
 - **Images have a lifecycle**, unlike `endgame`'s, because strangers share the disk:
   - Saving a review attaches the images its body and header name, only if the saver
     owns them, and detaches any it no longer names.
-  - An image unattached for 24 hours is deleted, row then files, swept on that
-    user's next upload. No worker. `unused_since` records when an image stopped
-    being used, falling back to when it was made.
-  - Deleting a review lets its images go to that sweep rather than deleting them
-    in the same request, so there is one path that removes files. Deleting an
-    account removes its directory (step 9).
+  - *(Amended after use: the owner expected a picture removed from a review to
+    leave the disk, and it waited for the sweep, which ran only on that person's
+    next upload — possibly never.)* A picture a review stops using — its block
+    deleted, its cover replaced, the review deleted — is deleted at once, row then
+    files, unless another of the person's reviews still names it, which then takes
+    it over. There is no undo in the editor to keep it for.
+  - Only uploads never used anywhere wait: unused for 24 hours, they are swept on
+    the person's next upload or save. No worker. Deleting an account removes its
+    directory (step 9a).
 - **A quota of 250 MiB per user**, counted from `images`, checked on upload.
 - **A header image** is either an uploaded image or one of the title's TMDB
   backdrops, which costs no storage.
@@ -65,6 +68,10 @@ and a 16 KB thumbnail.
   were already owed before others are invited; they now cover both.
 - **Deletes are a row and two files.** A crash between them leaves orphan files, and
   nothing sweeps the directory itself.
+- **A deleted picture is gone from the disk, not from every browser.** It was served
+  `private, immutable` for a year, so a browser that showed it may keep showing its
+  own copy; nobody can fetch it fresh. The nightly backup's mirror keeps it too
+  (ADR-0012).
 - **A header names an upload by id with no foreign key**, to avoid a cycle between
   `reviews` and `images`. The sync keeps a header image attached, so the sweep
   never takes it; if one went missing anyway, the cover shows "couldn't be loaded".

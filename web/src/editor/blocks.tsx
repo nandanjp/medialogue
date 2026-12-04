@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { ExternalLink, EyeOff, Globe, Trash2 } from "lucide-react";
+import { ExternalLink, EyeOff, Globe, Maximize2, Trash2 } from "lucide-react";
 import { embedFor, isSafeUrl, type Text } from "../../../src/reviews/model.ts";
 import { imageUrl, uploadImage } from "@/lib/image-prep.ts";
 import { cn } from "@/lib/utils.ts";
@@ -19,8 +19,14 @@ type Of<T extends Node["type"]> = Extract<Node, { type: T }>;
    "+" adds a block below, and the grip drags it and, on a click, opens its menu.
    A list item's children sit outside the row, so hovering a child never lights up
    its parent's controls. */
-function BlockRow({ block, className, children }: { block: Node; className?: string; children: ReactNode }) {
+/** What a press on a selectable block leaves to the control it landed on. */
+const OWN_CLICK = "input, textarea, a, iframe, button:not(:disabled), [contenteditable=true], [role=slider]";
+
+function BlockRow({ block, className, children, open }: { block: Node; className?: string; children: ReactNode; open?: () => void }) {
   const ed = useEditor();
+  // Blocks without words are picked as a whole; those with words take a caret.
+  const selectable = !hasText(block);
+  const selected = ed.selected === block.id;
   const place = locate(ed.blocks, block.id)!;
   const parentId = place.parent?.id ?? null;
   const { drag } = ed;
@@ -62,6 +68,12 @@ function BlockRow({ block, className, children }: { block: Node; className?: str
               <DropdownMenuSeparator />
             </>
           )}
+          {open !== undefined && (
+            <DropdownMenuItem onSelect={open}>
+              <Maximize2 />
+              Open picture
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem danger onSelect={() => ed.remove(block.id)}>
             <Trash2 />
             Delete
@@ -69,7 +81,20 @@ function BlockRow({ block, className, children }: { block: Node; className?: str
         </>
       }
     >
-      {children}
+      {selectable ? (
+        <div
+          data-block={block.id}
+          aria-selected={selected}
+          onPointerDown={(e) => {
+            if (!(e.target as HTMLElement).closest(OWN_CLICK)) ed.select(block.id);
+          }}
+          className={cn("rounded-surface transition-shadow duration-100", selected && "shadow-[0_0_0_2px_var(--accent),0_0_0_5px_var(--accent-tint)]")}
+        >
+          {children}
+        </div>
+      ) : (
+        children
+      )}
     </HandleRow>
   );
 }
@@ -119,8 +144,11 @@ export function BlockList({ blocks, depth = 0 }: { blocks: Node[]; depth?: numbe
         );
       case "divider":
         return (
-          <BlockRow key={entry.id} block={entry} className="py-2">
-            <hr className="border-hairline-strong" />
+          <BlockRow key={entry.id} block={entry}>
+            {/* The space around the line is part of what a click selects. */}
+            <div className="cursor-pointer py-2.5">
+              <hr className="border-hairline-strong" />
+            </div>
           </BlockRow>
         );
       case "spoiler":
@@ -253,6 +281,8 @@ function PictureBlock({ block }: { block: Of<"image"> }) {
     try {
       const image = await uploadImage(file, setBusy);
       set({ imageId: image.id, url: undefined, aspect: image.width / image.height });
+      // Selected, so Enter goes on writing below it.
+      ed.select(block.id);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -263,7 +293,7 @@ function PictureBlock({ block }: { block: Of<"image"> }) {
   const src = block.imageId !== undefined ? imageUrl(block.imageId) : block.url !== undefined && /^https:\/\//i.test(block.url) ? block.url : undefined;
 
   return (
-    <BlockRow block={block} className="my-2">
+    <BlockRow block={block} className="my-2" open={src === undefined ? undefined : () => window.open(src, "_blank", "noreferrer")}>
       <ImageBlock
         src={src}
         placeholder={block.imageId === undefined ? undefined : imageUrl(block.imageId, "thumb")}
@@ -276,11 +306,11 @@ function PictureBlock({ block }: { block: Of<"image"> }) {
           if (/^https:\/\//i.test(url)) {
             setError(undefined);
             set({ url, imageId: undefined, aspect: undefined });
+            ed.select(block.id);
           } else setError("Use a secure link to the picture, starting https://.");
         }}
         busy={busy === false ? false : busy}
         error={error}
-        onOpen={src === undefined ? undefined : () => window.open(src, "_blank", "noreferrer")}
         caption={src === undefined ? undefined : <Caption block={block} text={block.caption} />}
       />
     </BlockRow>
@@ -319,7 +349,10 @@ function VideoBlock({ block }: { block: Of<"video"> }) {
           icon={<Globe />}
           placeholder="Paste a YouTube or Vimeo link, then Enter"
           check={(url) => (embedFor(url) === null ? "That is not a YouTube or Vimeo link." : null)}
-          onCommit={(url) => ed.edit(block.id, (b) => ({ ...b, url }) as Node)}
+          onCommit={(url) => {
+            ed.edit(block.id, (b) => ({ ...b, url }) as Node);
+            ed.select(block.id);
+          }}
         />
       ) : (
         <figure>
@@ -362,7 +395,10 @@ function BookmarkBlock({ block }: { block: Of<"bookmark"> }) {
           icon={<Globe />}
           placeholder="Paste a link to a web page, then Enter"
           check={(url) => (/^https:\/\//i.test(url) ? null : "That needs to be a secure web address, starting https://.")}
-          onCommit={(url) => ed.edit(block.id, (b) => ({ ...b, url }) as Node)}
+          onCommit={(url) => {
+            ed.edit(block.id, (b) => ({ ...b, url }) as Node);
+            ed.select(block.id);
+          }}
         />
       ) : (
         <div className="group/card flex items-center gap-3 rounded-surface px-3.5 py-3 shadow-[inset_0_0_0_1px_var(--hairline)] transition-colors duration-100 hover:bg-tint-hover">
@@ -375,6 +411,13 @@ function BookmarkBlock({ block }: { block: Of<"bookmark"> }) {
               placeholder={hostOf(block.url)}
               aria-label="Name of the link"
               onChange={(e) => ed.edit(block.id, (b) => ({ ...b, title: e.target.value }) as Node, { typing: true })}
+              onKeyDown={(e) => {
+                // Enter after naming a link goes on writing below it.
+                if (e.key !== "Enter") return;
+                e.preventDefault();
+                const place = locate(ed.blocks, block.id)!;
+                ed.create(place.parent?.id ?? null, block.id, { type: "paragraph", text: [] }, { focus: true });
+              }}
               className="w-full truncate bg-transparent font-medium text-ink outline-none placeholder:text-ink"
             />
             <p className="truncate text-sm text-ink-tertiary">{block.url}</p>

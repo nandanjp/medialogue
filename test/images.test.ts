@@ -101,7 +101,7 @@ describe("images", needsDb, () => {
     assert.equal((await upload(await signedIn())).status, 201, "another person's quota is their own");
   });
 
-  test("a review takes the pictures it names, inside spoilers too, and lets go of the rest", async (t) => {
+  test("a review takes the pictures it names, inside spoilers too, and deletes the ones it drops", async (t) => {
     const a = await signedIn();
     const titleId = show(t);
     const [kept, dropped] = [await uploaded(a), await uploaded(a)];
@@ -112,9 +112,23 @@ describe("images", needsDb, () => {
     assert.equal((await rowOf(dropped))!.unusedSince, null);
 
     await saveBody(a, titleId, [picture(1, kept)], first.revision);
-    const let_go = (await rowOf(dropped))!;
-    assert.equal(let_go.reviewId, null);
-    assert.ok(let_go.unusedSince !== null);
+    assert.equal(await rowOf(dropped), undefined, "the row is gone");
+    assert.equal(existsSync(fileOf(a.userId, dropped)), false, "and so is the file, at once");
+    assert.ok(existsSync(fileOf(a.userId, kept)));
+  });
+
+  test("a picture another of your reviews still names is handed over, not deleted", async (t) => {
+    const a = await signedIn();
+    // Each title answers as itself, so these are two reviews of two shows.
+    tmdbReplies(t, (path) => ({ body: tvBody(Number(path.split("/")[2])) }));
+    const [first, second] = [freshId(), freshId()];
+    const shared = await uploaded(a);
+    const one = (await (await saveBody(a, first, [picture(1, shared)])).json()) as Review;
+    await saveBody(a, second, [picture(1, shared)]);
+    await saveBody(a, first, [], one.revision);
+    const row = (await rowOf(shared))!;
+    assert.ok(row !== undefined && row.reviewId !== null);
+    assert.ok(existsSync(fileOf(a.userId, shared)));
   });
 
   test("a body or header naming someone else's picture is refused", async (t) => {
@@ -127,7 +141,7 @@ describe("images", needsDb, () => {
     assert.equal((await rowOf(theirs))!.reviewId, null, "nothing was attached");
   });
 
-  test("a header is an upload or a still, and switching lets the upload go", async (t) => {
+  test("a header is an upload or a still, and switching to a still deletes the upload", async (t) => {
     const a = await signedIn();
     const titleId = show(t);
     const id = await uploaded(a);
@@ -137,7 +151,8 @@ describe("images", needsDb, () => {
 
     const withStill = (await (await setHeader(a, titleId, { backdropPath: "/3yEHM2HT2vrUtO93YzTJNgEfiZG.jpg" })).json()) as Review;
     assert.deepEqual(withStill.header, { backdropPath: "/3yEHM2HT2vrUtO93YzTJNgEfiZG.jpg" });
-    assert.equal((await rowOf(id))!.reviewId, null);
+    assert.equal(await rowOf(id), undefined);
+    assert.equal(existsSync(fileOf(a.userId, id)), false);
 
     for (const bad of [{ backdropPath: "https://evil.example/x.jpg" }, { backdropPath: "/../x.jpg" }, { imageId: id, backdropPath: "/a.jpg" }, { imageId: "nope" }]) {
       assert.equal((await setHeader(a, titleId, bad)).status, 400, JSON.stringify(bad));
@@ -161,15 +176,24 @@ describe("images", needsDb, () => {
     assert.ok(await rowOf(fresh), "unused for less than a day");
   });
 
-  test("deleting a review lets its pictures go to the sweep", async (t) => {
+  test("deleting a review deletes its pictures, files included", async (t) => {
     const a = await signedIn();
     const titleId = show(t);
     const id = await uploaded(a);
     await saveBody(a, titleId, [picture(1, id)]);
     assert.equal((await send("DELETE", `/api/reviews/tv/${titleId}/review`, { cookie: a.cookie })).status, 204);
-    const row = (await rowOf(id))!;
-    assert.equal(row.reviewId, null);
-    assert.ok(row.unusedSince !== null);
+    assert.equal(await rowOf(id), undefined);
+    assert.equal(existsSync(fileOf(a.userId, id)), false);
+  });
+
+  test("an upload never used is swept a day later by any save, not only the next upload", async (t) => {
+    const a = await signedIn();
+    const titleId = show(t);
+    const abandoned = await uploaded(a);
+    await getDb().update(images).set({ unusedSince: sql`now() - interval '25 hours'` }).where(eq(images.id, abandoned));
+    await saveBody(a, titleId, [{ id: 1, type: "paragraph", text: [{ text: "words" }] }]);
+    assert.equal(await rowOf(abandoned), undefined);
+    assert.equal(existsSync(fileOf(a.userId, abandoned)), false);
   });
 
   test("a picture is an upload or a link, not both", async (t) => {

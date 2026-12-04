@@ -36,6 +36,13 @@ the model from the first table, not bolted on.
   spoiler block added. A spoiler holds any blocks (lists hold only list items);
   Enter on its line starts what it hides, Enter on an empty last line inside it
   steps out, Tab nests the block below into it, `!! ` makes one.
+- **Every block can be reached and removed from the keyboard, as in Notion.**
+  Pictures, videos, link cards and dividers have no caret, so they are *selected*:
+  by a click, by the arrows (which leave a block from anywhere on its first or last
+  line), or by Backspace at the start of the line below — which first removes that
+  line if it is empty. A selected block goes with Backspace or Delete; Enter starts
+  a line below it. Inserting one leaves it selected, so Enter goes on writing.
+  Opening a picture moved from a click to its menu, because a click selects.
 - The body (`PUT …/body`, with its revision) and the rating and verdict
   (`PATCH`, last write wins) are saved separately: a rating changed in one tab
   never turns a long edit in another into a conflict.

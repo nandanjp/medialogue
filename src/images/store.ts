@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, lt, notInArray, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, lt, ne, notInArray, or, sql } from "drizzle-orm";
 import { getDb } from "../db/client.ts";
 import { images, reviews } from "../db/schema.ts";
 import type { Block } from "../reviews/model.ts";
@@ -80,10 +80,32 @@ export async function assertOwned(userId: string, ids: string[]): Promise<void> 
 }
 
 /**
+ * Deletes pictures a review no longer uses, rows then files, unless another of
+ * the person's reviews still names one, which then takes it over. A deleted
+ * picture is gone at once: there is no undo in the editor to bring it back for.
+ */
+export async function releaseImages(userId: string, reviewId: string, ids: string[]): Promise<void> {
+  for (const id of ids) {
+    const [elsewhere] = await getDb()
+      .select({ id: reviews.id })
+      .from(reviews)
+      .where(and(eq(reviews.userId, userId), ne(reviews.id, reviewId), or(eq(reviews.headerImageId, id), sql`${reviews.body}::text like ${`%${id}%`}`)))
+      .limit(1);
+    if (elsewhere !== undefined) {
+      await getDb().update(images).set({ reviewId: elsewhere.id, unusedSince: null }).where(eq(images.id, id));
+      continue;
+    }
+    const gone = await getDb().delete(images).where(and(eq(images.id, id), eq(images.userId, userId))).returning({ id: images.id });
+    // A crash between the two leaves a file no row names; nothing else is affected.
+    if (gone.length > 0) await removeImage(userId, id);
+  }
+}
+
+/**
  * Makes the review's images exactly the ones it now names, in its body or as
- * its header: those are attached, any it stopped naming are let go to the
- * sweep. A picture already used by another of this person's reviews is left
- * where it is.
+ * its header: those are attached, and any it stopped naming are deleted
+ * (releaseImages). Uploads never used anywhere for a day are swept as well, so
+ * an abandoned upload does not wait for its owner's next one.
  */
 export async function syncAttachments(userId: string, reviewId: string): Promise<void> {
   const [review] = await getDb().select({ body: reviews.body, header: reviews.headerImageId }).from(reviews).where(eq(reviews.id, reviewId));
@@ -96,9 +118,10 @@ export async function syncAttachments(userId: string, reviewId: string): Promise
       .set({ reviewId, unusedSince: null })
       .where(and(eq(images.userId, userId), inArray(images.id, named), or(isNull(images.reviewId), eq(images.reviewId, reviewId))));
   }
-  const stillMine = [eq(images.userId, userId), eq(images.reviewId, reviewId)];
-  await getDb()
-    .update(images)
-    .set({ reviewId: null, unusedSince: sql`now()` })
-    .where(and(...stillMine, ...(named.length > 0 ? [notInArray(images.id, named)] : [])));
+  const dropped = await getDb()
+    .select({ id: images.id })
+    .from(images)
+    .where(and(eq(images.userId, userId), eq(images.reviewId, reviewId), ...(named.length > 0 ? [notInArray(images.id, named)] : [])));
+  await releaseImages(userId, reviewId, dropped.map((d) => d.id));
+  await sweepOrphans(userId);
 }

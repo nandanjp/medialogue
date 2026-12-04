@@ -1,7 +1,7 @@
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { getDb } from "../db/client.ts";
 import { images, reviews, titles, users } from "../db/schema.ts";
-import { assertOwned, imageIdsIn, syncAttachments } from "../images/store.ts";
+import { assertOwned, imageIdsIn, releaseImages, syncAttachments } from "../images/store.ts";
 import type { CatalogKind, TitleDetail } from "../catalog/shared.ts";
 import { resolveTitle } from "../catalog/store.ts";
 import type { Block } from "./model.ts";
@@ -170,8 +170,9 @@ export async function deleteReview(userId: string, kind: CatalogKind, externalId
   if (title === undefined) return false;
   const review = await find(userId, title.id, season);
   if (review === undefined) return false;
-  // Its pictures go to the sweep, which deletes them a day later (ADR-0010).
-  await getDb().update(images).set({ reviewId: null, unusedSince: sql`now()` }).where(eq(images.reviewId, review.r.id));
+  // Its pictures go with it, unless another review uses one (ADR-0010).
+  const owned = await getDb().select({ id: images.id }).from(images).where(eq(images.reviewId, review.r.id));
+  await releaseImages(userId, review.r.id, owned.map((i) => i.id));
   const gone = await getDb()
     .delete(reviews)
     .where(and(eq(reviews.userId, userId), eq(reviews.titleId, title.id), seasonIs(season)))
