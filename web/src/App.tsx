@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useState, type ComponentType } from "
 import { ChevronsLeft, Compass, House, LibraryBig, Menu, NotebookPen, Search as SearchIcon } from "lucide-react";
 import { AccountMenu } from "./AccountMenu.tsx";
 import { api, SignedOut, type Account } from "./api.ts";
+import { Browse } from "./Browse.tsx";
 import { Discover } from "./Discover.tsx";
 import { Home } from "./Home.tsx";
 import { Library } from "./Library.tsx";
@@ -25,7 +26,7 @@ type Session = { state: "checking" } | { state: "signed-out" } | { state: "signe
 
 const NAV: { href: string; label: string; icon: ComponentType<{ className?: string }>; current: (page: string) => boolean }[] = [
   { href: "/", label: "Home", icon: House, current: (page) => page === "home" },
-  { href: "/discover", label: "Discover", icon: Compass, current: (page) => page === "discover" },
+  { href: "/discover", label: "Discover", icon: Compass, current: (page) => page === "discover" || page === "browse" },
   { href: "/library", label: "Library", icon: LibraryBig, current: (page) => page === "library" },
   { href: "/reviews", label: "Reviews", icon: NotebookPen, current: (page) => page === "reviews" || page === "review" },
   { href: "/search", label: "Search", icon: SearchIcon, current: (page) => page === "search" || page === "title" },
@@ -172,6 +173,7 @@ export function App() {
           {route.page === "search" && <Search query={route.query} />}
           {route.page === "reviews" && <Reviews />}
           {route.page === "discover" && <Discover />}
+          {route.page === "browse" && <Browse filters={route.filters} />}
           {route.page === "settings" && (
             <Settings
               account={account}
