@@ -101,11 +101,14 @@ Durable state is Postgres plus the image volume. The rest of the pod is disposab
 - `reviews` — one per user per title, plus at most one per user per season
   (`UNIQUE NULLS NOT DISTINCT`, so the whole-title review is unique too): rating in
   half stars stored as 1–10, verdict, the body as `jsonb` blocks with a `revision`
-  for conflict detection (ADR-0008). The header image arrives with step 8 and
-  visibility with step 9.
-- `images` — owner, the review it belongs to (if any), size; the bytes are two files
-  on the volume under the owner's directory. Unattached for a day, they are swept;
-  a 250 MiB quota per user (ADR-0010).
+  for conflict detection (ADR-0008), and a cover (below). Visibility arrives with
+  step 9.
+- `images` — owner, the review it belongs to (if any), shape, size and
+  `unused_since`; the bytes are two files on the volume under the owner's
+  directory, written and read only by `src/images/files.ts`. Unused for a day, they
+  are swept on the owner's next upload; a 250 MiB quota per user (ADR-0010). A
+  review's cover is an upload (`header_image_id`) or a TMDB still
+  (`header_backdrop`), never both.
 
 On the homelab Postgres sits on a `local-path` PVC and images on a static PV, both
 node-local and unreplicated: **the backup is the only copy that survives a disk.** A

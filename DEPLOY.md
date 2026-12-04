@@ -105,6 +105,17 @@ Cluster commands run on the node (`ssh homelab`); the dev machine has no kubecon
    unset TMDB
    ```
 
+10. **Image volume** (roadmap step 8), before that PR merges. Kubernetes does not
+    create a `local` volume's path; if it is missing the new pod waits in
+    `ContainerCreating` and the old one keeps serving.
+
+    ```bash
+    sudo mkdir -p /mnt/drive1/medialogue
+    ```
+
+    No `chown`: the pod's `fsGroup` takes it over on first mount. The volume is
+    `Retain` and `Prune=false`, so deleting the Application leaves the files.
+
 ## Rollback
 
 Revert the `deploy: pin` commit on `main`. It touches only the chart, so no image is

@@ -34,10 +34,11 @@ export type Block = Id &
      */
     | { type: "spoiler"; text: Text; children: Block[] }
     /**
-     * A picture on the web. `width` is the share of the page it takes, so it reads
-     * the same on a phone and a desktop.
+     * A picture: one uploaded here, or one on the web. `width` is the share of the
+     * page it takes, so it reads the same on a phone and a desktop; `aspect` holds
+     * its shape so the page does not move while it loads.
      */
-    | { type: "image"; url?: string; caption: Text; width: number }
+    | { type: "image"; imageId?: string; url?: string; aspect?: number; caption: Text; width: number }
     /** A video from YouTube or Vimeo, played in place. */
     | { type: "video"; url: string; caption: Text }
     /** A link to somewhere on the web, as a card. */

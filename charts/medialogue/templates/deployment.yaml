@@ -55,6 +55,8 @@ spec:
               value: {{ .Values.service.port | quote }}
             - name: PUBLIC_ORIGIN
               value: {{ .Values.publicOrigin | quote }}
+            - name: IMAGES_DIR
+              value: {{ .Values.images.mountPath | quote }}
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:
@@ -75,6 +77,9 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.secrets.existingSecret }}
                   key: {{ .Values.secrets.keys.tmdbReadToken }}
+          volumeMounts:
+            - name: images
+              mountPath: {{ .Values.images.mountPath }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
           # Gates the other two, so neither needs an initialDelaySeconds guess.
@@ -105,3 +110,10 @@ spec:
         runAsNonRoot: true
         runAsUser: 65532
         runAsGroup: 65532
+        # The volume mounts root-owned; without this the non-root process cannot write.
+        fsGroup: 65532
+        fsGroupChangePolicy: OnRootMismatch
+      volumes:
+        - name: images
+          persistentVolumeClaim:
+            claimName: {{ .Chart.Name }}-images

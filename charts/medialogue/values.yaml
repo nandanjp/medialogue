@@ -27,6 +27,16 @@ secrets:
     googleClientSecret: google-client-secret
     tmdbReadToken: tmdb-read-token
 
+# Uploaded pictures, on the data disk (ADR-0010).
+images:
+  # The k3s node the data disk is attached to.
+  node: homelab
+  # Must exist on the node before the first sync; see DEPLOY.md.
+  hostPath: /mnt/drive1/medialogue
+  # A label for binding, not a quota: the per-user quota and the disk are the limits.
+  size: 250Gi
+  mountPath: /data/images
+
 # In-cluster Postgres for the homelab. Off for a managed database, in which case
 # database-url points at it instead (ADR-0004).
 postgres:

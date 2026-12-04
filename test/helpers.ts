@@ -1,3 +1,6 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import postgres from "postgres";
 import { createApp } from "../src/app.ts";
 import { createSession } from "../src/auth/sessions.ts";
@@ -7,6 +10,8 @@ import { users } from "../src/db/schema.ts";
 
 process.env.GOOGLE_CLIENT_ID ??= "test-client.apps.googleusercontent.com";
 process.env.GOOGLE_CLIENT_SECRET ??= "test-secret";
+// Uploaded files go somewhere thrown away, never into the working tree.
+process.env.IMAGES_DIR ??= mkdtempSync(join(tmpdir(), "medialogue-images-"));
 
 export const ORIGIN = "http://localhost:5173";
 

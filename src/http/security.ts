@@ -47,11 +47,17 @@ export const sameOrigin = (): MiddlewareHandler => async (c, next) => {
 const PUBLIC_API = new Set(["/api/auth/google/start", "/api/auth/google/callback"]);
 
 /**
+ * Reads of uploaded pictures are reachable signed out, because a public
+ * review's pictures will be (ADR-0010); the route decides who sees what.
+ */
+const isPublic = (method: string, path: string): boolean => PUBLIC_API.has(path) || (method === "GET" && path.startsWith("/api/images/"));
+
+/**
  * Default deny: a route is public only if named above, so a new route that
  * forgets to ask for a session still gets one required.
  */
 export const requireSession = (): MiddlewareHandler<AppEnv> => async (c, next) => {
-  if (PUBLIC_API.has(c.req.path)) return next();
+  if (isPublic(c.req.method, c.req.path)) return next();
 
   const token = readSessionCookie(c);
   const found = token === undefined ? null : await findSession(token);
@@ -65,6 +71,12 @@ export const requireSession = (): MiddlewareHandler<AppEnv> => async (c, next) =
   if (found.touched) setSessionCookie(c, token);
   await next();
 };
+
+/** The signed-in user if there is one, for public routes that show more to some people. */
+export async function optionalUser(c: Context): Promise<SessionUser | null> {
+  const token = readSessionCookie(c);
+  return token === undefined ? null : ((await findSession(token))?.user ?? null);
+}
 
 /** The request's address as Cloudflare saw it; inside the cluster there is none. */
 export const clientIp = (c: Context): string => c.req.header("cf-connecting-ip") ?? "local";

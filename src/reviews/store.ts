@@ -1,13 +1,15 @@
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { getDb } from "../db/client.ts";
-import { reviews, titles } from "../db/schema.ts";
+import { images, reviews, titles } from "../db/schema.ts";
+import { assertOwned, imageIdsIn, syncAttachments } from "../images/store.ts";
 import type { CatalogKind, TitleDetail } from "../catalog/shared.ts";
 import { resolveTitle } from "../catalog/store.ts";
 import type { Block } from "./model.ts";
-import type { Review, ReviewSummary } from "./shared.ts";
+import type { Header, Review, ReviewSummary } from "./shared.ts";
 
 /** A request the rules refuse; the message is shown to the person. */
 export class ReviewRuleError extends Error {}
+export { ImageRuleError } from "../images/store.ts";
 
 const EXCERPT_LENGTH = 180;
 
@@ -53,6 +55,7 @@ function toSummary(r: Row, t: TitleRow): ReviewSummary {
     rating: r.rating === null ? null : r.rating / 2,
     verdict: r.verdict,
     excerpt: excerptOf(r.body),
+    header: r.headerImageId !== null ? { imageId: r.headerImageId } : r.headerBackdrop !== null ? { backdropPath: r.headerBackdrop } : null,
     createdAt: r.createdAt.toISOString(),
     updatedAt: r.updatedAt.toISOString(),
   };
@@ -119,6 +122,7 @@ export type BodySave = { saved: Review } | { conflict: Review };
  * editor can say so instead of erasing the newer version.
  */
 export async function saveBody(userId: string, kind: CatalogKind, externalId: number, season: number | null, blocks: Block[], revision: number): Promise<BodySave> {
+  await assertOwned(userId, imageIdsIn(blocks));
   const titleId = await ensure(userId, kind, externalId, season);
   const [updated] = await getDb()
     .update(reviews)
@@ -126,21 +130,28 @@ export async function saveBody(userId: string, kind: CatalogKind, externalId: nu
     .where(and(eq(reviews.userId, userId), eq(reviews.titleId, titleId), seasonIs(season), eq(reviews.revision, revision)))
     .returning({ id: reviews.id });
   const row = (await find(userId, titleId, season))!;
+  if (updated !== undefined) await syncAttachments(userId, row.r.id);
   return updated === undefined ? { conflict: toReview(row.r, row.t) } : { saved: toReview(row.r, row.t) };
 }
 
 /** Rating and verdict: small fields, saved as they change, last write wins. */
-export async function saveDetails(userId: string, kind: CatalogKind, externalId: number, season: number | null, details: { rating?: number | null; verdict?: string }): Promise<Review> {
+export async function saveDetails(userId: string, kind: CatalogKind, externalId: number, season: number | null, details: { rating?: number | null; verdict?: string; header?: Header }): Promise<Review> {
+  const header = details.header;
+  if (header != null && "imageId" in header) await assertOwned(userId, [header.imageId]);
   const titleId = await ensure(userId, kind, externalId, season);
   await getDb()
     .update(reviews)
     .set({
       ...(details.rating === undefined ? {} : { rating: details.rating === null ? null : Math.round(details.rating * 2) }),
       ...(details.verdict === undefined ? {} : { verdict: details.verdict }),
+      ...(header === undefined
+        ? {}
+        : { headerImageId: header !== null && "imageId" in header ? header.imageId : null, headerBackdrop: header !== null && "backdropPath" in header ? header.backdropPath : null }),
       updatedAt: sql`now()`,
     })
     .where(and(eq(reviews.userId, userId), eq(reviews.titleId, titleId), seasonIs(season)));
   const row = (await find(userId, titleId, season))!;
+  if (header !== undefined) await syncAttachments(userId, row.r.id);
   return toReview(row.r, row.t);
 }
 
@@ -150,6 +161,10 @@ export async function deleteReview(userId: string, kind: CatalogKind, externalId
     .from(titles)
     .where(and(eq(titles.source, "tmdb"), eq(titles.kind, kind), eq(titles.externalId, externalId)));
   if (title === undefined) return false;
+  const review = await find(userId, title.id, season);
+  if (review === undefined) return false;
+  // Its pictures go to the sweep, which deletes them a day later (ADR-0010).
+  await getDb().update(images).set({ reviewId: null, unusedSince: sql`now()` }).where(eq(images.reviewId, review.r.id));
   const gone = await getDb()
     .delete(reviews)
     .where(and(eq(reviews.userId, userId), eq(reviews.titleId, title.id), seasonIs(season)))

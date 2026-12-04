@@ -5,7 +5,7 @@ import { TmdbNotFound, TmdbUnavailable } from "../catalog/tmdb.ts";
 import type { AppEnv } from "../http/security.ts";
 import { putBody } from "./schema.ts";
 import { MAX_VERDICT } from "./shared.ts";
-import { deleteReview, getReview, listReviews, ReviewRuleError, reviewsOfTitle, saveBody, saveDetails } from "./store.ts";
+import { deleteReview, getReview, ImageRuleError, listReviews, ReviewRuleError, reviewsOfTitle, saveBody, saveDetails } from "./store.ts";
 
 /** A very long review is tens of kilobytes; pictures are links, not inline. */
 const MAX_BODY_BYTES = 1_048_576;
@@ -17,8 +17,16 @@ const details = z
   .strictObject({
     rating: z.number().min(0.5).max(5).multipleOf(0.5).nullable().optional(),
     verdict: z.string().trim().max(MAX_VERDICT).optional(),
+    header: z
+      .union([
+        z.strictObject({ imageId: z.uuid() }),
+        // A path on TMDB's image server, as its API gives them: "/abc123.jpg".
+        z.strictObject({ backdropPath: z.string().regex(/^\/[\w-]+\.(jpg|png)$/) }),
+      ])
+      .nullable()
+      .optional(),
   })
-  .refine((d) => d.rating !== undefined || d.verdict !== undefined, "nothing to change");
+  .refine((d) => d.rating !== undefined || d.verdict !== undefined || d.header !== undefined, "nothing to change");
 
 type Target = { kind: "tv" | "movie"; id: number; season: number | null };
 
@@ -30,7 +38,7 @@ function target(c: Context): Target | null {
 }
 
 function failure(c: Context, e: unknown) {
-  if (e instanceof ReviewRuleError) return c.json({ error: e.message }, 422);
+  if (e instanceof ReviewRuleError || e instanceof ImageRuleError) return c.json({ error: e.message }, 422);
   if (e instanceof TmdbNotFound) return c.json({ error: "not found" }, 404);
   if (e instanceof TmdbUnavailable) {
     console.error(e.message);
@@ -75,7 +83,7 @@ export const reviewRoutes = new Hono<AppEnv>()
     const t = target(c);
     if (t === null) return c.json({ error: "not found" }, 404);
     const body = details.safeParse(await c.req.json().catch(() => null));
-    if (!body.success) return c.json({ error: `a rating in half stars from 0.5 to 5, or a verdict of up to ${MAX_VERDICT} characters` }, 400);
+    if (!body.success) return c.json({ error: `a rating in half stars from 0.5 to 5, a verdict of up to ${MAX_VERDICT} characters, or a header picture` }, 400);
     try {
       return c.json(await saveDetails(c.get("user").id, t.kind, t.id, t.season, body.data));
     } catch (e: unknown) {

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { withinLimit } from "../http/rate-limit.ts";
 import type { AppEnv } from "../http/security.ts";
 import { getTitle } from "./store.ts";
-import { search, TmdbNotFound, TmdbUnavailable } from "./tmdb.ts";
+import { backdrops, search, TmdbNotFound, TmdbUnavailable } from "./tmdb.ts";
 
 /**
  * Per user per minute. TMDB limits by address, and every user shares the
@@ -29,6 +29,21 @@ export const catalogRoutes = new Hono<AppEnv>()
     try {
       return c.json(await search(parsed.data.q, parsed.data.page));
     } catch (e: unknown) {
+      if (e instanceof TmdbUnavailable) {
+        console.error(e.message);
+        return c.json(unavailable, 502);
+      }
+      throw e;
+    }
+  })
+
+  .get("/:kind/:id/backdrops", async (c) => {
+    const parsed = titleParams.safeParse(c.req.param());
+    if (!parsed.success) return c.json({ error: "not found" }, 404);
+    try {
+      return c.json(await backdrops(parsed.data.kind, parsed.data.id));
+    } catch (e: unknown) {
+      if (e instanceof TmdbNotFound) return c.json({ error: "not found" }, 404);
       if (e instanceof TmdbUnavailable) {
         console.error(e.message);
         return c.json(unavailable, 502);

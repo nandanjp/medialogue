@@ -35,7 +35,7 @@ work.
       quotes, dividers, spoilers, video and link blocks, and image blocks that
       take a web link (ADR-0008). Private by default. The reviews page lists yours
       as a sortable table.
-- [ ] **8 — Uploaded images.** The image volume, browser-side resizing, upload and
+- [x] **8 — Uploaded images.** The image volume, browser-side resizing, upload and
       authorised serving, the per-user quota and the orphan sweep (ADR-0010).
       Image blocks take uploads; a review gains a header image, uploaded or one of
       the title's TMDB backdrops.
@@ -57,8 +57,7 @@ work.
 | `GOOGLE_CLIENT_ID` | for sign-in | Google OAuth web client |
 | `GOOGLE_CLIENT_SECRET` | for sign-in | Its secret |
 | `TMDB_READ_TOKEN` | for the catalogue | TMDB v4 read access token; never sent to the browser |
-
-Step 8 adds `IMAGES_DIR`.
+| `IMAGES_DIR` | no, `./.data/images` | Where uploaded pictures are kept; the volume in the cluster |
 
 ## Endpoints
 
@@ -74,6 +73,9 @@ Step 8 adds `IMAGES_DIR`.
 | POST | `/api/auth/sign-out-everywhere` | Ends every session of this user |
 | GET | `/api/catalog/search?q=&page=` | TMDB search, films and shows only; 60 a minute per user |
 | GET | `/api/catalog/{tv\|movie}/{tmdbId}` | A title and its seasons, through the Postgres cache |
+| GET | `/api/catalog/{tv\|movie}/{tmdbId}/backdrops` | The title's stills, for a review's cover |
+| POST | `/api/images` | Multipart `display`, `thumb` (JPEGs ≤ 1 MiB, ≤ 64 KiB), `width`, `height` |
+| GET | `/api/images/{id}[/thumb]` | A picture, to its owner; 404 to anyone else |
 | GET | `/api/library?status=` | Your entries, most recently changed first |
 | GET | `/api/library/{tv\|movie}/{tmdbId}` | `{ entry }`, null when not in your library |
 | PUT | `/api/library/{tv\|movie}/{tmdbId}` | `{ status, progress? }`: add, change status, set an episode |
@@ -82,7 +84,7 @@ Step 8 adds `IMAGES_DIR`.
 | GET | `/api/reviews` | Your reviews, newest first |
 | GET | `/api/reviews/{tv\|movie}/{tmdbId}` | Your reviews of one title: the whole, then seasons |
 | GET | `/api/reviews/{tv\|movie}/{tmdbId}/review?season=` | `{ review }`, null if not written |
-| PATCH | `/api/reviews/{tv\|movie}/{tmdbId}/review?season=` | `{ rating?, verdict? }` |
+| PATCH | `/api/reviews/{tv\|movie}/{tmdbId}/review?season=` | `{ rating?, verdict?, header? }`; a header is `{ imageId }`, `{ backdropPath }` or null |
 | PUT | `/api/reviews/{tv\|movie}/{tmdbId}/review/body?season=` | `{ blocks, revision }`; 409 with the stored review if `revision` is stale |
 | DELETE | `/api/reviews/{tv\|movie}/{tmdbId}/review?season=` | Delete that review |
 

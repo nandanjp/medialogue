@@ -29,7 +29,9 @@ const block: z.ZodType<Block> = z.lazy(() =>
     z.strictObject({ id, type: z.literal("check"), checked: z.boolean(), text, children: z.array(block) }),
     z.strictObject({ id, type: z.literal("quote"), text }),
     z.strictObject({ id, type: z.literal("divider") }),
-    z.strictObject({ id, type: z.literal("image"), url: webUrl.optional(), caption: text, width: z.number().min(0.2).max(1) }),
+    z
+      .strictObject({ id, type: z.literal("image"), imageId: z.uuid().optional(), url: webUrl.optional(), aspect: z.number().min(0.05).max(20).optional(), caption: text, width: z.number().min(0.2).max(1) })
+      .refine((b) => b.imageId === undefined || b.url === undefined, "a picture is an upload or a link, not both"),
     // Empty until the writer pastes one; a video must be one the player can embed.
     z.strictObject({ id, type: z.literal("video"), url: z.literal("").or(webUrl.refine((u) => embedFor(u) !== null, "expected a YouTube or Vimeo link")), caption: text }),
     z.strictObject({ id, type: z.literal("bookmark"), url: z.literal("").or(webUrl), title: z.string().max(500) }),

@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { ExternalLink, EyeOff, Globe, Trash2 } from "lucide-react";
 import { embedFor, isSafeUrl, type Text } from "../../../src/reviews/model.ts";
+import { imageUrl, uploadImage } from "@/lib/image-prep.ts";
 import { cn } from "@/lib/utils.ts";
 import { Checkbox } from "@/ui/checkbox.tsx";
 import { DropdownMenuCheckboxItem, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/ui/dropdown-menu.tsx";
@@ -236,28 +237,48 @@ function SpoilerBlock({ block, depth }: { block: Of<"spoiler">; depth: number })
 }
 
 /**
- * The kit's ImageBlock, taking a link to a picture on the web. Uploads arrive
- * with step 8 (ADR-0010); until then there is no file to choose.
+ * The kit's ImageBlock with this app's meaning of a picture: one chosen,
+ * dropped or pasted is resized in the browser and uploaded (ADR-0010); a link
+ * to one on the web is kept as a link, https only.
  */
 function PictureBlock({ block }: { block: Of<"image"> }) {
   const ed = useEditor();
+  const [busy, setBusy] = useState<number | false>(false);
   const [error, setError] = useState<string>();
   const set = (patch: Partial<Of<"image">>) => ed.edit(block.id, (b) => ({ ...b, ...patch }) as Node);
-  const src = block.url !== undefined && /^https:\/\//i.test(block.url) ? block.url : undefined;
+
+  const upload = async (file: File) => {
+    setError(undefined);
+    setBusy(0);
+    try {
+      const image = await uploadImage(file, setBusy);
+      set({ imageId: image.id, url: undefined, aspect: image.width / image.height });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const src = block.imageId !== undefined ? imageUrl(block.imageId) : block.url !== undefined && /^https:\/\//i.test(block.url) ? block.url : undefined;
 
   return (
     <BlockRow block={block} className="my-2">
       <ImageBlock
         src={src}
+        placeholder={block.imageId === undefined ? undefined : imageUrl(block.imageId, "thumb")}
+        aspect={block.aspect}
         width={block.width}
         onWidthChange={(width) => set({ width })}
+        onFile={(file) => void upload(file)}
         // The kit takes http too; a reader's browser fetches this, so only https is kept (ADR-0008).
         onLink={(url) => {
           if (/^https:\/\//i.test(url)) {
             setError(undefined);
-            set({ url });
+            set({ url, imageId: undefined, aspect: undefined });
           } else setError("Use a secure link to the picture, starting https://.");
         }}
+        busy={busy === false ? false : busy}
         error={error}
         onOpen={src === undefined ? undefined : () => window.open(src, "_blank", "noreferrer")}
         caption={src === undefined ? undefined : <Caption block={block} text={block.caption} />}

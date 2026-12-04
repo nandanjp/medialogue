@@ -144,6 +144,9 @@ export const reviews = pgTable(
     rating: smallint("rating"),
     verdict: text("verdict").notNull().default(""),
     body: jsonb("body").$type<Block[]>().notNull().default([]),
+    /** The picture across the top: an upload, or a still of the title from TMDB. At most one. */
+    headerImageId: uuid("header_image_id"),
+    headerBackdrop: text("header_backdrop"),
     revision: integer("revision").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -154,5 +157,32 @@ export const reviews = pgTable(
     index("reviews_user_updated_idx").on(t.userId, t.updatedAt),
     check("reviews_rating", sql`${t.rating} between 1 and 10`),
     check("reviews_season", sql`${t.season} > 0`),
+    check("reviews_one_header", sql`${t.headerImageId} is null or ${t.headerBackdrop} is null`),
   ],
+);
+
+/**
+ * An uploaded picture: two JPEGs the browser made, on the volume under the
+ * owner's directory (ADR-0010). `reviewId` is the review that uses it;
+ * `unusedSince` is when it last stopped being used by any. An image no review
+ * uses, for a day, is swept.
+ */
+export const images = pgTable(
+  "images",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    reviewId: uuid("review_id").references(() => reviews.id, { onDelete: "set null" }),
+    width: integer("width").notNull(),
+    height: integer("height").notNull(),
+    /** Display plus thumbnail, counted against the owner's quota. */
+    bytes: integer("bytes").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    unusedSince: timestamp("unused_since", { withTimezone: true }).defaultNow(),
+  },
+  // No check tying the two together: the review's foreign key clears `reviewId`
+  // on its own, and the sweep falls back to `createdAt` when it has to.
+  (t) => [index("images_user_idx").on(t.userId, t.reviewId)],
 );
