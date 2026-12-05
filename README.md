@@ -65,6 +65,10 @@ work.
       or your cover across the top, the poster where a page's icon sits, the library and
       the review as property rows (the kit's rating, share link, confirm), the cover chosen
       in the kit's dialog.
+- [x] **17 — Browsing on the kit.** Home, Discover, Search, Browse and recent reviews: the
+      kit's pages, shelves of picture cards with a quick add, a collection layout with
+      its toolbar for Browse, interactive cards for reviews, and its loading, empty and
+      error states and Load more.
 
 ## Configuration
 

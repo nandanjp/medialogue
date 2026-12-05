@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import { Search as SearchIcon } from "lucide-react";
+import { SearchX } from "lucide-react";
 import { api } from "./api.ts";
-import { Link, navigate, searchPath, titlePath, useCrumbs } from "./routing.ts";
+import { navigate, searchPath, useCrumbs } from "./routing.ts";
 import type { SearchResult } from "../../src/catalog/shared.ts";
-import { Poster } from "@/components/poster.tsx";
-import { TitleLabel } from "@/components/title-label.tsx";
+import { POSTER_GRID, PosterCard } from "@/components/poster-row.tsx";
+import { useLibraryKeys } from "@/lib/library-keys.ts";
 import { TmdbCredit } from "@/components/tmdb-credit.tsx";
-import { Button, Input } from "@kujoforall/paper-ui";
+import { Button, EmptyState, ErrorState, LoadMore, Page, PageHeader, SearchField, Skeleton } from "@kujoforall/paper-ui";
 
 /** Long enough to skip the letters of a word being typed, short enough to feel live. */
 const DEBOUNCE_MS = 300;
@@ -19,6 +19,7 @@ export function Search({ query }: { query: string }) {
   const [results, setResults] = useState<Results | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const library = useLibraryKeys();
 
   // The address holds the query, so Back and a reload return to the same results.
   useEffect(() => {
@@ -66,62 +67,44 @@ export function Search({ query }: { query: string }) {
   };
 
   return (
-    <div>
-      <h1 className="text-title text-ink">Search</h1>
-      <p className="mt-1 text-ink-secondary">Find a show or film by its name, in English or its own language.</p>
-
-      <label className="relative mt-6 block">
-        <span className="sr-only">Search shows and films</span>
-        <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-tertiary" />
-        <Input
-          type="search"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") navigate(searchPath(text.trim()), { replace: true });
-          }}
-          autoFocus
-          placeholder="Crash Landing on You, Frieren, Parasite…"
-          className="h-10 pl-9 text-body"
-        />
-      </label>
-
-      {error !== null && (
-        <p role="alert" className="mt-6 text-sm text-danger">
-          {error}
-        </p>
-      )}
-
-      {results !== null && results.items.length === 0 && !loading && error === null && (
-        <p className="mt-10 text-ink-secondary">Nothing called “{results.query}”. Try its original title, or fewer words.</p>
-      )}
-
-      {results !== null && results.items.length > 0 && (
-        <ul className="mt-8 grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 @3xl:grid-cols-4 @5xl:grid-cols-5">
-          {results.items.map((r) => (
-            <li key={`${r.kind}:${r.externalId}`}>
-              <Link href={titlePath(r.kind, r.externalId)} className="group block rounded-surface focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">
-                <Poster path={r.posterPath} alt="" size="w342" className="transition-[transform,box-shadow] duration-150 ease-out-notion group-hover:-translate-y-0.5 group-hover:shadow-md" />
-                <p className="mt-2 line-clamp-2 text-sm font-medium text-ink">{r.name}</p>
-                <p className="mt-1 flex items-center gap-1.5 text-caption text-ink-secondary">
-                  <TitleLabel title={r} size="sm" />
-                  {r.year !== null && <span className="tabular-nums">{r.year}</span>}
-                </p>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {results !== null && results.page < results.totalPages && (
-        <div className="mt-10 flex justify-center">
-          <Button onClick={more} disabled={loading}>
-            {loading ? "Loading" : "Show more"}
-          </Button>
-        </div>
-      )}
-
-      {results !== null && <TmdbCredit />}
-    </div>
+    <Page>
+      <PageHeader title="Search" lead="Find a show or film by its name, in English or its own language." />
+      <SearchField
+        value={text}
+        onChange={setText}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") navigate(searchPath(text.trim()), { replace: true });
+        }}
+        autoFocus
+        size="lg"
+        aria-label="Search shows and films"
+        placeholder="Crash Landing on You, Frieren, Parasite…"
+      />
+      <div className="mt-8">
+        {error !== null && results === null ? (
+          <ErrorState title="Search isn't answering" description="TMDB didn't reply. It's usually back in a moment." detail={error} action={<Button onClick={() => navigate(searchPath(query), { replace: true })}>Try again</Button>} />
+        ) : results === null && loading ? (
+          <div aria-label="Searching" className={POSTER_GRID}>
+            {Array.from({ length: 10 }, (_, i) => (
+              <Skeleton key={i} className="aspect-[2/3]" />
+            ))}
+          </div>
+        ) : results !== null && results.items.length === 0 && !loading ? (
+          <EmptyState icon={SearchX} title={`Nothing called “${results.query}”`} description="Try its original title, or fewer words." />
+        ) : results !== null ? (
+          <>
+            <ul className={POSTER_GRID}>
+              {results.items.map((r) => (
+                <li key={`${r.kind}:${r.externalId}`}>
+                  <PosterCard item={r} owned={library.has(r.kind, r.externalId)} onAdd={() => library.add(r.kind, r.externalId)} />
+                </li>
+              ))}
+            </ul>
+            <LoadMore className="mt-10" onLoad={more} loading={loading} hasMore={results.page < results.totalPages} label="Show more" endText={null} />
+            <TmdbCredit />
+          </>
+        ) : null}
+      </div>
+    </Page>
   );
 }

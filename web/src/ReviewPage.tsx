@@ -252,7 +252,7 @@ function Details({
               "Only you can read this."
             ) : (
               <>
-                To publish, <TextLink href="/settings" onClick={(e) => (e.preventDefault(), navigate("/settings"))}>choose a handle and name</TextLink> first.
+                To publish, <TextLink asChild><Link href="/settings">choose a handle and name</Link></TextLink> first.
               </>
             )
           }
