@@ -69,6 +69,10 @@ work.
       kit's pages, shelves of picture cards with a quick add, a collection layout with
       its toolbar for Browse, interactive cards for reviews, and its loading, empty and
       error states and Load more.
+- [x] **18 — Settings and public pages on the kit.** Settings is the kit's settings page
+      (account, public profile, appearance), deleting the account asks for a typed
+      phrase; public reviews and profiles sit in the kit's top bar, a review as a
+      document page, with the kit's loading, not-found and error states.
 
 ## Configuration
 

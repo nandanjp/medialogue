@@ -18,23 +18,7 @@ import { STATUS_LABELS, type LibraryEntry } from "../../src/library/shared.ts";
 import type { ReviewSummary } from "../../src/reviews/shared.ts";
 import { AppSidebar } from "@/components/app-sidebar.tsx";
 import { LIBRARY_CHANGED } from "@/lib/library-events.ts";
-import {
-  Breadcrumbs,
-  Button,
-  HeaderBar,
-  NotFound,
-  Page,
-  SidebarInset,
-  SidebarProvider,
-  SidebarTrigger,
-  Spinner,
-  Spotlight,
-  ThemeToggle,
-  Tooltip,
-  useSidebar,
-  useSpotlightShortcut,
-  type SpotlightItem,
-} from "@kujoforall/paper-ui";
+import { Breadcrumbs, Button, HeaderBar, NotFound, Page, SidebarInset, SidebarProvider, SidebarTrigger, Spinner, Spotlight, ThemeToggle, Tooltip, type SpotlightItem, useConfirm, useSidebar, useSpotlightShortcut } from "@kujoforall/paper-ui";
 
 type Session = { state: "checking" } | { state: "signed-out" } | { state: "signed-in"; account: Account };
 
@@ -82,6 +66,7 @@ export function App() {
     window.scrollTo(0, 0);
   }, [path]);
 
+  const confirm = useConfirm();
   const jumpTo: SpotlightItem[] = useMemo(
     () => [
       { key: "/", label: "Home", icon: House, group: "Go to" },
@@ -133,7 +118,10 @@ export function App() {
         watching={library.filter((e) => e.status === "watching")}
         onSearch={() => setJumping(true)}
         onSignOut={leave(api.signOut)}
-        onSignOutEverywhere={leave(api.signOutEverywhere)}
+        onSignOutEverywhere={async () => {
+          const yes = await confirm({ title: "Sign out on every device?", description: "Every browser signed in to medialogue, this one too, will have to sign in again.", confirmLabel: "Sign out everywhere" });
+          if (yes) leave(api.signOutEverywhere)();
+        }}
       />
       <SidebarInset>
         <HeaderBar
@@ -206,7 +194,7 @@ export function App() {
 }
 
 /** Screens on the kit's layouts, which bring their own page. */
-const OWN_LAYOUT = new Set<string>(["home", "discover", "browse", "search", "community", "library", "reviews", "title", "review"]);
+const OWN_LAYOUT = new Set<string>(["home", "discover", "browse", "search", "community", "library", "reviews", "title", "review", "settings"]);
 
 function PageFrame({ own, children }: { own: boolean; children: ReactNode }) {
   return own ? <div className="animate-rise-in">{children}</div> : <Page width="reading" className="animate-rise-in">{children}</Page>;
