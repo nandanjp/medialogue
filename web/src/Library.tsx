@@ -1,179 +1,144 @@
-import { useEffect, useMemo, useState } from "react";
-import { LayoutGrid, Rows3, Search as SearchIcon, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { LibraryBig } from "lucide-react";
 import { api } from "./api.ts";
-import { libraryPath, Link, navigate, useCrumbs } from "./routing.ts";
-import { STATUSES, STATUS_LABELS, type LibraryEntry, type Status } from "../../src/library/shared.ts";
-import { EntryCard } from "@/components/entry-card.tsx";
-import { LibraryTable } from "@/components/library-table.tsx";
+import { navigate, titlePath, useCrumbs } from "./routing.ts";
+import { STATUSES, STATUS_LABELS, formatProgress, type LibraryEntry, type Status } from "../../src/library/shared.ts";
+import { labelFor, tmdbImage } from "../../src/catalog/shared.ts";
 import { STATUS_COLOR } from "@/components/status-badge.tsx";
-import { cn } from "@kujoforall/paper-ui/lib/utils";
-import { AnimatedHeight, Button, Tooltip } from "@kujoforall/paper-ui";
+import { LABEL_COLOURS } from "@/components/title-label.tsx";
+import { useSavedViews } from "@/lib/saved-views.ts";
+import { Button, Database, EmptyState, ErrorState, Page, PageHeader, Skeleton, useToast } from "@kujoforall/paper-ui";
+import { newView, type Property, type Row, type View } from "@kujoforall/paper-ui/lib/database";
 
-type View = "table" | "posters";
-const VIEW_KEY = "medialogue-library-view";
+/* The library as the kit's database (ADR-0017): a table, a board by status and
+   posters, each with its own filter and sort, arranged by the reader and kept in
+   this browser. Everything about a title is TMDB's or the server's, so every
+   property is read-only but the status; changing that, in a cell or by dragging a
+   card to another column, saves it. A row opens the title's page, where progress
+   is kept. */
 
-const readView = (): View => {
-  try {
-    return localStorage.getItem(VIEW_KEY) === "posters" ? "posters" : "table";
-  } catch {
-    return "table";
-  }
-};
+const LABELS = Object.keys(LABEL_COLOURS).concat("Series");
+
+const PROPERTIES: Property[] = [
+  { id: "title", name: "Title", type: "title", readOnly: true },
+  { id: "status", name: "Status", type: "select", required: true, options: STATUSES.map((s) => ({ id: s, name: STATUS_LABELS[s], color: STATUS_COLOR[s] })) },
+  { id: "kind", name: "Kind", type: "select", readOnly: true, options: LABELS.map((l) => ({ id: l, name: l, color: LABEL_COLOURS[l] ?? "gray" })) },
+  { id: "progress", name: "Progress", type: "text", readOnly: true },
+  { id: "year", name: "Year", type: "text", readOnly: true },
+  { id: "started", name: "Started", type: "date", readOnly: true },
+  { id: "finished", name: "Finished", type: "date", readOnly: true },
+  { id: "updated", name: "Updated", type: "date", readOnly: true },
+];
 
 const keyOf = (e: LibraryEntry) => `${e.title.kind}:${e.title.externalId}`;
 
+/** How far along, in words: a film is watched or not; a show is where you are of how many. */
+function progressText(e: LibraryEntry): string {
+  if (e.title.kind === "movie") return e.status === "completed" ? "Watched" : "Film";
+  if (e.progress === null) return e.totalEpisodes > 0 ? `${e.totalEpisodes} episodes` : "";
+  return `${formatProgress(e.progress)} · ${e.watchedEpisodes} of ${e.totalEpisodes}`;
+}
+
+const toRow = (e: LibraryEntry): Row => ({
+  id: keyOf(e),
+  cover: e.title.posterPath === null ? null : tmdbImage(e.title.posterPath, "w342"),
+  values: {
+    title: e.title.name,
+    status: e.status,
+    kind: labelFor(e.title),
+    progress: progressText(e),
+    year: e.title.releasedOn?.slice(0, 4) ?? null,
+    started: e.startedAt?.slice(0, 10) ?? null,
+    finished: e.finishedAt?.slice(0, 10) ?? null,
+    updated: e.updatedAt.slice(0, 10),
+  },
+});
+
+const DEFAULT_VIEWS = (): View[] => [
+  { ...newView("table", PROPERTIES, "table", "All"), sort: [{ property: "updated", direction: "desc" }], hidden: ["started", "finished"] },
+  { ...newView("board", PROPERTIES, "board", "By status"), groupBy: "status", hidden: ["started", "finished", "updated", "year", "status"] },
+  { ...newView("gallery", PROPERTIES, "posters", "Posters"), coverRatio: "portrait", hidden: ["started", "finished", "updated", "progress", "year", "status"] },
+];
+
+/** A link to the library for some statuses (the sidebar's Watching) shows them, in every view, until the filter is changed. */
+const withStatuses = (views: View[], statuses: Status[]): View[] =>
+  statuses.length === 0 ? views : views.map((v) => ({ ...v, match: "any", filter: statuses.map((s) => ({ id: `status-${s}`, property: "status", op: "is", value: s })) }));
+
 export function Library({ statuses }: { statuses: Status[] }) {
   useCrumbs([{ label: "Library" }]);
+  const toast = useToast();
   const [entries, setEntries] = useState<LibraryEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
-  const [view, setViewState] = useState<View>(readView);
+  const [saved, setSaved] = useSavedViews("medialogue-library-views", DEFAULT_VIEWS);
+  const views = useMemo(() => withStatuses(saved, statuses), [saved, statuses]);
 
-  const setView = (next: View) => {
-    setViewState(next);
-    try {
-      localStorage.setItem(VIEW_KEY, next);
-    } catch {
-      // Remembering the view is a convenience.
+  const load = useCallback(() => {
+    setError(null);
+    api.library().then(setEntries, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+  }, []);
+  useEffect(load, [load]);
+
+  const rows = useMemo(() => (entries ?? []).map(toRow), [entries]);
+
+  /** The one edit a row takes: its status. Shown at once, saved, and replaced by what the server keeps (dates, progress). */
+  const onRowsChange = (next: Row[]) => {
+    for (const row of next) {
+      const before = rows.find((r) => r.id === row.id);
+      const status = row.values.status as Status | null;
+      if (before === undefined || status === null || before.values.status === status) continue;
+      const entry = entries!.find((e) => keyOf(e) === row.id)!;
+      setEntries((all) => all!.map((e) => (keyOf(e) === row.id ? { ...e, status } : e)));
+      api.setEntry(entry.title.kind, entry.title.externalId, status).then(
+        (kept) => setEntries((all) => all!.map((e) => (keyOf(e) === row.id ? kept : e))),
+        (e: unknown) => {
+          setEntries((all) => all!.map((x) => (keyOf(x) === row.id ? entry : x)));
+          toast({ tone: "error", message: `${entry.title.name} could not be moved: ${e instanceof Error ? e.message : String(e)}` });
+        },
+      );
     }
   };
 
-  // Every entry at once: a library is hundreds of rows at most, and the chips need every count.
-  useEffect(() => {
-    api.library().then(setEntries, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
-  }, []);
-
-  const replace = (updated: LibraryEntry) => setEntries((all) => all?.map((e) => (keyOf(e) === keyOf(updated) ? updated : e)) ?? null);
-  const act = (entry: LibraryEntry, work: () => Promise<LibraryEntry>) => {
-    setBusy(keyOf(entry));
-    setError(null);
-    work()
-      .then(replace)
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
-      .finally(() => setBusy(null));
+  // Changing the views lets go of a status filter that came from the address.
+  const onViewsChange = (next: View[]) => {
+    setSaved(next);
+    if (statuses.length > 0) navigate("/library", { replace: true });
   };
-  const next = (e: LibraryEntry) => act(e, () => api.watchedNext(e.title.kind, e.title.externalId));
-  const setStatus = (e: LibraryEntry, status: Status) => act(e, () => api.setEntry(e.title.kind, e.title.externalId, status));
 
-  const all = entries ?? [];
-  const words = query.trim().toLocaleLowerCase();
-  const shown = useMemo(
-    () => all.filter((e) => (statuses.length === 0 || statuses.includes(e.status)) && (words === "" || e.title.name.toLocaleLowerCase().includes(words))),
-    [all, statuses, words],
-  );
-  const narrowed = statuses.length > 0 || words !== "";
-  const count = (s: Status) => all.filter((e) => e.status === s).length;
-  const toggle = (s: Status) =>
-    navigate(libraryPath(statuses.includes(s) ? statuses.filter((x) => x !== s) : STATUSES.filter((x) => x === s || statuses.includes(x))), { replace: true });
-
+  const count = entries?.length ?? 0;
   return (
-    <div>
-      <div className="flex items-end justify-between gap-4">
-        <h1 className="text-title text-ink">Library</h1>
-        <div role="radiogroup" aria-label="View" className="flex rounded-control bg-tint-hover p-0.5">
-          {([["table", "Table", Rows3], ["posters", "Posters", LayoutGrid]] as const).map(([value, label, Icon]) => (
-            <Tooltip key={value} content={label} side="bottom">
-              <button
-                type="button"
-                role="radio"
-                aria-checked={view === value}
-                aria-label={label}
-                onClick={() => setView(value)}
-                className={cn("flex size-7 items-center justify-center rounded-[3px] transition-colors duration-100", view === value ? "bg-surface-overlay text-ink shadow-xs" : "text-ink-secondary hover:text-ink")}
-              >
-                <Icon className="size-4" />
-              </button>
-            </Tooltip>
+    <Page>
+      <PageHeader title="Library" lead={entries === null ? undefined : `${count} title${count === 1 ? "" : "s"}: a table, a board by status, or posters.`} />
+      {error !== null && entries === null ? (
+        <ErrorState title="Your library could not be loaded" detail={error} action={<Button onClick={load}>Try again</Button>} />
+      ) : entries === null ? (
+        <div aria-label="Loading" className="grid gap-2">
+          <Skeleton className="h-8 w-64" />
+          {Array.from({ length: 6 }, (_, i) => (
+            <Skeleton key={i} className="h-9" />
           ))}
         </div>
-      </div>
-
-      <div className="mt-6 flex flex-col gap-3">
-        <label className="relative max-w-sm">
-          <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-ink-tertiary" />
-          <input
-            aria-label="Filter your library by title"
-            placeholder="Filter by title"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            className="h-8 w-full rounded-control bg-tint-hover pr-2.5 pl-8 text-sm outline-none placeholder:text-ink-tertiary hover:bg-tint-active focus:bg-surface focus:shadow-[inset_0_0_0_1px_var(--accent),0_0_0_3px_var(--accent-tint)]"
-          />
-        </label>
-
-        {/* Chips, not tabs: several statuses can show at once, and each says how many it holds. */}
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Show statuses">
-          {STATUSES.map((s) => {
-            const on = statuses.includes(s);
-            const color = STATUS_COLOR[s];
-            return (
-              <button
-                key={s}
-                type="button"
-                aria-pressed={on}
-                onClick={() => toggle(s)}
-                className={cn(
-                  "flex h-6 items-center gap-1.5 rounded-[3px] px-2 text-caption font-medium transition-[opacity,box-shadow,transform,filter] duration-150 ease-out-notion",
-                  "hover:-translate-y-0.5 hover:shadow-sm hover:brightness-[1.04] active:translate-y-0 active:scale-95",
-                  on ? "shadow-[0_0_0_1.5px_var(--accent)] hover:shadow-[0_0_0_1.5px_var(--accent)]" : statuses.length > 0 && "opacity-45 hover:opacity-100",
-                )}
-                style={{ backgroundColor: `var(--tag-${color}-bg)`, color: `var(--tag-${color}-ink)` }}
-              >
-                {STATUS_LABELS[s]}
-                <span className="tabular-nums opacity-70">{entries === null ? "" : count(s)}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {entries !== null && (
-          <p className="tabular-nums flex min-h-6 flex-wrap items-center gap-x-2 text-sm text-ink-secondary">
-            <b className="font-medium text-ink">{narrowed ? `${shown.length} of ${all.length}` : `${all.length} title${all.length === 1 ? "" : "s"}`}</b>
-            {narrowed && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="ml-auto h-6 text-ink-secondary"
-                onClick={() => {
-                  setQuery("");
-                  navigate(libraryPath(), { replace: true });
-                }}
-              >
-                <X />
-                Clear filters
-              </Button>
-            )}
-          </p>
-        )}
-      </div>
-
-      {error !== null && (
-        <p role="alert" className="mt-4 text-sm text-danger">
-          {error}
-        </p>
+      ) : entries.length === 0 ? (
+        <EmptyState
+          icon={LibraryBig}
+          title="Nothing in your library yet"
+          description="Find a show or film and add it from its page. What you plan to watch, are watching and have finished all live here."
+          action={<Button onClick={() => navigate("/search")}>Find something to watch</Button>}
+        />
+      ) : (
+        <Database
+          title="Your library"
+          properties={PROPERTIES}
+          rows={rows}
+          views={views}
+          onRowsChange={onRowsChange}
+          onViewsChange={onViewsChange}
+          onOpenRow={(row) => {
+            const entry = entries.find((e) => keyOf(e) === row.id);
+            if (entry) navigate(titlePath(entry.title.kind, entry.title.externalId));
+          }}
+          canAdd={false}
+        />
       )}
-
-      {entries !== null && (
-        <AnimatedHeight className="mt-4">
-          {all.length === 0 ? (
-            <p className="py-10 text-ink-secondary">
-              Nothing here yet. <Link href="/search" className="underline underline-offset-2">Find a show or film</Link> and add it from its page.
-            </p>
-          ) : view === "table" ? (
-            <LibraryTable entries={shown} busy={busy} onStatus={setStatus} onNext={next} empty="Nothing matches those filters." />
-          ) : shown.length === 0 ? (
-            <p className="py-10 text-ink-secondary">Nothing matches those filters.</p>
-          ) : (
-            <ul className="grid grid-cols-2 gap-x-4 gap-y-7 pb-2 sm:grid-cols-3 @3xl:grid-cols-4 @5xl:grid-cols-5">
-              {shown.map((entry) => (
-                <li key={keyOf(entry)}>
-                  <EntryCard entry={entry} busy={busy === keyOf(entry)} onNext={() => next(entry)} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </AnimatedHeight>
-      )}
-    </div>
+    </Page>
   );
 }

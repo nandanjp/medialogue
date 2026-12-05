@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { BookOpen, Compass, House, LibraryBig, NotebookPen, Search as SearchIcon, Settings as SettingsIcon } from "lucide-react";
 import { api, SignedOut, type Account } from "./api.ts";
 import { Browse } from "./Browse.tsx";
@@ -17,6 +17,7 @@ import { Title } from "./Title.tsx";
 import { STATUS_LABELS, type LibraryEntry } from "../../src/library/shared.ts";
 import type { ReviewSummary } from "../../src/reviews/shared.ts";
 import { AppSidebar } from "@/components/app-sidebar.tsx";
+import { LIBRARY_CHANGED } from "@/lib/library-events.ts";
 import {
   Breadcrumbs,
   Button,
@@ -69,8 +70,11 @@ export function App() {
 
   useEffect(() => {
     if (!signedIn) return;
-    api.library().then(setLibrary, () => {});
+    const reload = () => void api.library().then(setLibrary, () => {});
+    reload();
     api.reviews().then(setReviews, () => {});
+    window.addEventListener(LIBRARY_CHANGED, reload);
+    return () => window.removeEventListener(LIBRARY_CHANGED, reload);
   }, [signedIn, path]);
 
   // A new page starts at its top, as one loaded fresh would.
@@ -148,8 +152,9 @@ export function App() {
           <SidebarTrigger />
           <Breadcrumbs crumbs={crumbs.map((c) => ({ title: c.label, href: c.href }))} link={Link} />
         </HeaderBar>
-        {/* The kit's page column, until each screen takes the layout it needs (steps 15–18). */}
-        <Page key={path} width="reading" className="animate-rise-in">
+        {/* A screen that takes the kit's layouts brings its own page; the rest sit in the
+            kit's page column until they do (steps 15–18). */}
+        <PageFrame own={OWN_LAYOUT.has(route.page)} key={path}>
           <CrumbsContext value={setCrumbs}>
             {route.page === "home" && <Home account={account} />}
             {route.page === "library" && <Library statuses={route.statuses} />}
@@ -181,7 +186,7 @@ export function App() {
                 />
             )}
           </CrumbsContext>
-        </Page>
+        </PageFrame>
       </SidebarInset>
       <Spotlight
         open={jumping}
@@ -198,6 +203,13 @@ export function App() {
       />
     </SidebarProvider>
   );
+}
+
+/** Screens on the kit's layouts, which bring their own page. */
+const OWN_LAYOUT = new Set<string>(["library", "reviews"]);
+
+function PageFrame({ own, children }: { own: boolean; children: ReactNode }) {
+  return own ? <div className="animate-rise-in">{children}</div> : <Page width="reading" className="animate-rise-in">{children}</Page>;
 }
 
 /** A page chosen from the phone's drawer should be seen, not left behind it. */

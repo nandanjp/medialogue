@@ -58,6 +58,9 @@ work.
 - [x] **14 — The kit's shell.** The sidebar app with the shows on the go, the header and
       breadcrumbs, ⌘K to jump to a page, a title or a review, and a sign-in beside a
       shelf of posters and a review.
+- [x] **15 — The library and reviews as databases.** The kit's database: a table, a board
+      by status and posters for the library; a table, covers and a list for reviews,
+      edited in place (ADR-0017).
 
 ## Configuration
 

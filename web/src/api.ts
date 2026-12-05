@@ -1,6 +1,7 @@
 import type { SessionUser } from "../../src/auth/account.ts";
 import type { CatalogKind, SearchPage, TitleDetail } from "../../src/catalog/shared.ts";
 import type { LibraryEntry, Progress, Status } from "../../src/library/shared.ts";
+import { libraryChanged } from "@/lib/library-events.ts";
 import type { Header, Review, ReviewSummary, Visibility } from "../../src/reviews/shared.ts";
 import type { CommunityPage, CommunityReview, PublicProfile, PublicReview } from "../../src/public/shared.ts";
 import type { DiscoverRow, Genre } from "../../src/discover/shared.ts";
@@ -29,6 +30,12 @@ async function request<T>(method: string, path: string, signal?: AbortSignal, bo
 
 const seasonQuery = (season: number | null) => (season === null ? "" : `?season=${season}`);
 
+/** Every change to the library is announced, so the shell's shows on the go and ⌘K catch up at once. */
+const changed = <T,>(value: T): T => {
+  libraryChanged();
+  return value;
+};
+
 export const api = {
   me: () => request<Account>("GET", "/api/auth/me"),
   signOut: () => request<void>("POST", "/api/auth/sign-out"),
@@ -45,9 +52,9 @@ export const api = {
   library: (status?: Status) => request<LibraryEntry[]>("GET", status === undefined ? "/api/library" : `/api/library?status=${status}`),
   entry: (kind: CatalogKind, id: number) => request<{ entry: LibraryEntry | null }>("GET", `/api/library/${kind}/${id}`).then((r) => r.entry),
   setEntry: (kind: CatalogKind, id: number, status: Status, progress?: Progress | null) =>
-    request<LibraryEntry>("PUT", `/api/library/${kind}/${id}`, undefined, progress === undefined ? { status } : { status, progress }),
-  watchedNext: (kind: CatalogKind, id: number) => request<LibraryEntry>("POST", `/api/library/${kind}/${id}/next`),
-  removeEntry: (kind: CatalogKind, id: number) => request<void>("DELETE", `/api/library/${kind}/${id}`),
+    request<LibraryEntry>("PUT", `/api/library/${kind}/${id}`, undefined, progress === undefined ? { status } : { status, progress }).then(changed),
+  watchedNext: (kind: CatalogKind, id: number) => request<LibraryEntry>("POST", `/api/library/${kind}/${id}/next`).then(changed),
+  removeEntry: (kind: CatalogKind, id: number) => request<void>("DELETE", `/api/library/${kind}/${id}`).then(changed),
   reviews: () => request<ReviewSummary[]>("GET", "/api/reviews"),
   browse: (query: string, page: number, signal?: AbortSignal) => request<SearchPage>("GET", `/api/discover/browse?${query}&page=${page}`, signal),
   genres: (type: "tv" | "movie") => request<Genre[]>("GET", `/api/discover/genres?type=${type}`),
