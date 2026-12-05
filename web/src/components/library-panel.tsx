@@ -5,9 +5,7 @@ import type { TitleDetail } from "../../../src/catalog/shared.ts";
 import { formatProgress, nextEpisode, type LibraryEntry, type Progress, type Status } from "../../../src/library/shared.ts";
 import { ProgressBar } from "@/components/progress-bar.tsx";
 import { StatusMenu } from "@/components/status-menu.tsx";
-import { Button } from "@/ui/button.tsx";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/ui/dropdown-menu.tsx";
-import { Input } from "@/ui/input.tsx";
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Input } from "@kujoforall/paper-ui";
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
@@ -61,7 +59,7 @@ export function LibraryPanel({ title }: { title: TitleDetail }) {
         <div className="mt-4 max-w-md">
           <div className="flex items-baseline justify-between gap-3 text-sm">
             <span className="font-medium text-ink">{entry.progress === null ? "Not started" : `Up to ${formatProgress(entry.progress)}`}</span>
-            <span className="numeric text-ink-secondary">
+            <span className="tabular-nums text-ink-secondary">
               {next === null && title.airing ? "Caught up · " : ""}
               {entry.watchedEpisodes} of {entry.totalEpisodes}
             </span>
@@ -130,7 +128,7 @@ function ProgressEditor({ title, current, busy, onSave, onCancel }: { title: Tit
       <label className="flex items-center gap-1.5 text-sm text-ink-secondary">
         Episode
         <Input type="number" inputMode="numeric" min={1} max={max} value={episode} onChange={(e) => setEpisode(e.target.value)} aria-invalid={!valid} className="h-7 w-16" />
-        <span className="numeric text-caption">of {max}</span>
+        <span className="tabular-nums text-caption">of {max}</span>
       </label>
       <Button size="sm" variant="primary" type="submit" disabled={!valid || busy}>
         Save

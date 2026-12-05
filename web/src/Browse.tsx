@@ -7,9 +7,8 @@ import { BROWSE_KINDS, BROWSE_KIND_LABELS, browseType, type BrowseFilters, type 
 import { PosterCard } from "@/components/poster-row.tsx";
 import { TmdbCredit } from "@/components/tmdb-credit.tsx";
 import { useLibraryKeys } from "@/lib/library-keys.ts";
-import { cn } from "@/lib/utils.ts";
-import { Button } from "@/ui/button.tsx";
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/ui/dropdown-menu.tsx";
+import { cn } from "@kujoforall/paper-ui/lib/utils";
+import { Button, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@kujoforall/paper-ui";
 
 const SORT_LABELS: Record<BrowseSort, string> = { popular: "Most popular", rating: "Best rated", newest: "Newest" };
 const RATINGS = [6, 7, 8, 9];
@@ -270,7 +269,7 @@ function YearInput({ label, value, min = 1900, max = thisYear + 2, onCommit }: {
         e.stopPropagation();
         if (e.key === "Enter") commit();
       }}
-      className="numeric h-8 w-full rounded-control bg-tint-hover px-2 text-sm text-ink outline-none placeholder:text-ink-tertiary focus:bg-surface focus:shadow-[inset_0_0_0_1px_var(--accent)]"
+      className="tabular-nums h-8 w-full rounded-control bg-tint-hover px-2 text-sm text-ink outline-none placeholder:text-ink-tertiary focus:bg-surface focus:shadow-[inset_0_0_0_1px_var(--accent)]"
     />
   );
 }

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Block as Stored } from "../../../src/reviews/model.ts";
 import type { Review } from "../../../src/reviews/shared.ts";
-import { DocumentEditor, spoilerBlock, type AnyBlock, type CheckLink, type UploadImage } from "@/editor/index.ts";
+import { type AnyBlock, type CheckLink, DocumentEditor, spoilerBlock, type UploadImage } from "@kujoforall/paper-ui/editor";
 import { uploadImage } from "@/lib/image-prep.ts";
 import { fromKit, toKit } from "@/lib/review-blocks.ts";
-import { Button } from "@/ui/button.tsx";
+import { Button } from "@kujoforall/paper-ui";
 
 /** The blocks medialogue adds to the kit's (ADR-0008). */
 export const REVIEW_EXTENSIONS = [spoilerBlock];

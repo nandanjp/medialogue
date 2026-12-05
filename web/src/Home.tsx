@@ -8,7 +8,7 @@ import { HOME_ROWS } from "../../src/discover/shared.ts";
 import { EntryCard } from "@/components/entry-card.tsx";
 import { PosterRow } from "@/components/poster-row.tsx";
 import { useLibraryKeys } from "@/lib/library-keys.ts";
-import { Input } from "@/ui/input.tsx";
+import { Input } from "@kujoforall/paper-ui";
 
 /** As many as fit one row at the widest layout. */
 const CONTINUE = 5;

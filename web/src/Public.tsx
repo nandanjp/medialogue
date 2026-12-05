@@ -7,14 +7,13 @@ import type { PublicProfile, PublicReview, PublicReviewSummary } from "../../src
 import { BrandMark } from "@/components/brand-mark.tsx";
 import { coverSrc } from "@/components/cover-picker.tsx";
 import { REVIEW_EXTENSIONS } from "@/components/review-editor.tsx";
-import { DocumentView } from "@/editor/index.ts";
+import { DocumentView } from "@kujoforall/paper-ui/editor";
 import { toKit } from "@/lib/review-blocks.ts";
 import { Poster } from "@/components/poster.tsx";
 import { Stars } from "@/components/stars.tsx";
-import { ThemeToggle } from "@/components/theme-toggle.tsx";
 import { TitleLabel } from "@/components/title-label.tsx";
 import { TmdbCredit } from "@/components/tmdb-credit.tsx";
-import { Image } from "@/ui/image.tsx";
+import { Image, ThemeToggle } from "@kujoforall/paper-ui";
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
 

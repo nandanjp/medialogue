@@ -1,7 +1,6 @@
 import { Check, ChevronDown, Plus, Trash2 } from "lucide-react";
 import { STATUSES, STATUS_LABELS, type Status } from "../../../src/library/shared.ts";
-import { Button } from "@/ui/button.tsx";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/ui/dropdown-menu.tsx";
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@kujoforall/paper-ui";
 
 /** Where a title sits in the library, and the one control that changes it. */
 export function StatusMenu({ status, busy, onChange, onRemove }: { status: Status | null; busy?: boolean; onChange: (status: Status) => void; onRemove: () => void }) {

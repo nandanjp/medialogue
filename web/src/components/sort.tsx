@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
-import { cn } from "@/lib/utils.ts";
-import { Th } from "@/ui/table.tsx";
+import { cn } from "@kujoforall/paper-ui/lib/utils";
+import { Th } from "@kujoforall/paper-ui";
 
 export type Sort<K extends string> = { key: K; dir: "asc" | "desc" };
 type Value = string | number | null;

@@ -4,8 +4,8 @@ import type { CatalogKind, SearchResult } from "../../../src/catalog/shared.ts";
 import { Link, titlePath } from "../routing.ts";
 import { Poster } from "@/components/poster.tsx";
 import { TitleLabel } from "@/components/title-label.tsx";
-import { cn } from "@/lib/utils.ts";
-import { Tooltip } from "@/ui/tooltip.tsx";
+import { cn } from "@kujoforall/paper-ui/lib/utils";
+import { Tooltip } from "@kujoforall/paper-ui";
 
 /**
  * A titled row of posters that scrolls sideways: by swipe on a phone, by its
@@ -71,7 +71,7 @@ export function PosterCard({ item, owned, onAdd }: { item: SearchResult; owned: 
       </Link>
       <p className="mt-1 flex items-center gap-1.5 text-caption text-ink-secondary">
         <TitleLabel title={item} size="sm" />
-        {item.year !== null && <span className="numeric">{item.year}</span>}
+        {item.year !== null && <span className="tabular-nums">{item.year}</span>}
       </p>
       <Tooltip content={owned ? "In your library" : "Add to Plan to watch"} side="top">
         <button

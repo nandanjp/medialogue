@@ -5,9 +5,7 @@ import { Link, navigate, reviewPath } from "../routing.ts";
 import type { TitleDetail } from "../../../src/catalog/shared.ts";
 import type { ReviewSummary } from "../../../src/reviews/shared.ts";
 import { Stars } from "@/components/stars.tsx";
-import { Badge } from "@/ui/badge.tsx";
-import { Button } from "@/ui/button.tsx";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/ui/dropdown-menu.tsx";
+import { Badge, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@kujoforall/paper-ui";
 
 /** Your reviews of this title, the whole and its seasons, and a way to start another. */
 export function ReviewsPanel({ title }: { title: TitleDetail }) {

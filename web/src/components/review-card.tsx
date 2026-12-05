@@ -4,8 +4,8 @@ import { Link } from "../routing.ts";
 import { coverSrc } from "@/components/cover-picker.tsx";
 import { Poster } from "@/components/poster.tsx";
 import { Stars } from "@/components/stars.tsx";
-import { cn } from "@/lib/utils.ts";
-import { Image } from "@/ui/image.tsx";
+import { cn } from "@kujoforall/paper-ui/lib/utils";
+import { Image } from "@kujoforall/paper-ui";
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 

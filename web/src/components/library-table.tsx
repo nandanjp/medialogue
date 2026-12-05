@@ -7,10 +7,8 @@ import { ProgressBar } from "@/components/progress-bar.tsx";
 import { SortTh, useSorted } from "@/components/sort.tsx";
 import { StatusBadge } from "@/components/status-badge.tsx";
 import { TitleLabel } from "@/components/title-label.tsx";
-import { cn } from "@/lib/utils.ts";
-import { Button } from "@/ui/button.tsx";
-import { SelectMenu } from "@/ui/select-menu.tsx";
-import { ClickableRow, Table, Td, Th } from "@/ui/table.tsx";
+import { cn } from "@kujoforall/paper-ui/lib/utils";
+import { Button, ClickableRow, SelectMenu, Table, Td, Th } from "@kujoforall/paper-ui";
 
 type SortKey = "title" | "status" | "progress" | "year" | "started" | "finished" | "updated";
 
@@ -32,12 +30,12 @@ const day = (iso: string | null) => (iso === null ? "" : new Date(iso).toLocaleD
 
 function ProgressCell({ entry, busy, onNext }: { entry: LibraryEntry; busy: boolean; onNext: () => void }) {
   if (entry.title.kind === "movie") return <span className="text-ink-tertiary">{entry.status === "completed" ? "Watched" : "Film"}</span>;
-  if (entry.status === "planned" || entry.totalEpisodes === 0) return <span className="numeric text-ink-tertiary">{entry.totalEpisodes > 0 ? `${entry.totalEpisodes} eps` : ""}</span>;
+  if (entry.status === "planned" || entry.totalEpisodes === 0) return <span className="tabular-nums text-ink-tertiary">{entry.totalEpisodes > 0 ? `${entry.totalEpisodes} eps` : ""}</span>;
   const canStep = entry.status === "watching" && entry.watchedEpisodes < entry.totalEpisodes;
   return (
     <div className="flex items-center gap-2">
       <div className="min-w-28 flex-1">
-        <div className="numeric flex justify-between gap-2 text-caption text-ink-secondary">
+        <div className="tabular-nums flex justify-between gap-2 text-caption text-ink-secondary">
           <span>{entry.progress === null ? "Not started" : formatProgress(entry.progress)}</span>
           <span>
             {entry.watchedEpisodes}/{entry.totalEpisodes}
@@ -108,7 +106,7 @@ export function LibraryTable({
                   <td colSpan={columns} className="border border-hairline-strong bg-surface-sunken/60 px-[9px] pt-4 pb-1.5">
                     <span className="flex items-center gap-2 text-caption font-medium text-ink-secondary">
                       <StatusBadge status={group.status} />
-                      <span className="numeric">{group.rows.length}</span>
+                      <span className="tabular-nums">{group.rows.length}</span>
                     </span>
                   </td>
                 </tr>
@@ -122,10 +120,10 @@ export function LibraryTable({
                     <p className="font-medium text-ink">{e.title.name}</p>
                     <p className="mt-1 flex flex-wrap items-center gap-1.5 text-caption text-ink-secondary">
                       <TitleLabel title={e.title} size="sm" />
-                      <span className="numeric @2xl:hidden">{e.title.releasedOn?.slice(0, 4)}</span>
+                      <span className="tabular-nums @2xl:hidden">{e.title.releasedOn?.slice(0, 4)}</span>
                       {/* On a narrow table the progress column is gone; say where they are here. */}
                       {e.title.kind === "tv" && e.progress !== null && e.status !== "completed" && (
-                        <span className="numeric @xl:hidden">· {formatProgress(e.progress)} of {e.totalEpisodes}</span>
+                        <span className="tabular-nums @xl:hidden">· {formatProgress(e.progress)} of {e.totalEpisodes}</span>
                       )}
                     </p>
                   </Td>
@@ -142,10 +140,10 @@ export function LibraryTable({
                   <Td className="min-w-48 @max-xl:hidden">
                     <ProgressCell entry={e} busy={busy === key(e)} onNext={() => onNext(e)} />
                   </Td>
-                  <Td className="numeric min-w-0 text-ink-secondary @max-2xl:hidden">{e.title.releasedOn?.slice(0, 4)}</Td>
-                  <Td className="numeric min-w-0 whitespace-nowrap text-ink-secondary @max-4xl:hidden">{day(e.startedAt)}</Td>
-                  <Td className="numeric min-w-0 whitespace-nowrap text-ink-secondary @max-4xl:hidden">{day(e.finishedAt)}</Td>
-                  <Td className="numeric min-w-0 whitespace-nowrap text-ink-tertiary @max-3xl:hidden">{day(e.updatedAt)}</Td>
+                  <Td className="tabular-nums min-w-0 text-ink-secondary @max-2xl:hidden">{e.title.releasedOn?.slice(0, 4)}</Td>
+                  <Td className="tabular-nums min-w-0 whitespace-nowrap text-ink-secondary @max-4xl:hidden">{day(e.startedAt)}</Td>
+                  <Td className="tabular-nums min-w-0 whitespace-nowrap text-ink-secondary @max-4xl:hidden">{day(e.finishedAt)}</Td>
+                  <Td className="tabular-nums min-w-0 whitespace-nowrap text-ink-tertiary @max-3xl:hidden">{day(e.updatedAt)}</Td>
                 </ClickableRow>
               ))}
             </Fragment>

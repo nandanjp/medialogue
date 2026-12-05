@@ -4,9 +4,8 @@ import { api } from "../api.ts";
 import { tmdbImage, type CatalogKind } from "../../../src/catalog/shared.ts";
 import type { Header } from "../../../src/reviews/shared.ts";
 import { imageUrl, uploadImage } from "@/lib/image-prep.ts";
-import { Button } from "@/ui/button.tsx";
-import { Image } from "@/ui/image.tsx";
-import { cn } from "@/lib/utils.ts";
+import { Button, Image } from "@kujoforall/paper-ui";
+import { cn } from "@kujoforall/paper-ui/lib/utils";
 
 export const coverSrc = (header: Header): string | null =>
   header === null ? null : "imageId" in header ? imageUrl(header.imageId) : tmdbImage(header.backdropPath, "w1280");

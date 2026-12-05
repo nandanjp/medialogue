@@ -4,7 +4,7 @@ import { api, type Account } from "./api.ts";
 import { Link, useCrumbs } from "./routing.ts";
 import { handleProblem, MAX_PUBLIC_NAME, suggestHandle } from "../../src/people/shared.ts";
 import { Avatar } from "@/components/avatar.tsx";
-import { Button } from "@/ui/button.tsx";
+import { Button } from "@kujoforall/paper-ui";
 
 const PHRASE = "delete my account";
 

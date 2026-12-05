@@ -4,7 +4,7 @@ import { api } from "./api.ts";
 import { Link, useCrumbs } from "./routing.ts";
 import type { CommunityReview } from "../../src/public/shared.ts";
 import { ReviewCard } from "@/components/review-card.tsx";
-import { Button } from "@/ui/button.tsx";
+import { Button } from "@kujoforall/paper-ui";
 
 /** Every published review on medialogue, newest first, a page at a time. */
 export function CommunityReviews({ myHandle }: { myHandle: string | null }) {

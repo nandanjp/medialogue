@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { cn } from "@/lib/utils.ts";
+import { cn } from "@kujoforall/paper-ui/lib/utils";
 
 /** Google's picture, or the first letter of the name when there is none or it fails. */
 export function Avatar({ name, src, className }: { name: string; src: string | null; className?: string }) {

@@ -1,5 +1,5 @@
 import { STATUS_LABELS, type Status } from "../../../src/library/shared.ts";
-import { Badge, type TagColor } from "@/ui/badge.tsx";
+import { Badge, type TagColor } from "@kujoforall/paper-ui";
 
 export const STATUS_COLOR: Record<Status, TagColor> = {
   watching: "blue",

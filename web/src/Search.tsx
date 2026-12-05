@@ -6,8 +6,7 @@ import type { SearchResult } from "../../src/catalog/shared.ts";
 import { Poster } from "@/components/poster.tsx";
 import { TitleLabel } from "@/components/title-label.tsx";
 import { TmdbCredit } from "@/components/tmdb-credit.tsx";
-import { Button } from "@/ui/button.tsx";
-import { Input } from "@/ui/input.tsx";
+import { Button, Input } from "@kujoforall/paper-ui";
 
 /** Long enough to skip the letters of a word being typed, short enough to feel live. */
 const DEBOUNCE_MS = 300;
@@ -106,7 +105,7 @@ export function Search({ query }: { query: string }) {
                 <p className="mt-2 line-clamp-2 text-sm font-medium text-ink">{r.name}</p>
                 <p className="mt-1 flex items-center gap-1.5 text-caption text-ink-secondary">
                   <TitleLabel title={r} size="sm" />
-                  {r.year !== null && <span className="numeric">{r.year}</span>}
+                  {r.year !== null && <span className="tabular-nums">{r.year}</span>}
                 </p>
               </Link>
             </li>

@@ -17,11 +17,8 @@ import { SignIn } from "./SignIn.tsx";
 import { Title } from "./Title.tsx";
 import { BrandMark } from "@/components/brand-mark.tsx";
 import { ColourPicker } from "@/components/colour-picker.tsx";
-import { ThemeToggle } from "@/components/theme-toggle.tsx";
-import { cn } from "@/lib/utils.ts";
-import { AppShell, SidebarFrame } from "@/ui/app-shell.tsx";
-import { Button } from "@/ui/button.tsx";
-import { Tooltip } from "@/ui/tooltip.tsx";
+import { cn } from "@kujoforall/paper-ui/lib/utils";
+import { AppShell, Button, SidebarFrame, ThemeToggle, Tooltip } from "@kujoforall/paper-ui";
 
 type Session = { state: "checking" } | { state: "signed-out" } | { state: "signed-in"; account: Account };
 

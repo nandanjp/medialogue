@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent, type PointerEvent } from "react";
 import { Star } from "lucide-react";
-import { cn } from "@/lib/utils.ts";
+import { cn } from "@kujoforall/paper-ui/lib/utils";
 
 /** One star, filled whole, half or not at all. */
 function Glyph({ fill, className }: { fill: 0 | 0.5 | 1; className?: string }) {
@@ -77,7 +77,7 @@ export function StarInput({ value, onChange, disabled }: { value: number | null;
           <Glyph fill={fillOf(shown, i)} className="size-(--star)" />
         </button>
       ))}
-      <span className="numeric ml-2 w-16 text-sm text-ink-secondary">{shown === 0 ? "Not rated" : `${shown} / 5`}</span>
+      <span className="tabular-nums ml-2 w-16 text-sm text-ink-secondary">{shown === 0 ? "Not rated" : `${shown} / 5`}</span>
     </div>
   );
 }

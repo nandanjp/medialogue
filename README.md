@@ -53,6 +53,8 @@ work.
       years, still airing, rating and order; a paged grid, every choice in the URL.
 - [x] **12 — Reviews from other people.** Recent public reviews on Discover, and a
       title's public reviews on its page.
+- [x] **13 — The kit as a package.** `@kujoforall/paper-ui` replaces the copied kit: its
+      components, editor, helpers, stylesheet and theme (ADR-0016).
 
 ## Configuration
 

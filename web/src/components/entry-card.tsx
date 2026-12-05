@@ -4,7 +4,7 @@ import { Link, titlePath } from "../routing.ts";
 import { Poster } from "@/components/poster.tsx";
 import { ProgressBar } from "@/components/progress-bar.tsx";
 import { TitleLabel } from "@/components/title-label.tsx";
-import { Button } from "@/ui/button.tsx";
+import { Button } from "@kujoforall/paper-ui";
 
 /** A library entry as a poster card; a show being watched gets its progress and a next-episode button. */
 export function EntryCard({ entry, busy, onNext }: { entry: LibraryEntry; busy?: boolean; onNext?: () => void }) {
@@ -18,7 +18,7 @@ export function EntryCard({ entry, busy, onNext }: { entry: LibraryEntry; busy?:
       </Link>
       <p className="mt-1 flex items-center gap-1.5 text-caption text-ink-secondary">
         <TitleLabel title={t} size="sm" />
-        {showsProgress && <span className="numeric">{entry.progress === null ? "Not started" : formatProgress(entry.progress)}</span>}
+        {showsProgress && <span className="tabular-nums">{entry.progress === null ? "Not started" : formatProgress(entry.progress)}</span>}
       </p>
       {showsProgress && <ProgressBar value={entry.watchedEpisodes} max={entry.totalEpisodes} className="mt-2" />}
       {onNext !== undefined && showsProgress && entry.status === "watching" && entry.watchedEpisodes < entry.totalEpisodes && (

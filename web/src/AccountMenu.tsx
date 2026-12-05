@@ -2,7 +2,7 @@ import { ChevronsUpDown, LogOut, MonitorSmartphone, Settings } from "lucide-reac
 import { navigate } from "./routing.ts";
 import type { Account } from "./api.ts";
 import { Avatar } from "@/components/avatar.tsx";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/ui/dropdown-menu.tsx";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@kujoforall/paper-ui";
 
 export function AccountMenu({ account, onSignOut, onSignOutEverywhere }: { account: Account; onSignOut: () => void; onSignOutEverywhere: () => void }) {
   return (

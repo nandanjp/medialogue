@@ -1,4 +1,4 @@
-import { cn } from "@/lib/utils.ts";
+import { cn } from "@kujoforall/paper-ui/lib/utils";
 
 export function ProgressBar({ value, max, className }: { value: number; max: number; className?: string }) {
   const share = max === 0 ? 0 : Math.min(value / max, 1);

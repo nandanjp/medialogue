@@ -1,7 +1,6 @@
 import { signInUrl } from "./api.ts";
 import { BrandMark } from "@/components/brand-mark.tsx";
-import { ThemeToggle } from "@/components/theme-toggle.tsx";
-import { Button } from "@/ui/button.tsx";
+import { Button, ThemeToggle } from "@kujoforall/paper-ui";
 
 /** What `/api/auth/google/callback` sends back in `?signin=` when it could not sign anyone in. */
 const REASONS: Record<string, string> = {

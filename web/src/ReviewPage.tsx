@@ -11,8 +11,7 @@ import { ReviewEditor } from "@/components/review-editor.tsx";
 import { Poster } from "@/components/poster.tsx";
 import { StarInput } from "@/components/stars.tsx";
 import { TitleLabel } from "@/components/title-label.tsx";
-import { Button } from "@/ui/button.tsx";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/ui/dropdown-menu.tsx";
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@kujoforall/paper-ui";
 
 /** The verdict is saved this long after the last keystroke, and on leaving the field. */
 const VERDICT_DELAY_MS = 600;

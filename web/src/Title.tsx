@@ -8,8 +8,7 @@ import { CommunityPanel } from "@/components/community-panel.tsx";
 import { ReviewsPanel } from "@/components/reviews-panel.tsx";
 import { TitleLabel } from "@/components/title-label.tsx";
 import { TmdbCredit } from "@/components/tmdb-credit.tsx";
-import { Badge } from "@/ui/badge.tsx";
-import { Image } from "@/ui/image.tsx";
+import { Badge, Image } from "@kujoforall/paper-ui";
 
 const countryName = (code: string): string => new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code;
 const year = (date: string | null): string | null => date?.slice(0, 4) ?? null;
@@ -77,7 +76,7 @@ export function Title({ kind, id, myHandle }: { kind: CatalogKind; id: number; m
           </div>
           <h1 className="text-title text-ink">{title.name}</h1>
           {title.originalName !== title.name && <p className="mt-1 text-lg text-ink-secondary" lang={title.originalLanguage}>{title.originalName}</p>}
-          <p className="numeric mt-3 text-sm text-ink-secondary">{facts(title).join(" · ")}</p>
+          <p className="tabular-nums mt-3 text-sm text-ink-secondary">{facts(title).join(" · ")}</p>
         </div>
       </div>
 
@@ -107,7 +106,7 @@ export function Title({ kind, id, myHandle }: { kind: CatalogKind; id: number; m
                 <Poster path={s.posterPath} alt="" size="w185" className="w-10 shrink-0" />
                 <div className="min-w-0 flex-1">
                   <p className={s.number === 0 ? "text-sm text-ink-secondary" : "text-sm font-medium text-ink"}>{s.name}</p>
-                  <p className="numeric text-caption text-ink-tertiary">
+                  <p className="tabular-nums text-caption text-ink-tertiary">
                     {[plural(s.episodeCount, "episode"), year(s.airDate)].filter((x) => x !== null).join(" · ")}
                   </p>
                 </div>

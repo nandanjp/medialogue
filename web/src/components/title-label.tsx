@@ -1,5 +1,5 @@
 import { labelFor, type SearchResult } from "../../../src/catalog/shared.ts";
-import { Badge, type TagColor } from "@/ui/badge.tsx";
+import { Badge, type TagColor } from "@kujoforall/paper-ui";
 
 const COLOURS: Record<string, TagColor> = {
   Anime: "pink",

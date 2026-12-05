@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api.ts";
 import { SlidersHorizontal } from "lucide-react";
 import { browsePath, Link, useCrumbs } from "./routing.ts";
-import { Button } from "@/ui/button.tsx";
+import { Button } from "@kujoforall/paper-ui";
 import type { DiscoverRow } from "../../src/discover/shared.ts";
 import type { CommunityReview } from "../../src/public/shared.ts";
 import { ReviewCard } from "@/components/review-card.tsx";

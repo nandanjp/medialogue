@@ -6,10 +6,8 @@ import { STATUSES, STATUS_LABELS, type LibraryEntry, type Status } from "../../s
 import { EntryCard } from "@/components/entry-card.tsx";
 import { LibraryTable } from "@/components/library-table.tsx";
 import { STATUS_COLOR } from "@/components/status-badge.tsx";
-import { cn } from "@/lib/utils.ts";
-import { AnimatedHeight } from "@/ui/animated-height.tsx";
-import { Button } from "@/ui/button.tsx";
-import { Tooltip } from "@/ui/tooltip.tsx";
+import { cn } from "@kujoforall/paper-ui/lib/utils";
+import { AnimatedHeight, Button, Tooltip } from "@kujoforall/paper-ui";
 
 type View = "table" | "posters";
 const VIEW_KEY = "medialogue-library-view";
@@ -122,14 +120,14 @@ export function Library({ statuses }: { statuses: Status[] }) {
                 style={{ backgroundColor: `var(--tag-${color}-bg)`, color: `var(--tag-${color}-ink)` }}
               >
                 {STATUS_LABELS[s]}
-                <span className="numeric opacity-70">{entries === null ? "" : count(s)}</span>
+                <span className="tabular-nums opacity-70">{entries === null ? "" : count(s)}</span>
               </button>
             );
           })}
         </div>
 
         {entries !== null && (
-          <p className="numeric flex min-h-6 flex-wrap items-center gap-x-2 text-sm text-ink-secondary">
+          <p className="tabular-nums flex min-h-6 flex-wrap items-center gap-x-2 text-sm text-ink-secondary">
             <b className="font-medium text-ink">{narrowed ? `${shown.length} of ${all.length}` : `${all.length} title${all.length === 1 ? "" : "s"}`}</b>
             {narrowed && (
               <Button

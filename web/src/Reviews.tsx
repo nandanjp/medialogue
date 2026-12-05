@@ -7,9 +7,7 @@ import { Poster } from "@/components/poster.tsx";
 import { SortTh, useSorted } from "@/components/sort.tsx";
 import { Stars } from "@/components/stars.tsx";
 import { TitleLabel } from "@/components/title-label.tsx";
-import { AnimatedHeight } from "@/ui/animated-height.tsx";
-import { Badge } from "@/ui/badge.tsx";
-import { ClickableRow, Table, Td, Th } from "@/ui/table.tsx";
+import { AnimatedHeight, Badge, ClickableRow, Table, Td, Th } from "@kujoforall/paper-ui";
 
 type SortKey = "title" | "rating" | "written" | "updated";
 const VALUE: Record<SortKey, (r: ReviewSummary) => string | number | null> = {
@@ -60,7 +58,7 @@ export function Reviews() {
       )}
 
       {reviews !== null && (
-        <p className="numeric mt-3 text-sm text-ink-secondary">
+        <p className="tabular-nums mt-3 text-sm text-ink-secondary">
           <b className="font-medium text-ink">{words === "" ? `${reviews.length} review${reviews.length === 1 ? "" : "s"}` : `${shown.length} of ${reviews.length}`}</b>
         </p>
       )}
@@ -114,8 +112,8 @@ export function Reviews() {
                         {r.verdict !== "" && <p className="font-medium text-ink">{r.verdict}</p>}
                         {r.excerpt !== "" && <p className="mt-0.5 line-clamp-2 text-caption text-ink-secondary">{r.excerpt}</p>}
                       </Td>
-                      <Td className="numeric min-w-0 whitespace-nowrap text-ink-secondary @max-3xl:hidden">{day(r.createdAt)}</Td>
-                      <Td className="numeric min-w-0 whitespace-nowrap text-ink-tertiary @max-2xl:hidden">{day(r.updatedAt)}</Td>
+                      <Td className="tabular-nums min-w-0 whitespace-nowrap text-ink-secondary @max-3xl:hidden">{day(r.createdAt)}</Td>
+                      <Td className="tabular-nums min-w-0 whitespace-nowrap text-ink-tertiary @max-2xl:hidden">{day(r.updatedAt)}</Td>
                     </ClickableRow>
                   ))}
                 </tbody>
