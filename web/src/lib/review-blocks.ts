@@ -8,7 +8,7 @@
  *   stored  { type: "image", url: "https://…" } ↔  kit  { type: "image", src: "https://…" }
  */
 import type { Block as Stored } from "../../../src/reviews/model.ts";
-import type { AnyBlock } from "./document.ts";
+import { type AnyBlock } from "@kujoforall/paper-ui/lib/document";
 
 const imageUrl = (id: string) => `/api/images/${id}`;
 

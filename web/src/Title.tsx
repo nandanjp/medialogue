@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api, NotFound } from "./api.ts";
-import { searchPath, useCrumbs } from "./routing.ts";
+import { navigate, searchPath, useCrumbs } from "./routing.ts";
 import { tmdbImage, type CatalogKind, type TitleDetail } from "../../src/catalog/shared.ts";
 import { LibraryPanel } from "@/components/library-panel.tsx";
 import { Poster } from "@/components/poster.tsx";
@@ -8,8 +8,7 @@ import { CommunityPanel } from "@/components/community-panel.tsx";
 import { ReviewsPanel } from "@/components/reviews-panel.tsx";
 import { TitleLabel } from "@/components/title-label.tsx";
 import { TmdbCredit } from "@/components/tmdb-credit.tsx";
-import { Badge } from "@/ui/badge.tsx";
-import { Image } from "@/ui/image.tsx";
+import { Badge, Button, DocumentLayout, ErrorState, Image, Loading, NotFound as NotFoundState, Page, Section, Skeleton } from "@kujoforall/paper-ui";
 
 const countryName = (code: string): string => new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code;
 const year = (date: string | null): string | null => date?.slice(0, 4) ?? null;
@@ -40,51 +39,69 @@ function statusBadge(t: TitleDetail) {
 
 export function Title({ kind, id, myHandle }: { kind: CatalogKind; id: number; myHandle: string | null }) {
   const [title, setTitle] = useState<TitleDetail | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ missing: boolean; message: string } | null>(null);
   useCrumbs([{ label: "Search", href: searchPath("") }, { label: title?.name ?? "…" }]);
 
-  useEffect(() => {
+  const load = useCallback(() => {
     setTitle(null);
     setError(null);
     api
       .title(kind, id)
       .then(setTitle)
-      .catch((e: unknown) => setError(e instanceof NotFound ? "TMDB has no such title." : e instanceof Error ? e.message : String(e)));
+      .catch((e: unknown) => setError({ missing: e instanceof NotFound, message: e instanceof Error ? e.message : String(e) }));
   }, [kind, id]);
+  useEffect(load, [load]);
 
-  if (error !== null) return <p role="alert" className="text-danger">{error}</p>;
-  if (title === null) return null;
+  if (error?.missing)
+    return (
+      <Page width="reading">
+        <NotFoundState title="TMDB has no such title" description="It may have been removed, or the link is wrong." action={<Button onClick={() => navigate("/search")}>Search for it</Button>} />
+      </Page>
+    );
+  if (error !== null)
+    return (
+      <Page width="reading">
+        <ErrorState title="This title could not be loaded" detail={error.message} action={<Button onClick={load}>Try again</Button>} />
+      </Page>
+    );
+  if (title === null)
+    return (
+      <Loading label="Loading the title">
+        <Skeleton className="h-[min(30vh,16rem)] rounded-none" />
+        <div className="mx-auto -mt-16 grid max-w-measure gap-3 px-5">
+          <Skeleton className="aspect-[2/3] w-28" />
+          <Skeleton className="h-9 w-72" />
+          <Skeleton className="h-4 w-56" />
+        </div>
+      </Loading>
+    );
 
   const regular = title.seasons.filter((s) => s.number !== 0);
   const specials = title.seasons.find((s) => s.number === 0);
-
   return (
-    <article>
-      {title.backdropPath !== null && (
-        // Bleeds to the edges of the page's column, and fades into the page below it.
-        <div className="relative -mx-5 -mt-10 mb-[-6rem] sm:-mx-10 md:-mt-14">
-          <Image src={tmdbImage(title.backdropPath, "w1280")} alt="" aspect={16 / 9} className="max-h-[22rem] w-full" />
-          <div className="absolute inset-0 bg-gradient-to-b from-transparent via-surface/60 to-surface" />
-        </div>
-      )}
-
-      <div className="relative flex flex-col gap-6 sm:flex-row sm:items-end">
-        <Poster path={title.posterPath} alt={`Poster for ${title.name}`} size="w500" className="w-36 shrink-0 shadow-lg sm:w-48" />
-        <div className="min-w-0">
-          <div className="mb-3 flex flex-wrap items-center gap-1.5">
+    <DocumentLayout
+      cover={title.backdropPath === null ? undefined : <Image src={tmdbImage(title.backdropPath, "w1280")} alt="" className="rounded-none" />}
+      // The poster stands where a page's icon would, half over the backdrop.
+      icon={<Poster path={title.posterPath} alt="" size="w342" className="w-28 shadow-popover sm:w-36" />}
+      title={title.name}
+      meta={
+        <div className="grid gap-2">
+          {title.originalName !== title.name && (
+            <p className="text-lead text-ink-secondary" lang={title.originalLanguage}>
+              {title.originalName}
+            </p>
+          )}
+          <p className="flex flex-wrap items-center gap-1.5">
             <TitleLabel title={title} />
             {statusBadge(title)}
-          </div>
-          <h1 className="text-title text-ink">{title.name}</h1>
-          {title.originalName !== title.name && <p className="mt-1 text-lg text-ink-secondary" lang={title.originalLanguage}>{title.originalName}</p>}
-          <p className="numeric mt-3 text-sm text-ink-secondary">{facts(title).join(" · ")}</p>
+            <span className="tabular-nums">{facts(title).join(" · ")}</span>
+          </p>
         </div>
-      </div>
-
+      }
+    >
       <LibraryPanel title={title} />
-
       {title.genres.length > 0 && (
-        <ul className="mt-6 flex flex-wrap gap-1.5">
+        <ul aria-label="Genres" className="flex flex-wrap gap-1.5">
           {title.genres.map((g) => (
             <li key={g}>
               <Badge>{g}</Badge>
@@ -92,32 +109,25 @@ export function Title({ kind, id, myHandle }: { kind: CatalogKind; id: number; m
           ))}
         </ul>
       )}
-
-      {title.overview !== "" && <p className="mt-6 max-w-[42rem] leading-relaxed text-ink">{title.overview}</p>}
-
+      {title.overview !== "" && <p className="leading-relaxed text-ink">{title.overview}</p>}
       <ReviewsPanel title={title} />
       <CommunityPanel title={title} myHandle={myHandle} />
-
       {regular.length > 0 && (
-        <section className="mt-12">
-          <h2 className="text-h3 text-ink">Seasons</h2>
-          <ul className="mt-3 flex flex-col">
+        <Section title="Seasons">
+          <ul className="flex flex-col">
             {[...regular, ...(specials === undefined ? [] : [specials])].map((s) => (
-              <li key={s.number} className="flex items-center gap-3 py-2 shadow-[inset_0_-1px_0_var(--hairline)] last:shadow-none">
+              <li key={s.number} className="flex items-center gap-3 py-2 shadow-edge-b last:shadow-none">
                 <Poster path={s.posterPath} alt="" size="w185" className="w-10 shrink-0" />
                 <div className="min-w-0 flex-1">
                   <p className={s.number === 0 ? "text-sm text-ink-secondary" : "text-sm font-medium text-ink"}>{s.name}</p>
-                  <p className="numeric text-caption text-ink-tertiary">
-                    {[plural(s.episodeCount, "episode"), year(s.airDate)].filter((x) => x !== null).join(" · ")}
-                  </p>
+                  <p className="tabular-nums text-caption text-ink-tertiary">{[plural(s.episodeCount, "episode"), year(s.airDate)].filter((x) => x !== null).join(" · ")}</p>
                 </div>
               </li>
             ))}
           </ul>
-        </section>
+        </Section>
       )}
-
       <TmdbCredit />
-    </article>
+    </DocumentLayout>
   );
 }

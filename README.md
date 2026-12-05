@@ -53,6 +53,31 @@ work.
       years, still airing, rating and order; a paged grid, every choice in the URL.
 - [x] **12 — Reviews from other people.** Recent public reviews on Discover, and a
       title's public reviews on its page.
+- [x] **13 — The kit as a package.** `@kujoforall/paper-ui` replaces the copied kit: its
+      components, editor, helpers, stylesheet and theme (ADR-0016).
+- [x] **14 — The kit's shell.** The sidebar app with the shows on the go, the header and
+      breadcrumbs, ⌘K to jump to a page, a title or a review, and a sign-in beside a
+      shelf of posters and a review.
+- [x] **15 — The library and reviews as databases.** The kit's database: a table, a board
+      by status and posters for the library; a table, covers and a list for reviews,
+      edited in place (ADR-0017).
+- [x] **16 — Title and review pages as documents.** The kit's document page: the backdrop
+      or your cover across the top, the poster where a page's icon sits, the library and
+      the review as property rows (the kit's rating, share link, confirm), the cover chosen
+      in the kit's dialog.
+- [x] **17 — Browsing on the kit.** Home, Discover, Search, Browse and recent reviews: the
+      kit's pages, shelves of picture cards with a quick add, a collection layout with
+      its toolbar for Browse, interactive cards for reviews, and its loading, empty and
+      error states and Load more.
+- [x] **18 — Settings and public pages on the kit.** Settings is the kit's settings page
+      (account, public profile, appearance), deleting the account asks for a typed
+      phrase; public reviews and profiles sit in the kit's top bar, a review as a
+      document page, with the kit's loading, not-found and error states.
+- [x] **19 — Audit sweep.** An independent read of every screen for anything hand-built
+      the kit has: the editor's save state is the kit's SaveStatus with a retry, loads
+      that failed say so (no longer passing for "nothing here"), loading regions are
+      announced, filter chips and section descriptions come from the kit, and every
+      screen fits a 390px column.
 
 ## Configuration
 

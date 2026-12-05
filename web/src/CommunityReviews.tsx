@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
-import { ArrowLeft } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { PenLine } from "lucide-react";
 import { api } from "./api.ts";
-import { Link, useCrumbs } from "./routing.ts";
+import { navigate, useCrumbs } from "./routing.ts";
 import type { CommunityReview } from "../../src/public/shared.ts";
 import { ReviewCard } from "@/components/review-card.tsx";
-import { Button } from "@/ui/button.tsx";
+import { Button, EmptyState, ErrorState, LoadMore, Loading, Page, PageHeader, Skeleton } from "@kujoforall/paper-ui";
 
 /** Every published review on medialogue, newest first, a page at a time. */
 export function CommunityReviews({ myHandle }: { myHandle: string | null }) {
@@ -14,8 +14,9 @@ export function CommunityReviews({ myHandle }: { myHandle: string | null }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = (after: string | null) => {
+  const load = useCallback((after: string | null) => {
     setLoading(true);
+    setError(null);
     api
       .recentReviews(after)
       .then((page) => {
@@ -24,40 +25,35 @@ export function CommunityReviews({ myHandle }: { myHandle: string | null }) {
       })
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
       .finally(() => setLoading(false));
-  };
-
-  useEffect(() => load(null), []);
+  }, []);
+  useEffect(() => load(null), [load]);
 
   return (
-    <div>
-      <Link href="/discover" className="mb-4 inline-flex items-center gap-1 text-sm text-ink-secondary hover:text-ink">
-        <ArrowLeft className="size-4" />
-        Discover
-      </Link>
-      <h1 className="text-title text-ink">Recent reviews</h1>
-      <p className="mt-1 text-ink-secondary">What people on medialogue have published, newest first.</p>
-      {error !== null && (
-        <p role="alert" className="mt-6 text-sm text-danger">
-          {error}
-        </p>
-      )}
-      {reviews !== null && reviews.length === 0 && <p className="mt-10 text-ink-secondary">Nobody has published a review yet. Yours could be the first.</p>}
-      {reviews !== null && reviews.length > 0 && (
-        <ul className="mt-8 grid gap-4 sm:grid-cols-2 @4xl:grid-cols-3">
-          {reviews.map((r) => (
-            <li key={`${r.author.handle}:${r.title.kind}:${r.title.externalId}:${r.season ?? ""}`}>
-              <ReviewCard review={r} mine={r.author.handle === myHandle} />
-            </li>
+    <Page>
+      <PageHeader title="Recent reviews" lead="What people on medialogue have published, newest first." />
+      {error !== null && reviews === null ? (
+        <ErrorState title="Reviews could not be loaded" detail={error} action={<Button onClick={() => load(null)}>Try again</Button>} />
+      ) : reviews === null ? (
+        <Loading label="Loading reviews" className="grid gap-4 sm:grid-cols-2 @4xl:grid-cols-3">
+          {Array.from({ length: 6 }, (_, i) => (
+            <Skeleton key={i} className="h-40" />
           ))}
-        </ul>
+        </Loading>
+      ) : reviews.length === 0 ? (
+        <EmptyState icon={PenLine} title="No one has published a review yet" description="Yours could be the first: write one, then make it public." action={<Button onClick={() => navigate("/reviews")}>Your reviews</Button>} />
+      ) : (
+        <>
+          <ul className="grid gap-4 sm:grid-cols-2 @4xl:grid-cols-3">
+            {reviews.map((r) => (
+              <li key={`${r.author.handle}:${r.title.kind}:${r.title.externalId}:${r.season ?? ""}`}>
+                <ReviewCard review={r} mine={r.author.handle === myHandle} />
+              </li>
+            ))}
+          </ul>
+          {error !== null && <ErrorState compact className="mt-6" title="The next page could not be loaded" detail={error} action={<Button onClick={() => load(next)}>Try again</Button>} />}
+          <LoadMore className="mt-8" onLoad={() => load(next)} loading={loading} hasMore={next !== null} label="Show more" endText="That's every review." />
+        </>
       )}
-      {next !== null && (
-        <div className="mt-10 flex justify-center">
-          <Button onClick={() => load(next)} disabled={loading}>
-            {loading ? "Loading" : "Show more"}
-          </Button>
-        </div>
-      )}
-    </div>
+    </Page>
   );
 }

@@ -1,7 +1,7 @@
 import { signInUrl } from "./api.ts";
 import { BrandMark } from "@/components/brand-mark.tsx";
-import { ThemeToggle } from "@/components/theme-toggle.tsx";
-import { Button } from "@/ui/button.tsx";
+import { Button, Callout, FocusShell, Heading, Text, ThemeToggle } from "@kujoforall/paper-ui";
+import { SignInScene } from "@/components/sign-in-scene.tsx";
 
 /** What `/api/auth/google/callback` sends back in `?signin=` when it could not sign anyone in. */
 const REASONS: Record<string, string> = {
@@ -18,14 +18,23 @@ export function SignIn() {
   const returnTo = window.location.pathname === "/" ? "/" : window.location.pathname + window.location.search;
 
   return (
-    <main className="relative grid min-h-dvh place-items-center px-4 py-10">
-      <div className="absolute top-3 right-3">
-        <ThemeToggle />
-      </div>
-      <div className="w-full max-w-sm animate-rise-in">
-        <BrandMark className="mb-6 size-10 text-xl" />
-        <h1 className="text-title text-ink">medialogue</h1>
-        <p className="mt-1 mb-8 text-ink-secondary">Keep track of what you watch, and write about it properly.</p>
+    // The kit's FocusShell: the mark, the one task, and from 64rem a piece of the app beside it.
+    <FocusShell
+      brand={
+        <span className="flex items-center gap-2 font-semibold">
+          <BrandMark className="size-6 text-sm" />
+          medialogue
+        </span>
+      }
+      exit={<ThemeToggle />}
+      aside={<SignInScene />}
+      footer={<span>Your library and reviews are private unless you choose to share a review.</span>}
+    >
+      <div className="animate-rise-in">
+        <Heading level="title">Welcome to medialogue</Heading>
+        <Text tone="secondary" className="mb-8">
+          Keep track of what you watch, and write about it properly.
+        </Text>
 
         <Button asChild size="lg" className="w-full">
           <a href={signInUrl(returnTo)}>
@@ -35,16 +44,12 @@ export function SignIn() {
         </Button>
 
         {reason !== undefined && (
-          <p role="alert" className="mt-4 text-sm text-danger">
+          <Callout tone="danger" role="alert" className="mt-4">
             {reason}
-          </p>
+          </Callout>
         )}
-
-        <p className="mt-8 text-caption text-ink-tertiary">
-          Your library and reviews are private unless you choose to share a review.
-        </p>
       </div>
-    </main>
+    </FocusShell>
   );
 }
 

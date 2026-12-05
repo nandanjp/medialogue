@@ -1,163 +1,204 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { PenLine } from "lucide-react";
 import { api, NotFound } from "./api.ts";
-import { Link } from "./routing.ts";
-import { tmdbImage } from "../../src/catalog/shared.ts";
+import { Link, navigate } from "./routing.ts";
 import { reviewSlug } from "../../src/people/shared.ts";
 import type { PublicProfile, PublicReview, PublicReviewSummary } from "../../src/public/shared.ts";
 import { BrandMark } from "@/components/brand-mark.tsx";
-import { coverSrc } from "@/components/cover-picker.tsx";
+import { Cover } from "@/components/cover-picker.tsx";
 import { REVIEW_EXTENSIONS } from "@/components/review-editor.tsx";
-import { DocumentView } from "@/editor/index.ts";
+import { DocumentView } from "@kujoforall/paper-ui/editor";
 import { toKit } from "@/lib/review-blocks.ts";
 import { Poster } from "@/components/poster.tsx";
-import { Stars } from "@/components/stars.tsx";
-import { ThemeToggle } from "@/components/theme-toggle.tsx";
 import { TitleLabel } from "@/components/title-label.tsx";
 import { TmdbCredit } from "@/components/tmdb-credit.tsx";
-import { Image } from "@/ui/image.tsx";
+import {
+  Avatar,
+  Button,
+  Card,
+  DocumentLayout,
+  EmptyState,
+  ErrorState,
+  Loading,
+  NotFound as NotFoundState,
+  Page,
+  PageHeader,
+  Rating,
+  Skeleton,
+  TextLink,
+  ThemeToggle,
+  TopBarShell,
+} from "@kujoforall/paper-ui";
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
 
-/** The frame of a page anyone can read: no sidebar, the name of the place, a way in. */
+/** What a public page holds while it loads: the thing, none (gone or private), or a failure to fetch it. */
+type Loaded<T> = { state: "loading" } | { state: "ready"; value: T } | { state: "missing" } | { state: "failed"; message: string };
+
+function usePublic<T>(fetch: () => Promise<T>, deps: unknown[]): [Loaded<T>, () => void] {
+  const [loaded, setLoaded] = useState<Loaded<T>>({ state: "loading" });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const load = useCallback(() => {
+    setLoaded({ state: "loading" });
+    fetch().then(
+      (value) => setLoaded({ state: "ready", value }),
+      (e: unknown) => setLoaded(e instanceof NotFound ? { state: "missing" } : { state: "failed", message: e instanceof Error ? e.message : String(e) }),
+    );
+  }, deps);
+  useEffect(load, [load]);
+  return [loaded, load];
+}
+
+/** The frame of a page anyone can read: the kit's top bar with the name of the place and a way in, no sidebar. */
 function PublicFrame({ signedIn, children }: { signedIn: boolean; children: ReactNode }) {
   return (
-    <div className="min-h-dvh">
-      <header className="flex h-12 items-center gap-2 px-4">
+    <TopBarShell
+      width="reading"
+      brand={
         <Link href="/" className="flex items-center gap-2 text-sm font-semibold text-ink">
           <BrandMark className="size-5 text-caption" />
           medialogue
         </Link>
-        <div className="ml-auto flex items-center gap-2">
-          <Link href={signedIn ? "/" : "/?from=public"} className="rounded-control px-2 py-1 text-sm text-ink-secondary hover:bg-tint-hover hover:text-ink">
-            {signedIn ? "Your library" : "Sign in"}
-          </Link>
+      }
+      actions={
+        <>
+          <Button variant="ghost" size="sm" asChild>
+            <Link href={signedIn ? "/" : "/?from=public"}>{signedIn ? "Your library" : "Sign in"}</Link>
+          </Button>
           <ThemeToggle />
-        </div>
-      </header>
-      <main className="@container">{children}</main>
-    </div>
+        </>
+      }
+    >
+      {children}
+    </TopBarShell>
   );
 }
 
-function Missing({ what }: { what: string }) {
+/** The states every public page shares: loading, gone or private, and a failure with a retry. */
+function Unready({ loaded, what, retry }: { loaded: Exclude<Loaded<unknown>, { state: "ready" }>; what: string; retry: () => void }) {
+  if (loaded.state === "loading")
+    return (
+      <Loading label="Loading" className="mx-auto grid max-w-measure gap-3 px-5 pt-12">
+        <Skeleton className="aspect-[2/3] w-24" />
+        <Skeleton className="h-9 w-72" />
+        <Skeleton className="h-5 w-56" />
+        <Skeleton className="mt-6 h-40" />
+      </Loading>
+    );
+  if (loaded.state === "missing")
+    return (
+      <Page width="reading">
+        <NotFoundState title="Nothing here" description={`This ${what} doesn't exist, or isn't public.`} action={<Button onClick={() => navigate("/")}>Go to medialogue</Button>} />
+      </Page>
+    );
   return (
-    <div className="mx-auto max-w-xl px-5 pt-24 text-center">
-      <h1 className="text-title text-ink">Nothing here</h1>
-      <p className="mt-3 text-ink-secondary">This {what} doesn't exist, or isn't public.</p>
-    </div>
+    <Page width="reading">
+      <ErrorState title={`This ${what} could not be loaded`} detail={loaded.message} action={<Button onClick={retry}>Try again</Button>} />
+    </Page>
   );
 }
 
 const subject = (r: PublicReviewSummary) => (r.seasonName === null ? r.title.name : `${r.title.name} · ${r.seasonName}`);
 const pathOf = (handle: string, r: PublicReviewSummary) => `/@${handle}/${reviewSlug(r.title.name, r.title.kind, r.title.externalId, r.season)}`;
 
+/** A published review, as the kit's document page: read-only, the same shape it was written in. */
 export function PublicReviewPage({ handle, slug, signedIn }: { handle: string; slug: string; signedIn: boolean }) {
-  const [review, setReview] = useState<PublicReview | null | undefined>(undefined);
-
-  useEffect(() => {
-    api.publicReview(handle, slug).then(setReview, (e: unknown) => setReview(e instanceof NotFound ? null : undefined));
-  }, [handle, slug]);
-
+  const [loaded, retry] = usePublic(() => api.publicReview(handle, slug), [handle, slug]);
+  const review: PublicReview | null = loaded.state === "ready" ? loaded.value : null;
   useEffect(() => {
     if (review) document.title = `${review.author.name} on ${subject(review)} · medialogue`;
   }, [review]);
 
-  if (review === undefined) return <PublicFrame signedIn={signedIn}>{null}</PublicFrame>;
-  if (review === null) return <PublicFrame signedIn={signedIn}><Missing what="review" /></PublicFrame>;
-
-  const cover = coverSrc(review.header) ?? (review.title.posterPath === null ? null : tmdbImage(review.title.posterPath, "w780"));
-
   return (
     <PublicFrame signedIn={signedIn}>
-      <article className="mx-auto w-full max-w-[46rem] animate-rise-in px-5 pb-24 sm:px-8">
-        {review.header !== null && cover !== null && <Image src={cover} alt="" className="-mx-5 mb-8 h-56 rounded-none sm:mx-0 sm:h-72 sm:rounded-surface" />}
-        <header className="flex items-end gap-5 pt-6">
-          <Poster path={review.title.posterPath} alt={`Poster for ${review.title.name}`} size="w185" className="w-20 shrink-0 shadow-md sm:w-24" />
-          <div className="min-w-0">
-            <p className="mb-2 flex items-center gap-1.5 text-caption text-ink-secondary">
-              <TitleLabel title={review.title} size="sm" />
-              {review.title.releasedOn?.slice(0, 4)}
-            </p>
-            <h1 className="text-title text-ink">{review.title.name}</h1>
-            {review.seasonName !== null && <p className="mt-1 text-lg text-ink-secondary">{review.seasonName}</p>}
+      {loaded.state !== "ready" || review === null ? (
+        <Unready loaded={loaded as Exclude<Loaded<unknown>, { state: "ready" }>} what="review" retry={retry} />
+      ) : (
+        <DocumentLayout
+          className="animate-rise-in"
+          cover={review.header === null ? undefined : <Cover header={review.header} />}
+          icon={<Poster path={review.title.posterPath} alt="" size="w185" className="w-20 shadow-popover sm:w-24" />}
+          title={review.title.name}
+          meta={
+            <div className="grid gap-3">
+              <p className="flex flex-wrap items-center gap-1.5">
+                <TitleLabel title={review.title} size="sm" />
+                {review.title.releasedOn?.slice(0, 4)}
+                {review.seasonName !== null && <span className="text-ink">· {review.seasonName}</span>}
+              </p>
+              <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                {review.rating !== null && <Rating value={review.rating} step={0.5} readOnly label={`${review.rating} out of 5 stars`} />}
+                <span className="flex items-center gap-1.5">
+                  <Avatar name={review.author.name} size="xs" />
+                  <TextLink asChild>
+                    <Link href={`/@${review.author.handle}`}>{review.author.name}</Link>
+                  </TextLink>
+                </span>
+                <span>{day(review.publishedAt)}</span>
+              </p>
+            </div>
+          }
+        >
+          {review.verdict !== "" && <p className="text-lead font-medium text-ink">{review.verdict}</p>}
+          <div className="text-ink">
+            <DocumentView blocks={toKit(review.blocks)} extensions={REVIEW_EXTENSIONS} />
           </div>
-        </header>
-
-        <div className="mt-8 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-secondary">
-          {review.rating !== null && <Stars rating={review.rating} className="[--star:1.125rem]" />}
-          <span>
-            by{" "}
-            <Link href={`/@${review.author.handle}`} className="font-medium text-ink hover:underline">
-              {review.author.name}
-            </Link>
-          </span>
-          <span>· {day(review.publishedAt)}</span>
-        </div>
-        {review.verdict !== "" && <p className="mt-3 text-xl font-medium text-ink">{review.verdict}</p>}
-
-        <div className="mt-8 text-ink">
-          <DocumentView blocks={toKit(review.blocks)} extensions={REVIEW_EXTENSIONS} />
-        </div>
-
-        <TmdbCredit />
-      </article>
+          <TmdbCredit />
+        </DocumentLayout>
+      )}
     </PublicFrame>
   );
 }
 
+/** Someone's public page: who they are, and the reviews they've published, newest first. */
 export function PublicProfilePage({ handle, signedIn }: { handle: string; signedIn: boolean }) {
-  const [profile, setProfile] = useState<PublicProfile | null | undefined>(undefined);
-
-  useEffect(() => {
-    api.publicProfile(handle).then(setProfile, (e: unknown) => setProfile(e instanceof NotFound ? null : undefined));
-  }, [handle]);
-
+  const [loaded, retry] = usePublic(() => api.publicProfile(handle), [handle]);
+  const profile: PublicProfile | null = loaded.state === "ready" ? loaded.value : null;
   useEffect(() => {
     if (profile) document.title = `${profile.author.name} (@${profile.author.handle}) · medialogue`;
   }, [profile]);
 
-  if (profile === undefined) return <PublicFrame signedIn={signedIn}>{null}</PublicFrame>;
-  if (profile === null) return <PublicFrame signedIn={signedIn}><Missing what="person" /></PublicFrame>;
-
   return (
     <PublicFrame signedIn={signedIn}>
-      <div className="mx-auto w-full max-w-[52rem] animate-rise-in px-5 pt-10 pb-24 sm:px-8">
-        <div className="flex items-center gap-4">
-          <span aria-hidden className="flex size-14 items-center justify-center rounded-full bg-accent-tint text-xl font-semibold text-accent-text">
-            {profile.author.name.slice(0, 1).toUpperCase()}
-          </span>
-          <div>
-            <h1 className="text-title text-ink">{profile.author.name}</h1>
-            <p className="text-ink-secondary">
-              @{profile.author.handle} · {profile.reviews.length} review{profile.reviews.length === 1 ? "" : "s"}
-            </p>
+      {loaded.state !== "ready" || profile === null ? (
+        <Unready loaded={loaded as Exclude<Loaded<unknown>, { state: "ready" }>} what="person" retry={retry} />
+      ) : (
+        <Page width="reading" className="animate-rise-in">
+          <div className="flex items-center gap-4">
+            <Avatar name={profile.author.name} size="lg" />
+            <PageHeader
+              className="mb-0"
+              title={profile.author.name}
+              lead={`@${profile.author.handle} · ${profile.reviews.length} review${profile.reviews.length === 1 ? "" : "s"}`}
+            />
           </div>
-        </div>
-
-        {profile.reviews.length === 0 ? (
-          <p className="mt-12 text-ink-secondary">No public reviews yet.</p>
-        ) : (
-          <ul className="mt-10 grid gap-4">
-            {profile.reviews.map((r) => (
-              <li key={pathOf(profile.author.handle, r)}>
-                <Link href={pathOf(profile.author.handle, r)} className="flex gap-4 rounded-surface p-3 shadow-[inset_0_0_0_1px_var(--hairline)] transition-colors duration-100 hover:bg-tint-hover">
-                  <Poster path={r.title.posterPath} alt="" size="w185" className="w-16 shrink-0" />
-                  <div className="min-w-0 py-0.5">
-                    <p className="font-medium text-ink">{subject(r)}</p>
-                    <p className="mt-1 flex flex-wrap items-center gap-2 text-caption text-ink-secondary">
-                      <TitleLabel title={r.title} size="sm" />
-                      {r.rating !== null && <Stars rating={r.rating} />}
-                      <span>{day(r.publishedAt)}</span>
-                    </p>
-                    {r.verdict !== "" && <p className="mt-2 font-medium text-ink">{r.verdict}</p>}
-                    {r.excerpt !== "" && <p className="mt-1 line-clamp-2 text-sm text-ink-secondary">{r.excerpt}</p>}
-                  </div>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+          {profile.reviews.length === 0 ? (
+            <EmptyState icon={PenLine} title="No public reviews yet" />
+          ) : (
+            <ul className="mt-8 grid gap-3">
+              {profile.reviews.map((r) => (
+                <li key={pathOf(profile.author.handle, r)}>
+                  <Card interactive asChild className="flex gap-4 p-3">
+                    <Link href={pathOf(profile.author.handle, r)}>
+                      <Poster path={r.title.posterPath} alt="" size="w185" className="w-16 shrink-0" />
+                      <div className="min-w-0 py-0.5">
+                        <p className="font-medium text-ink">{subject(r)}</p>
+                        <p className="mt-1 flex flex-wrap items-center gap-2 text-caption text-ink-secondary">
+                          <TitleLabel title={r.title} size="sm" />
+                          {r.rating !== null && <Rating value={r.rating} step={0.5} readOnly size="sm" label={`${r.rating} out of 5 stars`} />}
+                          <span>{day(r.publishedAt)}</span>
+                        </p>
+                        {r.verdict !== "" && <p className="mt-2 font-medium text-ink">{r.verdict}</p>}
+                        {r.excerpt !== "" && <p className="mt-1 line-clamp-2 text-sm text-ink-secondary">{r.excerpt}</p>}
+                      </div>
+                    </Link>
+                  </Card>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Page>
+      )}
     </PublicFrame>
   );
 }

@@ -1,129 +1,145 @@
-import { useEffect, useMemo, useState } from "react";
-import { Globe, PenLine, Search as SearchIcon } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { PenLine } from "lucide-react";
 import { api } from "./api.ts";
-import { Link, navigate, reviewPath, useCrumbs } from "./routing.ts";
-import type { ReviewSummary } from "../../src/reviews/shared.ts";
-import { Poster } from "@/components/poster.tsx";
-import { SortTh, useSorted } from "@/components/sort.tsx";
-import { Stars } from "@/components/stars.tsx";
-import { TitleLabel } from "@/components/title-label.tsx";
-import { AnimatedHeight } from "@/ui/animated-height.tsx";
-import { Badge } from "@/ui/badge.tsx";
-import { ClickableRow, Table, Td, Th } from "@/ui/table.tsx";
+import { navigate, reviewPath, useCrumbs } from "./routing.ts";
+import { MAX_VERDICT, type ReviewSummary, type Visibility } from "../../src/reviews/shared.ts";
+import { labelFor, tmdbImage } from "../../src/catalog/shared.ts";
+import { coverSrc } from "@/components/cover-picker.tsx";
+import { LABEL_COLOURS } from "@/components/title-label.tsx";
+import { useSavedViews } from "@/lib/saved-views.ts";
+import { Button, Database, EmptyState, ErrorState, Loading, Page, PageHeader, Skeleton, useToast } from "@kujoforall/paper-ui";
+import { newView, type Property, type Row, type Value, type View } from "@kujoforall/paper-ui/lib/database";
 
-type SortKey = "title" | "rating" | "written" | "updated";
-const VALUE: Record<SortKey, (r: ReviewSummary) => string | number | null> = {
-  title: (r) => `${r.title.name.toLocaleLowerCase()} ${String(r.season ?? 0).padStart(4, "0")}`,
-  rating: (r) => r.rating,
-  written: (r) => Date.parse(r.createdAt),
-  updated: (r) => Date.parse(r.updatedAt),
-};
+/* Your reviews as the kit's database: a table, covers and a list, each with its
+   own filter and sort, kept in this browser. The title and dates are the
+   server's; the rating, the verdict and who can read it are edited in place and
+   saved as they change. A row opens the review. */
 
-const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+const LABELS = Object.keys(LABEL_COLOURS).concat("Series");
+
+const PROPERTIES: Property[] = [
+  { id: "title", name: "Review", type: "title", readOnly: true },
+  { id: "rating", name: "Rating", type: "number" },
+  { id: "verdict", name: "Verdict", type: "text" },
+  { id: "visibility", name: "Who can read it", type: "select", options: [
+    { id: "private", name: "Only you", color: "gray" },
+    { id: "public", name: "Public", color: "green" },
+  ] },
+  { id: "kind", name: "Kind", type: "select", readOnly: true, options: LABELS.map((l) => ({ id: l, name: l, color: LABEL_COLOURS[l] ?? "gray" })) },
+  { id: "written", name: "Written", type: "date", readOnly: true },
+  { id: "updated", name: "Updated", type: "date", readOnly: true },
+];
+
+const keyOf = (r: ReviewSummary) => `${r.title.kind}:${r.title.externalId}:${r.season ?? ""}`;
+
+const toRow = (r: ReviewSummary): Row => ({
+  id: keyOf(r),
+  cover: coverSrc(r.header) ?? (r.title.posterPath === null ? null : tmdbImage(r.title.posterPath, "w342")),
+  values: {
+    title: r.season === null ? r.title.name : `${r.title.name} · Season ${r.season}`,
+    rating: r.rating,
+    verdict: r.verdict,
+    visibility: r.visibility,
+    kind: labelFor(r.title),
+    written: r.createdAt.slice(0, 10),
+    updated: r.updatedAt.slice(0, 10),
+  },
+});
+
+const DEFAULT_VIEWS = (): View[] => [
+  { ...newView("table", PROPERTIES, "table", "All"), sort: [{ property: "updated", direction: "desc" }], hidden: ["written"] },
+  { ...newView("gallery", PROPERTIES, "covers", "Covers"), hidden: ["written", "updated", "kind", "visibility"] },
+  { ...newView("list", PROPERTIES, "list", "List"), hidden: ["written", "kind"] },
+];
+
+/** A rating as the server keeps it: half stars from 0.5 to 5, or none. Anything else is put back. */
+function ratingOf(value: Value): number | null | undefined {
+  if (value === null || value === "") return null;
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0.5 || n > 5) return undefined;
+  return Math.round(n * 2) / 2;
+}
 
 export function Reviews() {
   useCrumbs([{ label: "Reviews" }]);
+  const toast = useToast();
   const [reviews, setReviews] = useState<ReviewSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
+  const [views, setViews] = useSavedViews("medialogue-review-views", DEFAULT_VIEWS);
 
-  useEffect(() => {
+  const load = useCallback(() => {
+    setError(null);
     api.reviews().then(setReviews, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   }, []);
+  useEffect(load, [load]);
 
-  const words = query.trim().toLocaleLowerCase();
-  const shown = useMemo(
-    () => (reviews ?? []).filter((r) => words === "" || `${r.title.name} ${r.verdict} ${r.excerpt}`.toLocaleLowerCase().includes(words)),
-    [reviews, words],
-  );
-  const { sorted, sort, setSort } = useSorted<ReviewSummary, SortKey>(shown, VALUE, { key: "updated", dir: "desc" });
+  const rows = useMemo(() => (reviews ?? []).map(toRow), [reviews]);
 
+  /** A rating, a verdict or who can read it, changed in place: shown at once, saved, put back if the server says no. */
+  const onRowsChange = (next: Row[]) => {
+    for (const row of next) {
+      const before = rows.find((r) => r.id === row.id);
+      const review = reviews?.find((r) => keyOf(r) === row.id);
+      if (before === undefined || review === undefined) continue;
+      const change: { rating?: number | null; verdict?: string; visibility?: Visibility } = {};
+      if (row.values.rating !== before.values.rating) {
+        const rating = ratingOf(row.values.rating ?? null);
+        if (rating === undefined) {
+          toast({ tone: "error", message: "A rating is from 0.5 to 5, in halves." });
+          continue;
+        }
+        change.rating = rating;
+      }
+      if (row.values.verdict !== before.values.verdict) change.verdict = String(row.values.verdict ?? "").slice(0, MAX_VERDICT);
+      if (row.values.visibility !== before.values.visibility && (row.values.visibility === "private" || row.values.visibility === "public")) change.visibility = row.values.visibility;
+      if (Object.keys(change).length === 0) continue;
+
+      setReviews((all) => all!.map((r) => (keyOf(r) === row.id ? { ...r, ...change } : r)));
+      api.saveReviewDetails(review.title.kind, review.title.externalId, review.season, change).then(
+        (kept) => setReviews((all) => all!.map((r) => (keyOf(r) === row.id ? { ...r, ...kept } : r))),
+        (e: unknown) => {
+          setReviews((all) => all!.map((r) => (keyOf(r) === row.id ? review : r)));
+          toast({ tone: "error", message: `${review.title.name} could not be saved: ${e instanceof Error ? e.message : String(e)}` });
+        },
+      );
+    }
+  };
+
+  const count = reviews?.length ?? 0;
   return (
-    <div>
-      <h1 className="text-title text-ink">Reviews</h1>
-
-      <label className="relative mt-6 block max-w-sm">
-        <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-ink-tertiary" />
-        <input
-          aria-label="Search your reviews"
-          placeholder="Search titles and what you wrote"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          className="h-8 w-full rounded-control bg-tint-hover pr-2.5 pl-8 text-sm outline-none placeholder:text-ink-tertiary hover:bg-tint-active focus:bg-surface focus:shadow-[inset_0_0_0_1px_var(--accent),0_0_0_3px_var(--accent-tint)]"
+    <Page>
+      <PageHeader title="Reviews" lead={reviews === null ? undefined : `${count} review${count === 1 ? "" : "s"}. Rate, sum up and share them right here.`} />
+      {error !== null && reviews === null ? (
+        <ErrorState title="Your reviews could not be loaded" detail={error} action={<Button onClick={load}>Try again</Button>} />
+      ) : reviews === null ? (
+        <Loading label="Loading your reviews" className="grid gap-2">
+          <Skeleton className="h-8 w-64" />
+          {Array.from({ length: 4 }, (_, i) => (
+            <Skeleton key={i} className="h-9" />
+          ))}
+        </Loading>
+      ) : reviews.length === 0 ? (
+        <EmptyState
+          icon={PenLine}
+          title="No reviews yet"
+          description="Open a title and press Write a review, or start from your library."
+          action={<Button onClick={() => navigate("/library")}>Go to your library</Button>}
         />
-      </label>
-
-      {error !== null && (
-        <p role="alert" className="mt-4 text-sm text-danger">
-          {error}
-        </p>
+      ) : (
+        <Database
+          title="Your reviews"
+          properties={PROPERTIES}
+          rows={rows}
+          views={views}
+          onRowsChange={onRowsChange}
+          onViewsChange={setViews}
+          onOpenRow={(row) => {
+            const review = reviews.find((r) => keyOf(r) === row.id);
+            if (review) navigate(reviewPath(review.title.kind, review.title.externalId, review.season));
+          }}
+          canAdd={false}
+        />
       )}
-
-      {reviews !== null && (
-        <p className="numeric mt-3 text-sm text-ink-secondary">
-          <b className="font-medium text-ink">{words === "" ? `${reviews.length} review${reviews.length === 1 ? "" : "s"}` : `${shown.length} of ${reviews.length}`}</b>
-        </p>
-      )}
-
-      {reviews !== null && (
-        <AnimatedHeight className="mt-4">
-          {reviews.length === 0 ? (
-            <p className="flex items-center gap-2 py-10 text-ink-secondary">
-              <PenLine className="size-4" />
-              No reviews yet. Open a title and press “Write a review”, or <Link href="/library" className="underline underline-offset-2">start from your library</Link>.
-            </p>
-          ) : shown.length === 0 ? (
-            <p className="py-10 text-ink-secondary">Nothing matches “{query}”.</p>
-          ) : (
-            <div className="@container">
-              <Table>
-                <thead>
-                  <tr>
-                    <Th className="w-px" aria-label="Poster" />
-                    <SortTh label="Title" k="title" first="asc" sort={sort} onSort={setSort} />
-                    <SortTh label="Rating" k="rating" sort={sort} onSort={setSort} className="@max-md:hidden" />
-                    <Th className="w-full @max-xl:hidden">Verdict</Th>
-                    <SortTh label="Written" k="written" sort={sort} onSort={setSort} className="@max-3xl:hidden" />
-                    <SortTh label="Updated" k="updated" sort={sort} onSort={setSort} className="@max-2xl:hidden" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {sorted.map((r) => (
-                    <ClickableRow key={`${r.title.kind}:${r.title.externalId}:${r.season ?? ""}`} onOpen={() => navigate(reviewPath(r.title.kind, r.title.externalId, r.season))}>
-                      <Td className="w-px min-w-0 p-1.5">
-                        <Poster path={r.title.posterPath} alt="" size="w185" className="w-9 rounded-[3px]" />
-                      </Td>
-                      <Td className="min-w-48">
-                        <p className="font-medium text-ink">{r.title.name}</p>
-                        <p className="mt-1 flex flex-wrap items-center gap-1.5 text-caption text-ink-secondary">
-                          <TitleLabel title={r.title} size="sm" />
-                          {r.season !== null && <span>Season {r.season}</span>}
-                          {r.visibility === "public" && (
-                            <Badge color="green" size="sm">
-                              <Globe />
-                              Public
-                            </Badge>
-                          )}
-                          {r.rating !== null && <Stars rating={r.rating} className="@md:hidden" />}
-                        </p>
-                        {/* On a narrow table the verdict column is gone; it goes here instead. */}
-                        {r.verdict !== "" && <p className="mt-1 text-sm text-ink-secondary @xl:hidden">{r.verdict}</p>}
-                      </Td>
-                      <Td className="min-w-0 whitespace-nowrap @max-md:hidden">{r.rating !== null ? <Stars rating={r.rating} /> : <span className="text-ink-tertiary">—</span>}</Td>
-                      <Td className="min-w-56 @max-xl:hidden">
-                        {r.verdict !== "" && <p className="font-medium text-ink">{r.verdict}</p>}
-                        {r.excerpt !== "" && <p className="mt-0.5 line-clamp-2 text-caption text-ink-secondary">{r.excerpt}</p>}
-                      </Td>
-                      <Td className="numeric min-w-0 whitespace-nowrap text-ink-secondary @max-3xl:hidden">{day(r.createdAt)}</Td>
-                      <Td className="numeric min-w-0 whitespace-nowrap text-ink-tertiary @max-2xl:hidden">{day(r.updatedAt)}</Td>
-                    </ClickableRow>
-                  ))}
-                </tbody>
-              </Table>
-            </div>
-          )}
-        </AnimatedHeight>
-      )}
-    </div>
+    </Page>
   );
 }

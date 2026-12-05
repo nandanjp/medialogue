@@ -1,7 +1,8 @@
 import { labelFor, type SearchResult } from "../../../src/catalog/shared.ts";
-import { Badge, type TagColor } from "@/ui/badge.tsx";
+import { Badge, type TagColor } from "@kujoforall/paper-ui";
 
-const COLOURS: Record<string, TagColor> = {
+/** Each label's tag colour, shared with the library's Kind property. */
+export const LABEL_COLOURS: Record<string, TagColor> = {
   Anime: "pink",
   "K-drama": "blue",
   "C-drama": "red",
@@ -16,7 +17,7 @@ const COLOURS: Record<string, TagColor> = {
 export function TitleLabel({ title, size }: { title: Pick<SearchResult, "kind" | "originCountries" | "originalLanguage" | "animation">; size?: "sm" | "md" }) {
   const label = labelFor(title);
   return (
-    <Badge color={COLOURS[label] ?? "gray"} size={size}>
+    <Badge color={LABEL_COLOURS[label] ?? "gray"} size={size}>
       {label}
     </Badge>
   );
