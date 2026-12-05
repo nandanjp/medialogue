@@ -55,6 +55,9 @@ work.
       title's public reviews on its page.
 - [x] **13 — The kit as a package.** `@kujoforall/paper-ui` replaces the copied kit: its
       components, editor, helpers, stylesheet and theme (ADR-0016).
+- [x] **14 — The kit's shell.** The sidebar app with the shows on the go, the header and
+      breadcrumbs, ⌘K to jump to a page, a title or a review, and a sign-in beside a
+      shelf of posters and a review.
 
 ## Configuration
 

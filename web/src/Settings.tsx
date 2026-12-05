@@ -3,8 +3,7 @@ import { Check, MonitorSmartphone, Trash2 } from "lucide-react";
 import { api, type Account } from "./api.ts";
 import { Link, useCrumbs } from "./routing.ts";
 import { handleProblem, MAX_PUBLIC_NAME, suggestHandle } from "../../src/people/shared.ts";
-import { Avatar } from "@/components/avatar.tsx";
-import { Button } from "@kujoforall/paper-ui";
+import { Avatar, Button } from "@kujoforall/paper-ui";
 
 const PHRASE = "delete my account";
 
@@ -35,7 +34,7 @@ export function Settings({ account, onSignedOut, onProfile }: { account: Account
       <section className="mt-10">
         <h2 className="text-h3 text-ink">Account</h2>
         <div className="mt-4 flex items-center gap-3">
-          <Avatar name={account.displayName} src={account.avatarUrl} className="size-10 text-base" />
+          <Avatar name={account.displayName} src={account.avatarUrl} size="lg" />
           <div className="min-w-0">
             <p className="font-medium text-ink">{account.displayName}</p>
             <p className="truncate text-sm text-ink-secondary">Signed in with Google as {account.email}</p>
