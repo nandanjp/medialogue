@@ -61,6 +61,10 @@ work.
 - [x] **15 — The library and reviews as databases.** The kit's database: a table, a board
       by status and posters for the library; a table, covers and a list for reviews,
       edited in place (ADR-0017).
+- [x] **16 — Title and review pages as documents.** The kit's document page: the backdrop
+      or your cover across the top, the poster where a page's icon sits, the library and
+      the review as property rows (the kit's rating, share link, confirm), the cover chosen
+      in the kit's dialog.
 
 ## Configuration
 

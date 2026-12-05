@@ -4,8 +4,7 @@ import { api } from "../api.ts";
 import { Link, navigate, reviewPath } from "../routing.ts";
 import type { TitleDetail } from "../../../src/catalog/shared.ts";
 import type { ReviewSummary } from "../../../src/reviews/shared.ts";
-import { Stars } from "@/components/stars.tsx";
-import { Badge, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@kujoforall/paper-ui";
+import { Badge, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Rating, Section } from "@kujoforall/paper-ui";
 
 /** Your reviews of this title, the whole and its seasons, and a way to start another. */
 export function ReviewsPanel({ title }: { title: TitleDetail }) {
@@ -22,9 +21,10 @@ export function ReviewsPanel({ title }: { title: TitleDetail }) {
   const seasonName = (n: number) => title.seasons.find((s) => s.number === n)?.name ?? `Season ${n}`;
 
   return (
-    <section className="mt-12">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-h3 text-ink">Your review</h2>
+    <Section
+      title="Your review"
+      className="mt-12!"
+      aside={
         <div className="flex gap-2">
           {whole === undefined && (
             <Button variant={reviews.length === 0 ? "primary" : "secondary"} onClick={() => navigate(reviewPath(title.kind, title.externalId))}>
@@ -50,12 +50,12 @@ export function ReviewsPanel({ title }: { title: TitleDetail }) {
             </DropdownMenu>
           )}
         </div>
-      </div>
-
+      }
+    >
       {reviews.length === 0 ? (
-        <p className="mt-3 text-ink-secondary">You haven't written about this yet.</p>
+        <p className="text-ink-secondary">You haven't written about this yet.</p>
       ) : (
-        <ul className="mt-4 grid gap-3">
+        <ul className="mt-2 grid gap-3">
           {reviews.map((r) => (
             <li key={r.season ?? "whole"}>
               <Link
@@ -64,7 +64,7 @@ export function ReviewsPanel({ title }: { title: TitleDetail }) {
               >
                 <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-ink-secondary">
                   <span className="font-medium text-ink-secondary">{r.season === null ? "The whole thing" : seasonName(r.season)}</span>
-                  {r.rating !== null && <Stars rating={r.rating} />}
+                  {r.rating !== null && <Rating value={r.rating} step={0.5} readOnly size="sm" label={`${r.rating} out of 5 stars`} />}
                   {r.visibility === "public" && (
                     <Badge color="green" size="sm">
                       <Globe />
@@ -80,6 +80,6 @@ export function ReviewsPanel({ title }: { title: TitleDetail }) {
           ))}
         </ul>
       )}
-    </section>
+    </Section>
   );
 }

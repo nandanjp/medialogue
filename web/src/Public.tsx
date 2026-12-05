@@ -10,10 +10,9 @@ import { REVIEW_EXTENSIONS } from "@/components/review-editor.tsx";
 import { DocumentView } from "@kujoforall/paper-ui/editor";
 import { toKit } from "@/lib/review-blocks.ts";
 import { Poster } from "@/components/poster.tsx";
-import { Stars } from "@/components/stars.tsx";
 import { TitleLabel } from "@/components/title-label.tsx";
 import { TmdbCredit } from "@/components/tmdb-credit.tsx";
-import { Image, ThemeToggle } from "@kujoforall/paper-ui";
+import { Image, Rating, ThemeToggle } from "@kujoforall/paper-ui";
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
 
@@ -83,7 +82,7 @@ export function PublicReviewPage({ handle, slug, signedIn }: { handle: string; s
         </header>
 
         <div className="mt-8 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-secondary">
-          {review.rating !== null && <Stars rating={review.rating} className="[--star:1.125rem]" />}
+          {review.rating !== null && <Rating value={review.rating} step={0.5} readOnly label={`${review.rating} out of 5 stars`} />}
           <span>
             by{" "}
             <Link href={`/@${review.author.handle}`} className="font-medium text-ink hover:underline">
@@ -145,7 +144,7 @@ export function PublicProfilePage({ handle, signedIn }: { handle: string; signed
                     <p className="font-medium text-ink">{subject(r)}</p>
                     <p className="mt-1 flex flex-wrap items-center gap-2 text-caption text-ink-secondary">
                       <TitleLabel title={r.title} size="sm" />
-                      {r.rating !== null && <Stars rating={r.rating} />}
+                      {r.rating !== null && <Rating value={r.rating} step={0.5} readOnly size="sm" label={`${r.rating} out of 5 stars`} />}
                       <span>{day(r.publishedAt)}</span>
                     </p>
                     {r.verdict !== "" && <p className="mt-2 font-medium text-ink">{r.verdict}</p>}

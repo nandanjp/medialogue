@@ -206,7 +206,7 @@ export function App() {
 }
 
 /** Screens on the kit's layouts, which bring their own page. */
-const OWN_LAYOUT = new Set<string>(["library", "reviews"]);
+const OWN_LAYOUT = new Set<string>(["library", "reviews", "title", "review"]);
 
 function PageFrame({ own, children }: { own: boolean; children: ReactNode }) {
   return own ? <div className="animate-rise-in">{children}</div> : <Page width="reading" className="animate-rise-in">{children}</Page>;
