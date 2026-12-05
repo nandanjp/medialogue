@@ -4,7 +4,7 @@ import type { Review } from "../../../src/reviews/shared.ts";
 import { type AnyBlock, type CheckLink, DocumentEditor, spoilerBlock, type UploadImage } from "@kujoforall/paper-ui/editor";
 import { uploadImage } from "@/lib/image-prep.ts";
 import { fromKit, toKit } from "@/lib/review-blocks.ts";
-import { Button } from "@kujoforall/paper-ui";
+import { Button, Callout, SaveStatus } from "@kujoforall/paper-ui";
 
 /** The blocks medialogue adds to the kit's (ADR-0008). */
 export const REVIEW_EXTENSIONS = [spoilerBlock];
@@ -34,6 +34,8 @@ const upload: UploadImage = async (file, progress) => {
 export function ReviewEditor({ target, blocks, revision }: { target: { kind: "tv" | "movie"; id: number; season: number | null }; blocks: Stored[]; revision: number }) {
   const [doc, setDoc] = useState({ blocks, revision, generation: 0 });
   const [state, setState] = useState<SaveState>({ kind: "saved" });
+  // "Saved" only once something was; a review just opened is simply idle.
+  const [everSaved, setEverSaved] = useState(false);
   const url = `/api/reviews/${target.kind}/${target.id}/review/body${target.season === null ? "" : `?season=${target.season}`}`;
 
   const latest = useRef<Stored[]>(blocks);
@@ -62,9 +64,10 @@ export function ReviewEditor({ target, blocks, revision }: { target: { kind: "tv
         }
         if (!res.ok) throw new Error(answer.error ?? res.statusText);
         saved.current = answer.revision ?? saved.current + 1;
+        setEverSaved(true);
         setState({ kind: "saved" });
       } catch (err) {
-        // Kept dirty, so the next edit tries again with everything.
+        // Kept dirty, so a retry or the next edit tries again with everything.
         dirty.current = true;
         setState({ kind: "failed", message: err instanceof Error ? err.message : String(err) });
       } finally {
@@ -99,10 +102,11 @@ export function ReviewEditor({ target, blocks, revision }: { target: { kind: "tv
   return (
     <div>
       {state.kind === "conflict" && (
-        <div role="alert" className="mb-3 sm:ml-12 flex flex-wrap items-center gap-3 rounded-surface bg-tag-orange-bg px-3 py-2 text-sm text-tag-orange-ink">
-          <span className="min-w-0 flex-1">This review was saved from another tab or device while you were writing here, so your latest changes were not saved.</span>
+        <Callout tone="warning" title="Saved somewhere else" className="mb-3 sm:ml-12">
+          <p>This review was saved from another tab or device while you were writing here, so your latest changes were not saved.</p>
           <Button
             size="sm"
+            className="mt-2"
             onClick={() => {
               // That version replaces this one; a new generation remounts the editor on it.
               latest.current = state.review.blocks;
@@ -114,17 +118,16 @@ export function ReviewEditor({ target, blocks, revision }: { target: { kind: "tv
           >
             Show the saved version
           </Button>
-        </div>
+        </Callout>
       )}
-      {state.kind === "failed" && (
-        <p role="alert" className="mb-3 sm:ml-12 rounded-surface bg-danger-tint px-3 py-2 text-sm">
-          A change could not be saved ({state.message}). It will be tried again with your next edit.
-        </p>
-      )}
-      <div className="relative min-h-40">
-        <span aria-live="polite" className="absolute -top-7 right-0 text-caption text-ink-tertiary">
-          {state.kind === "saving" ? "Saving…" : ""}
-        </span>
+      {/* Where the writing is: Saving…, Saved, or Couldn't save with a retry (the kit's save status). */}
+      <div className="flex h-6 justify-end">
+        <SaveStatus
+          state={state.kind === "saving" ? "saving" : state.kind === "failed" ? "error" : state.kind === "saved" && everSaved ? "saved" : "idle"}
+          onRetry={() => void send()}
+        />
+      </div>
+      <div className="min-h-40">
         <DocumentEditor
           key={doc.generation}
           initial={toKit(doc.blocks)}

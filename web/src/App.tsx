@@ -18,7 +18,25 @@ import { STATUS_LABELS, type LibraryEntry } from "../../src/library/shared.ts";
 import type { ReviewSummary } from "../../src/reviews/shared.ts";
 import { AppSidebar } from "@/components/app-sidebar.tsx";
 import { LIBRARY_CHANGED } from "@/lib/library-events.ts";
-import { Breadcrumbs, Button, HeaderBar, NotFound, Page, SidebarInset, SidebarProvider, SidebarTrigger, Spinner, Spotlight, ThemeToggle, Tooltip, type SpotlightItem, useConfirm, useSidebar, useSpotlightShortcut } from "@kujoforall/paper-ui";
+import {
+  Breadcrumbs,
+  Button,
+  HeaderBar,
+  NotFound,
+  Page,
+  SidebarInset,
+  SidebarProvider,
+  SidebarTrigger,
+  Spinner,
+  Spotlight,
+  TextLink,
+  ThemeToggle,
+  Tooltip,
+  type SpotlightItem,
+  useConfirm,
+  useSidebar,
+  useSpotlightShortcut,
+} from "@kujoforall/paper-ui";
 
 type Session = { state: "checking" } | { state: "signed-out" } | { state: "signed-in"; account: Account };
 
@@ -140,9 +158,8 @@ export function App() {
           <SidebarTrigger />
           <Breadcrumbs crumbs={crumbs.map((c) => ({ title: c.label, href: c.href }))} link={Link} />
         </HeaderBar>
-        {/* A screen that takes the kit's layouts brings its own page; the rest sit in the
-            kit's page column until they do (steps 15–18). */}
-        <PageFrame own={OWN_LAYOUT.has(route.page)} key={path}>
+        {/* Each screen brings its own kit layout (Page, DocumentLayout, CollectionLayout, SettingsLayout). */}
+        <PageFrame framed={route.page === "not-found"} key={path}>
           <CrumbsContext value={setCrumbs}>
             {route.page === "home" && <Home account={account} />}
             {route.page === "library" && <Library statuses={route.statuses} />}
@@ -185,7 +202,13 @@ export function App() {
         title="Jump to"
         empty={
           <span>
-            Nothing in your library or reviews by that name. <Link href="/search" className="link" onClick={() => setJumping(false)}>Search TMDB</Link> instead.
+            Nothing in your library or reviews by that name.{" "}
+            <TextLink asChild>
+              <Link href="/search" onClick={() => setJumping(false)}>
+                Search TMDB
+              </Link>
+            </TextLink>{" "}
+            instead.
           </span>
         }
       />
@@ -194,10 +217,9 @@ export function App() {
 }
 
 /** Screens on the kit's layouts, which bring their own page. */
-const OWN_LAYOUT = new Set<string>(["home", "discover", "browse", "search", "community", "library", "reviews", "title", "review", "settings"]);
-
-function PageFrame({ own, children }: { own: boolean; children: ReactNode }) {
-  return own ? <div className="animate-rise-in">{children}</div> : <Page width="reading" className="animate-rise-in">{children}</Page>;
+/** Every screen lays out its own page from the kit; only Not found is put in one here. */
+function PageFrame({ framed, children }: { framed: boolean; children: ReactNode }) {
+  return framed ? <Page width="reading" className="animate-rise-in">{children}</Page> : <div className="animate-rise-in">{children}</div>;
 }
 
 /** A page chosen from the phone's drawer should be seen, not left behind it. */

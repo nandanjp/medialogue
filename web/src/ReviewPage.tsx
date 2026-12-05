@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ImagePlus, MessageSquareQuote, MoreHorizontal, Share2, Star, Trash2 } from "lucide-react";
+import { ImagePlus, MessageSquareQuote, MoreHorizontal, Star, Trash2 } from "lucide-react";
 import { api, NotFound } from "./api.ts";
 import { Link, navigate, titlePath, useCrumbs } from "./routing.ts";
 import type { CatalogKind, TitleDetail } from "../../src/catalog/shared.ts";
@@ -19,7 +19,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   ErrorState,
+  Loading,
   NotFound as NotFoundState,
+  Page,
   Property,
   PropertyList,
   QuietInput,
@@ -61,24 +63,24 @@ export function ReviewPage({ kind, id, season, account }: { kind: CatalogKind; i
 
   if (error?.missing)
     return (
-      <div className="px-5 pt-16">
+      <Page width="reading">
         <NotFoundState title="TMDB has no such title" action={<Button onClick={() => navigate("/reviews")}>Your reviews</Button>} />
-      </div>
+      </Page>
     );
   if (error !== null)
     return (
-      <div className="px-5 pt-16">
+      <Page width="reading">
         <ErrorState title="This review could not be loaded" detail={error.message} action={<Button onClick={load}>Try again</Button>} />
-      </div>
+      </Page>
     );
   if (title === null || review === undefined)
     return (
-      <div aria-label="Loading" className="mx-auto grid max-w-[44rem] gap-3 px-5 pt-16">
+      <Loading label="Loading" className="mx-auto grid max-w-measure gap-3 px-5 pt-16">
         <Skeleton className="aspect-[2/3] w-24" />
         <Skeleton className="h-9 w-72" />
         <Skeleton className="h-6 w-56" />
         <Skeleton className="mt-6 h-40" />
-      </div>
+      </Loading>
     );
 
   const fail = (e: unknown) => toast({ tone: "error", message: e instanceof Error ? e.message : String(e) });
@@ -98,11 +100,7 @@ export function ReviewPage({ kind, id, season, account }: { kind: CatalogKind; i
     <>
       <DocumentLayout
         cover={header === null ? undefined : <Cover header={header} />}
-        icon={
-          <Link href={titlePath(kind, id)} aria-label={`${title.name}, its page`} className="inline-block">
-            <Poster path={title.posterPath} alt="" size="w185" className="w-20 shadow-popover sm:w-24" />
-          </Link>
-        }
+        icon={<Poster path={title.posterPath} alt="" size="w185" className="w-20 shadow-popover sm:w-24" />}
         title={
           <span className="flex items-start gap-3">
             <Link href={titlePath(kind, id)} className="min-w-0 flex-1 hover:underline hover:decoration-ink-tertiary hover:underline-offset-4">
@@ -204,64 +202,64 @@ function Details({
   const path = account.handle === null ? null : `/@${account.handle}/${reviewSlug(titleName, kind, id, season)}`;
 
   return (
-    <PropertyList aria-label="About this review">
-      <Property icon={Star} label="Rating">
-        <Rating
-          value={rating}
-          step={0.5}
-          className="px-1.5"
-          label="Your rating"
-          onChange={(next) => {
-            setRating(next);
-            void save({ rating: next });
-          }}
-        />
-      </Property>
-      <Property icon={MessageSquareQuote} label="Verdict">
-        <QuietInput
-          value={verdict}
-          maxLength={MAX_VERDICT}
-          aria-label="Verdict"
-          placeholder="Your verdict in one line"
-          className="font-medium"
-          onChange={(e) => {
-            setVerdict(e.target.value);
-            latest.current = e.target.value;
-            clearTimeout(timer.current);
-            timer.current = setTimeout(flushVerdict, VERDICT_DELAY_MS);
-          }}
-          onBlur={flushVerdict}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              e.currentTarget.blur();
-            }
-          }}
-        />
-      </Property>
-      <Property icon={Share2} label="Sharing">
-        <ShareLink
-          className="w-full px-1.5 pt-1"
-          title="Publish"
-          url={path === null ? null : `${window.location.origin}${path}`}
-          enabled={review?.visibility === "public"}
-          busy={sharing || !ready}
-          description={`Anyone with the link can read it, as ${account.publicName ?? "you"}.`}
-          privateText={
-            ready ? (
-              "Only you can read this."
-            ) : (
-              <>
-                To publish, <TextLink asChild><Link href="/settings">choose a handle and name</Link></TextLink> first.
-              </>
-            )
-          }
-          onEnabledChange={(on) => {
-            setSharing(true);
-            void save({ visibility: on ? "public" : "private" }).finally(() => setSharing(false));
-          }}
-        />
-      </Property>
-    </PropertyList>
+    <>
+      <PropertyList aria-label="About this review">
+        <Property icon={Star} label="Rating">
+          <Rating
+            value={rating}
+            step={0.5}
+            className="px-1.5"
+            label="Your rating"
+            onChange={(next) => {
+              setRating(next);
+              void save({ rating: next });
+            }}
+          />
+        </Property>
+        <Property icon={MessageSquareQuote} label="Verdict">
+          <QuietInput
+            value={verdict}
+            maxLength={MAX_VERDICT}
+            aria-label="Verdict"
+            placeholder="Your verdict in one line"
+            className="font-medium"
+            onChange={(e) => {
+              setVerdict(e.target.value);
+              latest.current = e.target.value;
+              clearTimeout(timer.current);
+              timer.current = setTimeout(flushVerdict, VERDICT_DELAY_MS);
+            }}
+            onBlur={flushVerdict}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                e.currentTarget.blur();
+              }
+            }}
+          />
+        </Property>
+      </PropertyList>
+      <ShareLink
+        className="mt-4 rounded-surface bg-surface-sunken p-3"
+        title="Publish"
+        url={path === null ? null : `${window.location.origin}${path}`}
+        enabled={review?.visibility === "public"}
+        busy={sharing || !ready}
+        description={`Anyone with the link can read it, as ${account.publicName ?? "you"}.`}
+        privateText={
+          ready ? (
+            "Only you can read this."
+          ) : (
+            <>
+              To publish, <TextLink asChild><Link href="/settings">choose a handle and name</Link></TextLink> first.
+            </>
+          )
+        }
+        onEnabledChange={(on) => {
+          setSharing(true);
+          void save({ visibility: on ? "public" : "private" }).finally(() => setSharing(false));
+        }}
+      />
+    </>
   );
 }

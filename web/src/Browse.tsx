@@ -1,5 +1,5 @@
-import { useEffect, useState, type ComponentPropsWithoutRef } from "react";
-import { ChevronDown, Filter, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Filter, X } from "lucide-react";
 import { api } from "./api.ts";
 import { browsePath, navigate, useCrumbs } from "./routing.ts";
 import type { SearchResult } from "../../src/catalog/shared.ts";
@@ -23,7 +23,9 @@ import {
   EmptyState,
   ErrorState,
   Field,
+  FilterChip,
   LoadMore,
+  Loading,
   NumberInput,
   Popover,
   PopoverContent,
@@ -32,6 +34,7 @@ import {
   Toggle,
   ToggleGroup,
   ToggleGroupItem,
+  useToast,
 } from "@kujoforall/paper-ui";
 
 const SORT_LABELS: Record<BrowseSort, string> = { popular: "Most popular", rating: "Best rated", newest: "Newest" };
@@ -44,19 +47,10 @@ const DECADES: [string, number, number][] = [
   ["2000s", 2000, 2009],
 ];
 
-/** A filter that opens a menu: the kit's secondary button, in the accent's tint while it narrows the list. */
-function FilterTrigger({ label, active, className, ...props }: { label: string; active: boolean } & ComponentPropsWithoutRef<"button">) {
-  return (
-    <Button variant="secondary" size="sm" {...props} className={cn(active && "bg-accent-tint text-accent-text shadow-[0_0_0_1px_var(--accent)]", className)}>
-      {label}
-      <ChevronDown className="opacity-70" />
-    </Button>
-  );
-}
-
 export function Browse({ filters }: { filters: BrowseFilters }) {
   useCrumbs([{ label: "Discover", href: "/discover" }, { label: "Browse" }]);
   const library = useLibraryKeys();
+  const toast = useToast();
   const [genres, setGenres] = useState<Genre[]>([]);
   const [results, setResults] = useState<{ query: string; items: SearchResult[]; page: number; totalPages: number } | null>(null);
   const [loading, setLoading] = useState(false);
@@ -67,7 +61,8 @@ export function Browse({ filters }: { filters: BrowseFilters }) {
   const set = (patch: Partial<BrowseFilters>) => navigate(browsePath({ ...filters, ...patch }), { replace: true });
 
   useEffect(() => {
-    api.genres(type).then(setGenres, () => setGenres([]));
+    // Without genres the menu says so, rather than sitting empty.
+    api.genres(type).then(setGenres, () => toast({ tone: "error", message: "Genres couldn't be loaded; the other filters still work." }));
   }, [type]);
 
   useEffect(() => {
@@ -106,7 +101,8 @@ export function Browse({ filters }: { filters: BrowseFilters }) {
   const years = filters.from === null && filters.to === null ? "Any year" : `${filters.from ?? "…"}–${filters.to ?? "now"}`;
 
   const toolbar = (
-    <div className="grid gap-2">
+    // One column no wider than the page: the filters scroll inside it rather than widen it.
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
       {/* One kind at a time: each is its own slice of TMDB, with its own genres. */}
       <ToggleGroup
         type="single"
@@ -132,7 +128,7 @@ export function Browse({ filters }: { filters: BrowseFilters }) {
           <>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <FilterTrigger label={genreNames.length === 0 ? "Any genre" : genreNames.length <= 2 ? genreNames.join(", ") : `${genreNames.length} genres`} active={genreNames.length > 0} />
+                <FilterChip active={genreNames.length > 0}>{genreNames.length === 0 ? "Any genre" : genreNames.length <= 2 ? genreNames.join(", ") : `${genreNames.length} genres`}</FilterChip>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="max-h-96 w-60 overflow-y-auto">
                 <DropdownMenuLabel>All of these</DropdownMenuLabel>
@@ -156,7 +152,7 @@ export function Browse({ filters }: { filters: BrowseFilters }) {
             </DropdownMenu>
             <Popover open={choosingYears} onOpenChange={setChoosingYears}>
               <PopoverTrigger asChild>
-                <FilterTrigger label={years} active={filters.from !== null || filters.to !== null} />
+                <FilterChip active={filters.from !== null || filters.to !== null}>{years}</FilterChip>
               </PopoverTrigger>
               <PopoverContent align="start" className="grid w-64 gap-3">
                 <YearRange from={filters.from} to={filters.to} onChange={(from, to) => set({ from, to })} />
@@ -185,7 +181,7 @@ export function Browse({ filters }: { filters: BrowseFilters }) {
             )}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <FilterTrigger label={filters.rating === null ? "Any rating" : `${filters.rating}+ on TMDB`} active={filters.rating !== null} />
+                <FilterChip active={filters.rating !== null}>{filters.rating === null ? "Any rating" : `${filters.rating}+ on TMDB`}</FilterChip>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start">
                 <DropdownMenuRadioGroup value={String(filters.rating ?? "")} onValueChange={(v) => set({ rating: v === "" ? null : Number(v) })}>
@@ -209,7 +205,7 @@ export function Browse({ filters }: { filters: BrowseFilters }) {
         view={
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <FilterTrigger label={SORT_LABELS[filters.sort]} active={false} aria-label={`Sort, ${SORT_LABELS[filters.sort]}`} />
+              <FilterChip active={false} aria-label={`Sort, ${SORT_LABELS[filters.sort]}`}>{SORT_LABELS[filters.sort]}</FilterChip>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuRadioGroup value={filters.sort} onValueChange={(v) => set({ sort: v as BrowseSort })}>
@@ -231,11 +227,11 @@ export function Browse({ filters }: { filters: BrowseFilters }) {
       {error !== null && results === null ? (
         <ErrorState title="TMDB isn't answering" description="It's usually back in a moment." detail={error} action={<Button onClick={() => navigate(browsePath(filters), { replace: true })}>Try again</Button>} />
       ) : results === null ? (
-        <div aria-label="Loading" className={POSTER_GRID}>
+        <Loading label="Loading titles" className={POSTER_GRID}>
           {Array.from({ length: 10 }, (_, i) => (
             <Skeleton key={i} className="aspect-[2/3]" />
           ))}
-        </div>
+        </Loading>
       ) : results.items.length === 0 && !loading ? (
         <EmptyState icon={Filter} title="Nothing matches all of that" description="Try fewer filters." action={narrowed ? <Button onClick={clear}>Clear filters</Button> : undefined} />
       ) : (

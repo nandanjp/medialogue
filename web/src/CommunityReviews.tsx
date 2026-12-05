@@ -4,7 +4,7 @@ import { api } from "./api.ts";
 import { navigate, useCrumbs } from "./routing.ts";
 import type { CommunityReview } from "../../src/public/shared.ts";
 import { ReviewCard } from "@/components/review-card.tsx";
-import { Button, EmptyState, ErrorState, LoadMore, Page, PageHeader, Skeleton } from "@kujoforall/paper-ui";
+import { Button, EmptyState, ErrorState, LoadMore, Loading, Page, PageHeader, Skeleton } from "@kujoforall/paper-ui";
 
 /** Every published review on medialogue, newest first, a page at a time. */
 export function CommunityReviews({ myHandle }: { myHandle: string | null }) {
@@ -34,11 +34,11 @@ export function CommunityReviews({ myHandle }: { myHandle: string | null }) {
       {error !== null && reviews === null ? (
         <ErrorState title="Reviews could not be loaded" detail={error} action={<Button onClick={() => load(null)}>Try again</Button>} />
       ) : reviews === null ? (
-        <div aria-label="Loading" className="grid gap-4 sm:grid-cols-2 @4xl:grid-cols-3">
+        <Loading label="Loading reviews" className="grid gap-4 sm:grid-cols-2 @4xl:grid-cols-3">
           {Array.from({ length: 6 }, (_, i) => (
             <Skeleton key={i} className="h-40" />
           ))}
-        </div>
+        </Loading>
       ) : reviews.length === 0 ? (
         <EmptyState icon={PenLine} title="No one has published a review yet" description="Yours could be the first: write one, then make it public." action={<Button onClick={() => navigate("/reviews")}>Your reviews</Button>} />
       ) : (

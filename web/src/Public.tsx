@@ -19,6 +19,7 @@ import {
   DocumentLayout,
   EmptyState,
   ErrorState,
+  Loading,
   NotFound as NotFoundState,
   Page,
   PageHeader,
@@ -51,27 +52,25 @@ function usePublic<T>(fetch: () => Promise<T>, deps: unknown[]): [Loaded<T>, () 
 /** The frame of a page anyone can read: the kit's top bar with the name of the place and a way in, no sidebar. */
 function PublicFrame({ signedIn, children }: { signedIn: boolean; children: ReactNode }) {
   return (
-    <div className="min-h-dvh bg-surface">
-      <TopBarShell
-        width="reading"
-        brand={
-          <Link href="/" className="flex items-center gap-2 text-sm font-semibold text-ink">
-            <BrandMark className="size-5 text-caption" />
-            medialogue
-          </Link>
-        }
-        actions={
-          <>
-            <Button variant="ghost" size="sm" asChild>
-              <Link href={signedIn ? "/" : "/?from=public"}>{signedIn ? "Your library" : "Sign in"}</Link>
-            </Button>
-            <ThemeToggle />
-          </>
-        }
-      >
-        {children}
-      </TopBarShell>
-    </div>
+    <TopBarShell
+      width="reading"
+      brand={
+        <Link href="/" className="flex items-center gap-2 text-sm font-semibold text-ink">
+          <BrandMark className="size-5 text-caption" />
+          medialogue
+        </Link>
+      }
+      actions={
+        <>
+          <Button variant="ghost" size="sm" asChild>
+            <Link href={signedIn ? "/" : "/?from=public"}>{signedIn ? "Your library" : "Sign in"}</Link>
+          </Button>
+          <ThemeToggle />
+        </>
+      }
+    >
+      {children}
+    </TopBarShell>
   );
 }
 
@@ -79,23 +78,23 @@ function PublicFrame({ signedIn, children }: { signedIn: boolean; children: Reac
 function Unready({ loaded, what, retry }: { loaded: Exclude<Loaded<unknown>, { state: "ready" }>; what: string; retry: () => void }) {
   if (loaded.state === "loading")
     return (
-      <div aria-label="Loading" className="mx-auto grid max-w-[44rem] gap-3 px-5 pt-12">
+      <Loading label="Loading" className="mx-auto grid max-w-measure gap-3 px-5 pt-12">
         <Skeleton className="aspect-[2/3] w-24" />
         <Skeleton className="h-9 w-72" />
         <Skeleton className="h-5 w-56" />
         <Skeleton className="mt-6 h-40" />
-      </div>
+      </Loading>
     );
   if (loaded.state === "missing")
     return (
-      <div className="px-5 pt-16">
+      <Page width="reading">
         <NotFoundState title="Nothing here" description={`This ${what} doesn't exist, or isn't public.`} action={<Button onClick={() => navigate("/")}>Go to medialogue</Button>} />
-      </div>
+      </Page>
     );
   return (
-    <div className="px-5 pt-16">
+    <Page width="reading">
       <ErrorState title={`This ${what} could not be loaded`} detail={loaded.message} action={<Button onClick={retry}>Try again</Button>} />
-    </div>
+    </Page>
   );
 }
 

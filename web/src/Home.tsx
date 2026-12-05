@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Tv } from "lucide-react";
 import { api, type Account } from "./api.ts";
 import { libraryPath, Link, navigate, searchPath, useCrumbs } from "./routing.ts";
@@ -8,7 +8,7 @@ import { HOME_ROWS } from "../../src/discover/shared.ts";
 import { EntryCard } from "@/components/entry-card.tsx";
 import { PosterRow, ShelfSkeleton } from "@/components/poster-row.tsx";
 import { useLibraryKeys } from "@/lib/library-keys.ts";
-import { Button, EmptyState, Page, PageHeader, SearchField, Shelf, TextLink, useToast } from "@kujoforall/paper-ui";
+import { Button, EmptyState, ErrorState, Page, PageHeader, SearchField, Section, Shelf, TextLink, useToast } from "@kujoforall/paper-ui";
 
 const keyOf = (e: LibraryEntry) => `${e.title.kind}:${e.title.externalId}`;
 
@@ -17,15 +17,20 @@ export function Home({ account }: { account: Account }) {
   const toast = useToast();
   const [text, setText] = useState("");
   const [watching, setWatching] = useState<LibraryEntry[] | null>(null);
+  const [watchingFailed, setWatchingFailed] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [rows, setRows] = useState<DiscoverRow[] | null>(null);
   const library = useLibraryKeys();
 
+  const loadWatching = useCallback(() => {
+    setWatchingFailed(null);
+    api.library("watching").then(setWatching, (e: unknown) => setWatchingFailed(e instanceof Error ? e.message : String(e)));
+  }, []);
   useEffect(() => {
-    api.library("watching").then(setWatching, () => setWatching([]));
+    loadWatching();
     // Home shows a taste of Discover; if it cannot be had, Home is simply shorter.
     api.discover(HOME_ROWS).then(setRows, () => setRows([]));
-  }, []);
+  }, [loadWatching]);
 
   const next = (entry: LibraryEntry) => {
     const key = keyOf(entry);
@@ -51,13 +56,16 @@ export function Home({ account }: { account: Account }) {
       </form>
 
       <div className="mt-12 grid gap-12">
-        {watching === null ? (
+        {watchingFailed !== null ? (
+          <Section title="Continue watching">
+            <ErrorState compact title="What you're watching couldn't be loaded" detail={watchingFailed} action={<Button size="sm" onClick={loadWatching}>Try again</Button>} />
+          </Section>
+        ) : watching === null ? (
           <ShelfSkeleton />
         ) : watching.length === 0 ? (
-          <section>
-            <h2 className="text-h3 text-ink">Continue watching</h2>
+          <Section title="Continue watching">
             <EmptyState compact icon={Tv} title="Nothing on the go" description="Find a show and mark the first episode watched, and it waits for you here." action={<Button onClick={() => navigate("/discover")}>Find something</Button>} />
-          </section>
+          </Section>
         ) : (
           <Shelf
             title="Continue watching"
@@ -82,9 +90,9 @@ export function Home({ account }: { account: Account }) {
       </div>
       {rows !== null && rows.length > 0 && (
         <p className="mt-8">
-          <Link href="/discover" className="text-sm text-ink-secondary hover:text-ink">
-            More on Discover →
-          </Link>
+          <TextLink variant="action" asChild>
+            <Link href="/discover">More on Discover</Link>
+          </TextLink>
         </p>
       )}
     </Page>

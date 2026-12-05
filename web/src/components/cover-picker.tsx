@@ -3,7 +3,22 @@ import { api } from "../api.ts";
 import { tmdbImage, type CatalogKind } from "../../../src/catalog/shared.ts";
 import type { Header } from "../../../src/reviews/shared.ts";
 import { imageUrl, uploadImage } from "@/lib/image-prep.ts";
-import { Callout, Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle, FileDropArea, Image, ProgressBar, Skeleton } from "@kujoforall/paper-ui";
+import {
+  Button,
+  Callout,
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  ErrorState,
+  FileDropArea,
+  Image,
+  Loading,
+  ProgressBar,
+  Skeleton,
+} from "@kujoforall/paper-ui";
 
 export const coverSrc = (header: Header): string | null =>
   header === null ? null : "imageId" in header ? imageUrl(header.imageId) : tmdbImage(header.backdropPath, "w1280");
@@ -17,10 +32,11 @@ export function CoverPicker({ open, kind, id, onPick, onClose }: { open: boolean
   const [stills, setStills] = useState<string[] | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [stillsFailed, setStillsFailed] = useState(false);
 
   useEffect(() => {
-    if (open && stills === null) api.backdrops(kind, id).then(setStills, () => setStills([]));
-  }, [open, kind, id, stills]);
+    if (open && stills === null && !stillsFailed) api.backdrops(kind, id).then(setStills, () => setStillsFailed(true));
+  }, [open, kind, id, stills, stillsFailed]);
 
   const pick = (header: Header) => {
     setError(null);
@@ -56,13 +72,16 @@ export function CoverPicker({ open, kind, id, onPick, onClose }: { open: boolean
             <ProgressBar value={Math.round(progress * 100)} max={100} label="Uploading" />
           )}
           <p className="text-caption text-ink-secondary">Or a still from TMDB</p>
-          {stills === null ? (
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {stillsFailed ? (
+            <ErrorState compact title="TMDB's stills couldn't be loaded" action={<Button size="sm" onClick={() => setStillsFailed(false)}>Try again</Button>} />
+          ) : stills === null ? (
+            <Loading label="Loading stills" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {Array.from({ length: 6 }, (_, i) => (
                 <Skeleton key={i} className="aspect-video" />
               ))}
-            </div>
-          ) : stills.length === 0 ? (
+            </Loading>
+          ) : null}
+          {stills === null ? null : stills.length === 0 ? (
             <p className="text-sm text-ink-tertiary">TMDB has no stills for this title.</p>
           ) : (
             <ul className="grid max-h-80 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3">

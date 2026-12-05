@@ -12,7 +12,7 @@ export function Poster({ path, alt, size = "w342", className }: { path: string |
       aspect={2 / 3}
       loading="lazy"
       icon={<Clapperboard />}
-      className={cn("rounded-surface shadow-[inset_0_0_0_1px_var(--hairline)]", className)}
+      className={cn("rounded-surface shadow-edge", className)}
     />
   );
 }

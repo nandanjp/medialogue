@@ -59,11 +59,11 @@ export function Discover({ myHandle }: { myHandle: string | null }) {
         {recent !== null && recent.length > 0 && (
           <Section
             title="Recent reviews"
+            description="What people on medialogue have published"
             aside={
               <TextLink variant="action" asChild><Link href="/discover/reviews">See all</Link></TextLink>
             }
           >
-            <p className="-mt-1 mb-3 text-sm text-ink-secondary">What people on medialogue have published</p>
             <ul className="grid gap-4 sm:grid-cols-2 @4xl:grid-cols-3">
               {recent.map((r) => (
                 <li key={`${r.author.handle}:${r.title.kind}:${r.title.externalId}:${r.season ?? ""}`}>

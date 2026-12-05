@@ -6,7 +6,7 @@ import type { SearchResult } from "../../src/catalog/shared.ts";
 import { POSTER_GRID, PosterCard } from "@/components/poster-row.tsx";
 import { useLibraryKeys } from "@/lib/library-keys.ts";
 import { TmdbCredit } from "@/components/tmdb-credit.tsx";
-import { Button, EmptyState, ErrorState, LoadMore, Page, PageHeader, SearchField, Skeleton } from "@kujoforall/paper-ui";
+import { Button, EmptyState, ErrorState, LoadMore, Loading, Page, PageHeader, SearchField, Skeleton } from "@kujoforall/paper-ui";
 
 /** Long enough to skip the letters of a word being typed, short enough to feel live. */
 const DEBOUNCE_MS = 300;
@@ -84,11 +84,11 @@ export function Search({ query }: { query: string }) {
         {error !== null && results === null ? (
           <ErrorState title="Search isn't answering" description="TMDB didn't reply. It's usually back in a moment." detail={error} action={<Button onClick={() => navigate(searchPath(query), { replace: true })}>Try again</Button>} />
         ) : results === null && loading ? (
-          <div aria-label="Searching" className={POSTER_GRID}>
+          <Loading label="Searching" className={POSTER_GRID}>
             {Array.from({ length: 10 }, (_, i) => (
               <Skeleton key={i} className="aspect-[2/3]" />
             ))}
-          </div>
+          </Loading>
         ) : results !== null && results.items.length === 0 && !loading ? (
           <EmptyState icon={SearchX} title={`Nothing called “${results.query}”`} description="Try its original title, or fewer words." />
         ) : results !== null ? (

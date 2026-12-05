@@ -1,6 +1,6 @@
 import { signInUrl } from "./api.ts";
 import { BrandMark } from "@/components/brand-mark.tsx";
-import { Button, Callout, FocusShell, ThemeToggle } from "@kujoforall/paper-ui";
+import { Button, Callout, FocusShell, Heading, Text, ThemeToggle } from "@kujoforall/paper-ui";
 import { SignInScene } from "@/components/sign-in-scene.tsx";
 
 /** What `/api/auth/google/callback` sends back in `?signin=` when it could not sign anyone in. */
@@ -31,8 +31,10 @@ export function SignIn() {
       footer={<span>Your library and reviews are private unless you choose to share a review.</span>}
     >
       <div className="animate-rise-in">
-        <h1 className="text-title text-ink">Welcome to medialogue</h1>
-        <p className="mt-1 mb-8 text-ink-secondary">Keep track of what you watch, and write about it properly.</p>
+        <Heading level="title">Welcome to medialogue</Heading>
+        <Text tone="secondary" className="mb-8">
+          Keep track of what you watch, and write about it properly.
+        </Text>
 
         <Button asChild size="lg" className="w-full">
           <a href={signInUrl(returnTo)}>

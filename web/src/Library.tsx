@@ -7,7 +7,7 @@ import { labelFor, tmdbImage } from "../../src/catalog/shared.ts";
 import { STATUS_COLOR } from "@/components/status-badge.tsx";
 import { LABEL_COLOURS } from "@/components/title-label.tsx";
 import { useSavedViews } from "@/lib/saved-views.ts";
-import { Button, Database, EmptyState, ErrorState, Page, PageHeader, Skeleton, useToast } from "@kujoforall/paper-ui";
+import { Button, Database, EmptyState, ErrorState, Loading, Page, PageHeader, Skeleton, useToast } from "@kujoforall/paper-ui";
 import { newView, type Property, type Row, type View } from "@kujoforall/paper-ui/lib/database";
 
 /* The library as the kit's database (ADR-0017): a table, a board by status and
@@ -111,12 +111,12 @@ export function Library({ statuses }: { statuses: Status[] }) {
       {error !== null && entries === null ? (
         <ErrorState title="Your library could not be loaded" detail={error} action={<Button onClick={load}>Try again</Button>} />
       ) : entries === null ? (
-        <div aria-label="Loading" className="grid gap-2">
+        <Loading label="Loading your library" className="grid gap-2">
           <Skeleton className="h-8 w-64" />
           {Array.from({ length: 6 }, (_, i) => (
             <Skeleton key={i} className="h-9" />
           ))}
-        </div>
+        </Loading>
       ) : entries.length === 0 ? (
         <EmptyState
           icon={LibraryBig}

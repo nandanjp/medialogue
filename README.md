@@ -73,6 +73,11 @@ work.
       (account, public profile, appearance), deleting the account asks for a typed
       phrase; public reviews and profiles sit in the kit's top bar, a review as a
       document page, with the kit's loading, not-found and error states.
+- [x] **19 — Audit sweep.** An independent read of every screen for anything hand-built
+      the kit has: the editor's save state is the kit's SaveStatus with a retry, loads
+      that failed say so (no longer passing for "nothing here"), loading regions are
+      announced, filter chips and section descriptions come from the kit, and every
+      screen fits a 390px column.
 
 ## Configuration
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { CalendarDays, ChevronDown, CircleDot, Pencil, Plus, SkipForward, TrendingUp, X } from "lucide-react";
 import { api } from "../api.ts";
 import type { TitleDetail } from "../../../src/catalog/shared.ts";
@@ -10,7 +10,9 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  ErrorState,
   Field,
+  Loading,
   NumberInput,
   Popover,
   PopoverContent,
@@ -36,10 +38,15 @@ export function LibraryPanel({ title }: { title: TitleDetail }) {
   const [entry, setEntry] = useState<LibraryEntry | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [setting, setSetting] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
 
-  useEffect(() => {
-    api.entry(title.kind, title.externalId).then(setEntry, () => setEntry(null));
+  // A failed fetch is said, not shown as "not in your library": that would offer to add what may be there.
+  const load = useCallback(() => {
+    setFailed(null);
+    setEntry(undefined);
+    api.entry(title.kind, title.externalId).then(setEntry, (e: unknown) => setFailed(e instanceof Error ? e.message : String(e)));
   }, [title.kind, title.externalId]);
+  useEffect(load, [load]);
 
   const run = (work: () => Promise<LibraryEntry | null>) => {
     setBusy(true);
@@ -53,13 +60,14 @@ export function LibraryPanel({ title }: { title: TitleDetail }) {
   };
   const setStatus = (status: Status) => run(() => api.setEntry(title.kind, title.externalId, status));
 
+  if (failed !== null) return <ErrorState compact title="Your library couldn't be checked" detail={failed} action={<Button size="sm" onClick={load}>Try again</Button>} />;
   // Until the entry is known, its rows' shape: a button that changes its mind is worse than a pause.
   if (entry === undefined)
     return (
-      <div aria-label="Loading" className="grid gap-2">
+      <Loading label="Loading your library" className="grid gap-2">
         <Skeleton className="h-7 w-64" />
         <Skeleton className="h-7 w-80" />
-      </div>
+      </Loading>
     );
 
   const isShow = title.kind === "tv";

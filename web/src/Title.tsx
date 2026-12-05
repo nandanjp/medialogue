@@ -8,7 +8,7 @@ import { CommunityPanel } from "@/components/community-panel.tsx";
 import { ReviewsPanel } from "@/components/reviews-panel.tsx";
 import { TitleLabel } from "@/components/title-label.tsx";
 import { TmdbCredit } from "@/components/tmdb-credit.tsx";
-import { Badge, Button, DocumentLayout, ErrorState, Image, NotFound as NotFoundState, Section, Skeleton } from "@kujoforall/paper-ui";
+import { Badge, Button, DocumentLayout, ErrorState, Image, Loading, NotFound as NotFoundState, Page, Section, Skeleton } from "@kujoforall/paper-ui";
 
 const countryName = (code: string): string => new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code;
 const year = (date: string | null): string | null => date?.slice(0, 4) ?? null;
@@ -54,26 +54,26 @@ export function Title({ kind, id, myHandle }: { kind: CatalogKind; id: number; m
 
   if (error?.missing)
     return (
-      <div className="px-5 pt-16">
+      <Page width="reading">
         <NotFoundState title="TMDB has no such title" description="It may have been removed, or the link is wrong." action={<Button onClick={() => navigate("/search")}>Search for it</Button>} />
-      </div>
+      </Page>
     );
   if (error !== null)
     return (
-      <div className="px-5 pt-16">
+      <Page width="reading">
         <ErrorState title="This title could not be loaded" detail={error.message} action={<Button onClick={load}>Try again</Button>} />
-      </div>
+      </Page>
     );
   if (title === null)
     return (
-      <div aria-label="Loading">
+      <Loading label="Loading the title">
         <Skeleton className="h-[min(30vh,16rem)] rounded-none" />
-        <div className="mx-auto -mt-16 grid max-w-[44rem] gap-3 px-5">
+        <div className="mx-auto -mt-16 grid max-w-measure gap-3 px-5">
           <Skeleton className="aspect-[2/3] w-28" />
           <Skeleton className="h-9 w-72" />
           <Skeleton className="h-4 w-56" />
         </div>
-      </div>
+      </Loading>
     );
 
   const regular = title.seasons.filter((s) => s.number !== 0);
@@ -113,10 +113,10 @@ export function Title({ kind, id, myHandle }: { kind: CatalogKind; id: number; m
       <ReviewsPanel title={title} />
       <CommunityPanel title={title} myHandle={myHandle} />
       {regular.length > 0 && (
-        <Section title="Seasons" className="mt-12!">
+        <Section title="Seasons">
           <ul className="flex flex-col">
             {[...regular, ...(specials === undefined ? [] : [specials])].map((s) => (
-              <li key={s.number} className="flex items-center gap-3 py-2 shadow-[inset_0_-1px_0_var(--hairline)] last:shadow-none">
+              <li key={s.number} className="flex items-center gap-3 py-2 shadow-edge-b last:shadow-none">
                 <Poster path={s.posterPath} alt="" size="w185" className="w-10 shrink-0" />
                 <div className="min-w-0 flex-1">
                   <p className={s.number === 0 ? "text-sm text-ink-secondary" : "text-sm font-medium text-ink"}>{s.name}</p>
