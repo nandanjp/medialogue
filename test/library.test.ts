@@ -89,6 +89,7 @@ describe("library", needsDb, () => {
     assert.deepEqual(done.progress, { season: 2, episode: 8 }, "completing a show means every episode");
     assert.equal(done.watchedEpisodes, 24);
     assert.equal(done.totalEpisodes, 24, "specials are not counted");
+    assert.equal(done.next, null, "nothing is next after the last episode");
 
     const again = await json(await put(me, `tv/${id}`, { status: "completed" }));
     assert.equal(again.finishedAt, done.finishedAt, "re-saying completed keeps the date");
@@ -97,6 +98,7 @@ describe("library", needsDb, () => {
     assert.equal(rewatch.status, "watching", "a rewatch does not complete itself again");
     assert.equal(rewatch.finishedAt, null);
     assert.equal(rewatch.progress, null, "a rewatch starts from the beginning");
+    assert.deepEqual(rewatch.next, { season: 1, episode: 1 }, "next is the first episode");
 
     const back = await json(await put(me, `tv/${id}`, { status: "planned" }));
     assert.deepEqual([back.startedAt, back.finishedAt, back.progress], [null, null, null]);

@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Tv } from "lucide-react";
+import { PenLine, Tv } from "lucide-react";
 import { api, type Account } from "./api.ts";
-import { libraryPath, Link, navigate, searchPath, useCrumbs } from "./routing.ts";
+import { libraryPath, Link, navigate, reviewPath, searchPath, useCrumbs } from "./routing.ts";
 import type { LibraryEntry } from "../../src/library/shared.ts";
 import { HOME_ROWS } from "../../src/discover/shared.ts";
 import { EntryCard } from "@/components/entry-card.tsx";
@@ -12,12 +12,21 @@ import { errorMessage } from "@/lib/format.ts";
 import { useResource } from "@kujoforall/paper-ui/hooks/use-resource";
 
 const keyOf = (e: LibraryEntry) => `${e.title.kind}:${e.title.externalId}`;
+/** Finished titles asked about at once: a row's worth, the latest first, not a backlog. */
+const ASK_ABOUT = 8;
 
 export function Home({ account }: { account: Account }) {
   useCrumbs([{ label: "Home" }]);
   const toast = useToast();
   const [text, setText] = useState("");
-  const { data: watching, error: watchingFailed, reload: loadWatching, setData: setWatching } = useResource((signal) => api.library("watching", signal), []);
+  // The whole library, split three ways below: what is on the go, what is planned, and what is finished but unreviewed.
+  const { data: entries, error: watchingFailed, reload: loadWatching, setData: setEntries } = useResource((signal) => api.library(undefined, signal), []);
+  const watching = entries?.filter((e) => e.status === "watching");
+  const planned = entries?.filter((e) => e.status === "planned") ?? [];
+  // Reviews only decide which finished titles to ask about; without them, nothing is asked.
+  const { data: reviews } = useResource((signal) => api.reviews(signal), []);
+  const reviewed = new Set((reviews ?? []).filter((r) => r.season === null).map((r) => `${r.title.kind}:${r.title.externalId}`));
+  const toReview = reviews === undefined ? [] : (entries ?? []).filter((e) => e.status === "completed" && !reviewed.has(keyOf(e))).slice(0, ASK_ABOUT);
   const [busy, setBusy] = useState<string | null>(null);
   // Home shows a taste of Discover; if it cannot be had, Home is simply shorter.
   const { data: rows, error: rowsFailed } = useResource((signal) => api.discover(HOME_ROWS, signal), []);
@@ -28,7 +37,8 @@ export function Home({ account }: { account: Account }) {
     setBusy(key);
     api
       .watchedNext(entry.title.kind, entry.title.externalId)
-      .then((updated) => setWatching((all) => all?.map((e) => (keyOf(e) === key ? updated : e)).filter((e) => e.status === "watching")))
+      // The last episode finishes it, and it moves from Continue watching to the titles to review.
+      .then((updated) => setEntries((all) => all?.map((e) => (keyOf(e) === key ? updated : e))))
       .catch((e: unknown) => toast({ tone: "error", message: errorMessage(e) }))
       .finally(() => setBusy(null));
   };
@@ -69,6 +79,40 @@ export function Home({ account }: { account: Account }) {
           >
             {watching.map((entry) => (
               <EntryCard key={keyOf(entry)} entry={entry} busy={busy === keyOf(entry)} onNext={() => next(entry)} />
+            ))}
+          </Shelf>
+        )}
+
+        {toReview.length > 0 && (
+          <Shelf title="Finished — how was it?" description="Rate it and say why, while it's fresh" itemClassName="w-32 sm:w-36">
+            {toReview.map((entry) => (
+              <EntryCard
+                key={keyOf(entry)}
+                entry={entry}
+                action={
+                  <Button size="sm" variant="ghost" className="mt-1 -ml-2 text-ink-secondary" onClick={() => navigate(reviewPath(entry.title.kind, entry.title.externalId))} aria-label={`Review ${entry.title.name}`}>
+                    <PenLine />
+                    Review it
+                  </Button>
+                }
+              />
+            ))}
+          </Shelf>
+        )}
+
+        {planned.length > 0 && (
+          <Shelf
+            title="Up next on your list"
+            description="What you plan to watch"
+            itemClassName="w-32 sm:w-36"
+            action={
+              <TextLink variant="action" asChild>
+                <Link href={libraryPath(["planned"])}>All {planned.length}</Link>
+              </TextLink>
+            }
+          >
+            {planned.map((entry) => (
+              <EntryCard key={keyOf(entry)} entry={entry} />
             ))}
           </Shelf>
         )}
