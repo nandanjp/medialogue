@@ -4,7 +4,7 @@ import type { CatalogKind, SearchResult } from "../../../src/catalog/shared.ts";
 import { Link, titlePath } from "../routing.ts";
 import { Poster } from "@/components/poster.tsx";
 import { TitleLabel } from "@/components/title-label.tsx";
-import { ImageCard, ImageCardBadge, ImageCardButton, Loading, Shelf, Skeleton, Tooltip } from "@kujoforall/paper-ui";
+import { ImageCard, ImageCardBadge, ImageCardButton, Shelf, ShelfSkeleton, Tooltip } from "@kujoforall/paper-ui";
 
 /** Posters as a grid: two across on a phone, five at the widest. */
 export const POSTER_GRID = "grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 @3xl:grid-cols-4 @5xl:grid-cols-5";
@@ -80,15 +80,5 @@ export function PosterCard({ item, owned, onAdd }: { item: SearchResult; owned: 
 }
 
 /** A row's shape while it loads: a heading and a few posters. */
-export function ShelfSkeleton() {
-  return (
-    <Loading className="grid gap-3">
-      <Skeleton className="h-6 w-48" />
-      <div className="flex gap-4 overflow-hidden">
-        {Array.from({ length: 6 }, (_, i) => (
-          <Skeleton key={i} className="aspect-[2/3] w-32 shrink-0 sm:w-36" />
-        ))}
-      </div>
-    </Loading>
-  );
-}
+/** A row of posters on its way: the kit's ShelfSkeleton, its cards the width PosterRow's are. */
+export const PosterRowSkeleton = () => <ShelfSkeleton itemClassName="w-32 sm:w-36" />;

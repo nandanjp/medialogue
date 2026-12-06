@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ImagePlus, MessageSquareQuote, MoreHorizontal, Star, Trash2 } from "lucide-react";
 import { api, NotFound } from "./api.ts";
 import { Link, navigate, titlePath, useCrumbs } from "./routing.ts";
-import type { CatalogKind, TitleDetail } from "../../src/catalog/shared.ts";
+import type { CatalogKind } from "../../src/catalog/shared.ts";
 import { MAX_VERDICT, type Header, type Review } from "../../src/reviews/shared.ts";
 import { reviewSlug } from "../../src/people/shared.ts";
 import type { Account } from "./api.ts";
@@ -18,20 +18,18 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  ErrorState,
-  Loading,
-  NotFound as NotFoundState,
-  Page,
   Property,
   PropertyList,
   QuietInput,
   Rating,
   ShareLink,
-  Skeleton,
   TextLink,
   useConfirm,
   useToast,
 } from "@kujoforall/paper-ui";
+import { errorMessage } from "@/lib/format.ts";
+import { useResource } from "@kujoforall/paper-ui/hooks/use-resource";
+import { Failed, Missing, PosterSkeleton } from "@/components/states.tsx";
 
 /** The verdict is saved this long after the last keystroke, and on leaving the field. */
 const VERDICT_DELAY_MS = 600;
@@ -42,48 +40,24 @@ const VERDICT_DELAY_MS = 600;
 export function ReviewPage({ kind, id, season, account }: { kind: CatalogKind; id: number; season: number | null; account: Account }) {
   const toast = useToast();
   const confirm = useConfirm();
-  const [title, setTitle] = useState<TitleDetail | null>(null);
-  const [review, setReview] = useState<Review | null | undefined>(undefined);
-  const [error, setError] = useState<{ missing: boolean; message: string } | null>(null);
+  // The title and its review, loaded together; an edit replaces the review.
+  const { data, error, reload, setData } = useResource(
+    (signal) => Promise.all([api.title(kind, id, signal), api.review(kind, id, season, signal)]).then(([title, review]) => ({ title, review })),
+    [kind, id, season],
+  );
+  const title = data?.title;
+  const review = data?.review;
+  const setReview = (next: Review | null) => setData((d) => (d === undefined ? d : { ...d, review: next }));
   const [choosingCover, setChoosingCover] = useState(false);
   const seasonName = season === null ? null : (title?.seasons.find((s) => s.number === season)?.name ?? `Season ${season}`);
-  useCrumbs([{ label: "Reviews", href: "/reviews" }, { label: title === null ? "…" : seasonName === null ? title.name : `${title.name} · ${seasonName}` }]);
+  useCrumbs([{ label: "Reviews", href: "/reviews" }, { label: title === undefined ? "…" : seasonName === null ? title.name : `${title.name} · ${seasonName}` }]);
 
-  const load = useCallback(() => {
-    setReview(undefined);
-    setError(null);
-    Promise.all([api.title(kind, id), api.review(kind, id, season)])
-      .then(([t, r]) => {
-        setTitle(t);
-        setReview(r);
-      })
-      .catch((e: unknown) => setError({ missing: e instanceof NotFound, message: e instanceof Error ? e.message : String(e) }));
-  }, [kind, id, season]);
-  useEffect(load, [load]);
+  if (error instanceof NotFound) return <Missing title="TMDB has no such title" href="/reviews" action="Your reviews" />;
+  if (error !== null) return <Failed title="This review could not be loaded" error={error} retry={reload} />;
+  if (title === undefined || review === undefined)
+    return <DocumentLayout loading label="Loading the review" icon={<PosterSkeleton className="w-20 sm:w-24" />} />;
 
-  if (error?.missing)
-    return (
-      <Page width="reading">
-        <NotFoundState title="TMDB has no such title" action={<Button onClick={() => navigate("/reviews")}>Your reviews</Button>} />
-      </Page>
-    );
-  if (error !== null)
-    return (
-      <Page width="reading">
-        <ErrorState title="This review could not be loaded" detail={error.message} action={<Button onClick={load}>Try again</Button>} />
-      </Page>
-    );
-  if (title === null || review === undefined)
-    return (
-      <Loading label="Loading" className="mx-auto grid max-w-measure gap-3 px-5 pt-16">
-        <Skeleton className="aspect-[2/3] w-24" />
-        <Skeleton className="h-9 w-72" />
-        <Skeleton className="h-6 w-56" />
-        <Skeleton className="mt-6 h-40" />
-      </Loading>
-    );
-
-  const fail = (e: unknown) => toast({ tone: "error", message: e instanceof Error ? e.message : String(e) });
+  const fail = (e: unknown) => toast({ tone: "error", message: errorMessage(e) });
   const setHeader = (header: Header) => api.saveReviewDetails(kind, id, season, { header }).then(setReview);
   const header = review?.header ?? null;
   const remove = async () => {
@@ -186,7 +160,7 @@ function Details({
     api
       .saveReviewDetails(kind, id, season, details)
       .then(onSaved)
-      .catch((e: unknown) => toast({ tone: "error", message: `Not saved: ${e instanceof Error ? e.message : String(e)}` }));
+      .catch((e: unknown) => toast({ tone: "error", message: `Not saved: ${errorMessage(e)}` }));
 
   const flushVerdict = () => {
     clearTimeout(timer.current);

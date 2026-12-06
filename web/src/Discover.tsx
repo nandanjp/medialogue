@@ -1,14 +1,13 @@
-import { useCallback, useEffect, useState } from "react";
 import { SlidersHorizontal } from "lucide-react";
 import { api } from "./api.ts";
 import { browsePath, navigate, useCrumbs, Link } from "./routing.ts";
-import type { DiscoverRow } from "../../src/discover/shared.ts";
-import type { CommunityReview } from "../../src/public/shared.ts";
 import { ReviewCard } from "@/components/review-card.tsx";
-import { PosterRow, ShelfSkeleton } from "@/components/poster-row.tsx";
+import { PosterRow, PosterRowSkeleton } from "@/components/poster-row.tsx";
 import { TmdbCredit } from "@/components/tmdb-credit.tsx";
 import { useLibraryKeys } from "@/lib/library-keys.ts";
 import { Button, ErrorState, Page, PageHeader, Section, TextLink } from "@kujoforall/paper-ui";
+import { errorMessage } from "@/lib/format.ts";
+import { useResource } from "@kujoforall/paper-ui/hooks/use-resource";
 
 /** As many reviews as fill two rows at the widest layout. */
 const RECENT = 6;
@@ -16,22 +15,12 @@ const BROWSE = browsePath({ kind: "kdrama", genres: [], from: null, to: null, ai
 
 export function Discover({ myHandle }: { myHandle: string | null }) {
   useCrumbs([{ label: "Discover" }]);
-  const [rows, setRows] = useState<DiscoverRow[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [recent, setRecent] = useState<CommunityReview[] | null>(null);
+  const { data: rows, error, loading, reload } = useResource((signal) => api.discover(undefined, signal), []);
+  // A nicety beside the catalogue: if they cannot be had, the section is simply not shown.
+  const { data: recent } = useResource((signal) => api.recentReviews(null, signal).then((page) => page.reviews.slice(0, RECENT)), []);
   const library = useLibraryKeys();
 
-  const load = useCallback(() => {
-    setError(null);
-    setRows(null);
-    api.discover().then(setRows, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
-  }, []);
-  useEffect(() => {
-    load();
-    api.recentReviews(null).then((page) => setRecent(page.reviews.slice(0, RECENT)), () => setRecent([]));
-  }, [load]);
-
-  const unavailable = error !== null || (rows !== null && rows.length === 0);
+  const unavailable = !loading && (error !== null || rows?.length === 0);
   return (
     <Page>
       <PageHeader
@@ -46,17 +35,17 @@ export function Discover({ myHandle }: { myHandle: string | null }) {
       />
       <div className="grid gap-12">
         {unavailable ? (
-          <ErrorState title="The catalogue is unavailable right now" description="TMDB didn't answer. It's usually back in a moment." detail={error ?? undefined} action={<Button onClick={load}>Try again</Button>} />
-        ) : rows === null ? (
+          <ErrorState title="The catalogue is unavailable right now" description="TMDB didn't answer. It's usually back in a moment." detail={error === null ? undefined : errorMessage(error)} action={<Button onClick={reload}>Try again</Button>} />
+        ) : rows === undefined ? (
           <>
-            <ShelfSkeleton />
-            <ShelfSkeleton />
+            <PosterRowSkeleton />
+            <PosterRowSkeleton />
           </>
         ) : (
           rows.map((row) => <PosterRow key={row.key} title={row.title} subtitle={row.subtitle} items={row.items} inLibrary={library.has} onAdd={library.add} />)
         )}
 
-        {recent !== null && recent.length > 0 && (
+        {recent !== undefined && recent.length > 0 && (
           <Section
             title="Recent reviews"
             description="What people on medialogue have published"
@@ -74,7 +63,7 @@ export function Discover({ myHandle }: { myHandle: string | null }) {
           </Section>
         )}
       </div>
-      {rows !== null && rows.length > 0 && <TmdbCredit />}
+      {rows !== undefined && rows.length > 0 && <TmdbCredit />}
     </Page>
   );
 }

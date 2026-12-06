@@ -5,6 +5,7 @@ import { type AnyBlock, type CheckLink, DocumentEditor, spoilerBlock, type Uploa
 import { uploadImage } from "@/lib/image-prep.ts";
 import { fromKit, toKit } from "@/lib/review-blocks.ts";
 import { Button, Callout, SaveStatus } from "@kujoforall/paper-ui";
+import { errorMessage } from "@/lib/format.ts";
 
 /** The blocks medialogue adds to the kit's (ADR-0008). */
 export const REVIEW_EXTENSIONS = [spoilerBlock];
@@ -69,7 +70,7 @@ export function ReviewEditor({ target, blocks, revision }: { target: { kind: "tv
       } catch (err) {
         // Kept dirty, so a retry or the next edit tries again with everything.
         dirty.current = true;
-        setState({ kind: "failed", message: err instanceof Error ? err.message : String(err) });
+        setState({ kind: "failed", message: errorMessage(err) });
       } finally {
         sending.current = false;
       }

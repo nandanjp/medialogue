@@ -37,31 +37,34 @@ const changed = <T,>(value: T): T => {
 };
 
 export const api = {
-  me: () => request<Account>("GET", "/api/auth/me"),
+  me: (signal?: AbortSignal) => request<Account>("GET", "/api/auth/me", signal),
   signOut: () => request<void>("POST", "/api/auth/sign-out"),
   signOutEverywhere: () => request<void>("POST", "/api/auth/sign-out-everywhere"),
   saveProfile: (profile: { handle?: string; publicName?: string }) => request<{ handle: string | null; publicName: string | null }>("PATCH", "/api/profile", undefined, profile),
-  recentReviews: (after: string | null) => request<CommunityPage>("GET", after === null ? "/api/public/reviews" : `/api/public/reviews?after=${encodeURIComponent(after)}`),
-  titleReviews: (kind: CatalogKind, id: number) => request<CommunityReview[]>("GET", `/api/public/titles/${kind}/${id}/reviews`),
-  publicProfile: (handle: string) => request<PublicProfile>("GET", `/api/public/people/${encodeURIComponent(handle)}`),
-  publicReview: (handle: string, slug: string) => request<PublicReview>("GET", `/api/public/people/${encodeURIComponent(handle)}/reviews/${encodeURIComponent(slug)}`),
+  recentReviews: (after: string | null, signal?: AbortSignal) =>
+    request<CommunityPage>("GET", after === null ? "/api/public/reviews" : `/api/public/reviews?after=${encodeURIComponent(after)}`, signal),
+  titleReviews: (kind: CatalogKind, id: number, signal?: AbortSignal) => request<CommunityReview[]>("GET", `/api/public/titles/${kind}/${id}/reviews`, signal),
+  publicProfile: (handle: string, signal?: AbortSignal) => request<PublicProfile>("GET", `/api/public/people/${encodeURIComponent(handle)}`, signal),
+  publicReview: (handle: string, slug: string, signal?: AbortSignal) =>
+    request<PublicReview>("GET", `/api/public/people/${encodeURIComponent(handle)}/reviews/${encodeURIComponent(slug)}`, signal),
   deleteAccount: (confirm: string) => request<void>("DELETE", "/api/auth/account", undefined, { confirm }),
   search: (query: string, page: number, signal?: AbortSignal) =>
     request<SearchPage>("GET", `/api/catalog/search?q=${encodeURIComponent(query)}&page=${page}`, signal),
-  title: (kind: CatalogKind, id: number) => request<TitleDetail>("GET", `/api/catalog/${kind}/${id}`),
-  library: (status?: Status) => request<LibraryEntry[]>("GET", status === undefined ? "/api/library" : `/api/library?status=${status}`),
-  entry: (kind: CatalogKind, id: number) => request<{ entry: LibraryEntry | null }>("GET", `/api/library/${kind}/${id}`).then((r) => r.entry),
+  title: (kind: CatalogKind, id: number, signal?: AbortSignal) => request<TitleDetail>("GET", `/api/catalog/${kind}/${id}`, signal),
+  library: (status?: Status, signal?: AbortSignal) => request<LibraryEntry[]>("GET", status === undefined ? "/api/library" : `/api/library?status=${status}`, signal),
+  entry: (kind: CatalogKind, id: number, signal?: AbortSignal) => request<{ entry: LibraryEntry | null }>("GET", `/api/library/${kind}/${id}`, signal).then((r) => r.entry),
   setEntry: (kind: CatalogKind, id: number, status: Status, progress?: Progress | null) =>
     request<LibraryEntry>("PUT", `/api/library/${kind}/${id}`, undefined, progress === undefined ? { status } : { status, progress }).then(changed),
   watchedNext: (kind: CatalogKind, id: number) => request<LibraryEntry>("POST", `/api/library/${kind}/${id}/next`).then(changed),
   removeEntry: (kind: CatalogKind, id: number) => request<void>("DELETE", `/api/library/${kind}/${id}`).then(changed),
-  reviews: () => request<ReviewSummary[]>("GET", "/api/reviews"),
+  reviews: (signal?: AbortSignal) => request<ReviewSummary[]>("GET", "/api/reviews", signal),
   browse: (query: string, page: number, signal?: AbortSignal) => request<SearchPage>("GET", `/api/discover/browse?${query}&page=${page}`, signal),
-  genres: (type: "tv" | "movie") => request<Genre[]>("GET", `/api/discover/genres?type=${type}`),
-  discover: (rows?: string[]) => request<DiscoverRow[]>("GET", rows === undefined ? "/api/discover" : `/api/discover?rows=${rows.join(",")}`),
-  backdrops: (kind: CatalogKind, id: number) => request<string[]>("GET", `/api/catalog/${kind}/${id}/backdrops`),
-  reviewsOf: (kind: CatalogKind, id: number) => request<ReviewSummary[]>("GET", `/api/reviews/${kind}/${id}`),
-  review: (kind: CatalogKind, id: number, season: number | null) => request<{ review: Review | null }>("GET", `/api/reviews/${kind}/${id}/review${seasonQuery(season)}`).then((r) => r.review),
+  genres: (type: "tv" | "movie", signal?: AbortSignal) => request<Genre[]>("GET", `/api/discover/genres?type=${type}`, signal),
+  discover: (rows?: string[], signal?: AbortSignal) => request<DiscoverRow[]>("GET", rows === undefined ? "/api/discover" : `/api/discover?rows=${rows.join(",")}`, signal),
+  backdrops: (kind: CatalogKind, id: number, signal?: AbortSignal) => request<string[]>("GET", `/api/catalog/${kind}/${id}/backdrops`, signal),
+  reviewsOf: (kind: CatalogKind, id: number, signal?: AbortSignal) => request<ReviewSummary[]>("GET", `/api/reviews/${kind}/${id}`, signal),
+  review: (kind: CatalogKind, id: number, season: number | null, signal?: AbortSignal) =>
+    request<{ review: Review | null }>("GET", `/api/reviews/${kind}/${id}/review${seasonQuery(season)}`, signal).then((r) => r.review),
   saveReviewDetails: (kind: CatalogKind, id: number, season: number | null, details: { rating?: number | null; verdict?: string; header?: Header; visibility?: Visibility }) =>
     request<Review>("PATCH", `/api/reviews/${kind}/${id}/review${seasonQuery(season)}`, undefined, details),
   deleteReview: (kind: CatalogKind, id: number, season: number | null) => request<void>("DELETE", `/api/reviews/${kind}/${id}/review${seasonQuery(season)}`),

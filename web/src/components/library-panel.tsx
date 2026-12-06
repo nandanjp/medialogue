@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { CalendarDays, ChevronDown, CircleDot, Pencil, Plus, SkipForward, TrendingUp, X } from "lucide-react";
 import { api } from "../api.ts";
 import type { TitleDetail } from "../../../src/catalog/shared.ts";
-import { STATUSES, STATUS_LABELS, formatProgress, nextEpisode, type LibraryEntry, type Progress, type Status } from "../../../src/library/shared.ts";
+import { STATUSES, formatProgress, nextEpisode, type LibraryEntry, type Progress, type Status } from "../../../src/library/shared.ts";
 import { StatusBadge } from "@/components/status-badge.tsx";
 import {
   Button,
@@ -26,6 +26,8 @@ import {
   useConfirm,
   useToast,
 } from "@kujoforall/paper-ui";
+import { errorMessage } from "@/lib/format.ts";
+import { useResource } from "@kujoforall/paper-ui/hooks/use-resource";
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
@@ -35,18 +37,10 @@ const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 
 export function LibraryPanel({ title }: { title: TitleDetail }) {
   const toast = useToast();
   const confirm = useConfirm();
-  const [entry, setEntry] = useState<LibraryEntry | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [setting, setSetting] = useState(false);
-  const [failed, setFailed] = useState<string | null>(null);
-
   // A failed fetch is said, not shown as "not in your library": that would offer to add what may be there.
-  const load = useCallback(() => {
-    setFailed(null);
-    setEntry(undefined);
-    api.entry(title.kind, title.externalId).then(setEntry, (e: unknown) => setFailed(e instanceof Error ? e.message : String(e)));
-  }, [title.kind, title.externalId]);
-  useEffect(load, [load]);
+  const { data: entry, error: failed, reload: load, setData: setEntry } = useResource((signal) => api.entry(title.kind, title.externalId, signal), [title.kind, title.externalId]);
 
   const run = (work: () => Promise<LibraryEntry | null>) => {
     setBusy(true);
@@ -55,12 +49,12 @@ export function LibraryPanel({ title }: { title: TitleDetail }) {
         setEntry(next);
         setSetting(false);
       })
-      .catch((e: unknown) => toast({ tone: "error", message: e instanceof Error ? e.message : String(e) }))
+      .catch((e: unknown) => toast({ tone: "error", message: errorMessage(e) }))
       .finally(() => setBusy(false));
   };
   const setStatus = (status: Status) => run(() => api.setEntry(title.kind, title.externalId, status));
 
-  if (failed !== null) return <ErrorState compact title="Your library couldn't be checked" detail={failed} action={<Button size="sm" onClick={load}>Try again</Button>} />;
+  if (failed !== null) return <ErrorState compact title="Your library couldn't be checked" detail={errorMessage(failed)} action={<Button size="sm" onClick={load}>Try again</Button>} />;
   // Until the entry is known, its rows' shape: a button that changes its mind is worse than a pause.
   if (entry === undefined)
     return (

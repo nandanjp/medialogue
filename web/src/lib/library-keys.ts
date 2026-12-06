@@ -3,6 +3,7 @@ import { api } from "../api.ts";
 import { LIBRARY_CHANGED } from "./library-events.ts";
 import { useToast } from "@kujoforall/paper-ui";
 import type { CatalogKind } from "../../../src/catalog/shared.ts";
+import { errorMessage } from "@/lib/format.ts";
 
 const keyOf = (kind: CatalogKind, id: number) => `${kind}:${id}`;
 
@@ -28,7 +29,7 @@ export function useLibraryKeys() {
         await api.setEntry(kind, id, "planned");
         setKeys((prev) => new Set(prev).add(keyOf(kind, id)));
       } catch (e) {
-        toast({ tone: "error", message: `Not added: ${e instanceof Error ? e.message : String(e)}` });
+        toast({ tone: "error", message: `Not added: ${errorMessage(e)}` });
       }
     },
     [toast],

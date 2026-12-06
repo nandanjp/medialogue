@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { PenLine } from "lucide-react";
 import { api } from "./api.ts";
 import { navigate, reviewPath, useCrumbs } from "./routing.ts";
@@ -7,8 +7,11 @@ import { labelFor, tmdbImage } from "../../src/catalog/shared.ts";
 import { coverSrc } from "@/components/cover-picker.tsx";
 import { LABEL_COLOURS } from "@/components/title-label.tsx";
 import { useSavedViews } from "@/lib/saved-views.ts";
-import { Button, Database, EmptyState, ErrorState, Loading, Page, PageHeader, Skeleton, useToast } from "@kujoforall/paper-ui";
+import { Button, Database, EmptyState, Page, PageHeader, useToast } from "@kujoforall/paper-ui";
+import { useResource } from "@kujoforall/paper-ui/hooks/use-resource";
 import { newView, type Property, type Row, type Value, type View } from "@kujoforall/paper-ui/lib/database";
+import { errorMessage, formatCount } from "@/lib/format.ts";
+import { Failed } from "@/components/states.tsx";
 
 /* Your reviews as the kit's database: a table, covers and a list, each with its
    own filter and sort, kept in this browser. The title and dates are the
@@ -63,15 +66,8 @@ function ratingOf(value: Value): number | null | undefined {
 export function Reviews() {
   useCrumbs([{ label: "Reviews" }]);
   const toast = useToast();
-  const [reviews, setReviews] = useState<ReviewSummary[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { data: reviews, error, reload, setData: setReviews } = useResource((signal) => api.reviews(signal), []);
   const [views, setViews] = useSavedViews("medialogue-review-views", DEFAULT_VIEWS);
-
-  const load = useCallback(() => {
-    setError(null);
-    api.reviews().then(setReviews, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
-  }, []);
-  useEffect(load, [load]);
 
   const rows = useMemo(() => (reviews ?? []).map(toRow), [reviews]);
 
@@ -99,26 +95,17 @@ export function Reviews() {
         (kept) => setReviews((all) => all!.map((r) => (keyOf(r) === row.id ? { ...r, ...kept } : r))),
         (e: unknown) => {
           setReviews((all) => all!.map((r) => (keyOf(r) === row.id ? review : r)));
-          toast({ tone: "error", message: `${review.title.name} could not be saved: ${e instanceof Error ? e.message : String(e)}` });
+          toast({ tone: "error", message: `${review.title.name} could not be saved: ${errorMessage(e)}` });
         },
       );
     }
   };
 
-  const count = reviews?.length ?? 0;
+  if (error !== null && reviews === undefined) return <Failed title="Your reviews could not be loaded" error={error} retry={reload} />;
   return (
     <Page>
-      <PageHeader title="Reviews" lead={reviews === null ? undefined : `${count} review${count === 1 ? "" : "s"}. Rate, sum up and share them right here.`} />
-      {error !== null && reviews === null ? (
-        <ErrorState title="Your reviews could not be loaded" detail={error} action={<Button onClick={load}>Try again</Button>} />
-      ) : reviews === null ? (
-        <Loading label="Loading your reviews" className="grid gap-2">
-          <Skeleton className="h-8 w-64" />
-          {Array.from({ length: 4 }, (_, i) => (
-            <Skeleton key={i} className="h-9" />
-          ))}
-        </Loading>
-      ) : reviews.length === 0 ? (
+      <PageHeader title="Reviews" lead={reviews === undefined ? undefined : `${formatCount(reviews.length, "review")}. Rate, sum up and share them right here.`} />
+      {reviews !== undefined && reviews.length === 0 ? (
         <EmptyState
           icon={PenLine}
           title="No reviews yet"
@@ -128,13 +115,14 @@ export function Reviews() {
       ) : (
         <Database
           title="Your reviews"
+          loading={reviews === undefined}
           properties={PROPERTIES}
           rows={rows}
           views={views}
           onRowsChange={onRowsChange}
           onViewsChange={setViews}
           onOpenRow={(row) => {
-            const review = reviews.find((r) => keyOf(r) === row.id);
+            const review = reviews?.find((r) => keyOf(r) === row.id);
             if (review) navigate(reviewPath(review.title.kind, review.title.externalId, review.season));
           }}
           canAdd={false}

@@ -19,6 +19,7 @@ import {
   ProgressBar,
   Skeleton,
 } from "@kujoforall/paper-ui";
+import { errorMessage } from "@/lib/format.ts";
 
 export const coverSrc = (header: Header): string | null =>
   header === null ? null : "imageId" in header ? imageUrl(header.imageId) : tmdbImage(header.backdropPath, "w1280");
@@ -40,7 +41,7 @@ export function CoverPicker({ open, kind, id, onPick, onClose }: { open: boolean
 
   const pick = (header: Header) => {
     setError(null);
-    onPick(header).then(onClose, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+    onPick(header).then(onClose, (e: unknown) => setError(errorMessage(e)));
   };
 
   const upload = async (chosen: File) => {
@@ -51,7 +52,7 @@ export function CoverPicker({ open, kind, id, onPick, onClose }: { open: boolean
       await onPick({ imageId: image.id });
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(errorMessage(e));
     } finally {
       setProgress(null);
     }

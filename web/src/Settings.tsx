@@ -19,6 +19,7 @@ import {
   useTheme,
   useToast,
 } from "@kujoforall/paper-ui";
+import { errorMessage } from "@/lib/format.ts";
 
 const PHRASE = "delete my account";
 
@@ -48,7 +49,7 @@ export function Settings({ account, onSignedOut, onProfile }: { account: Account
 function AccountSection({ account, onSignedOut }: { account: Account; onSignedOut: () => void }) {
   const confirm = useConfirm();
   const toast = useToast();
-  const fail = (e: unknown) => toast({ tone: "error", message: e instanceof Error ? e.message : String(e) });
+  const fail = (e: unknown) => toast({ tone: "error", message: errorMessage(e) });
 
   const signOutEverywhere = async () => {
     const yes = await confirm({ title: "Sign out on every device?", description: "Every browser signed in to medialogue, this one too, will have to sign in again.", confirmLabel: "Sign out everywhere" });
@@ -109,7 +110,7 @@ function PublicProfile({ account, onSaved }: { account: Account; onSaved: (profi
         onSaved(profile);
         toast({ tone: "done", message: "Profile saved" });
       })
-      .catch((e: unknown) => toast({ tone: "error", message: e instanceof Error ? e.message : String(e) }))
+      .catch((e: unknown) => toast({ tone: "error", message: errorMessage(e) }))
       .finally(() => setBusy(false));
   };
 
