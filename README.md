@@ -78,6 +78,11 @@ work.
       that failed say so (no longer passing for "nothing here"), loading regions are
       announced, filter chips and section descriptions come from the kit, and every
       screen fits a 390px column.
+- [x] **21 — The kit's states.** Every screen and panel that loads one thing uses the
+      kit's `useResource`: a late answer is dropped, a load is cancelled when the screen
+      goes, and Try again reloads. Not found and failed are one `Missing` and `Failed`;
+      loading is the kit's shapes (`DocumentLayout`, `Database` and `ShelfSkeleton`);
+      counts and errors are worded by the kit's `formatCount` and `errorMessage`.
 
 ## Configuration
 

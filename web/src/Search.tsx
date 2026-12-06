@@ -7,6 +7,7 @@ import { POSTER_GRID, PosterCard } from "@/components/poster-row.tsx";
 import { useLibraryKeys } from "@/lib/library-keys.ts";
 import { TmdbCredit } from "@/components/tmdb-credit.tsx";
 import { Button, EmptyState, ErrorState, LoadMore, Loading, Page, PageHeader, SearchField, Skeleton } from "@kujoforall/paper-ui";
+import { errorMessage } from "@/lib/format.ts";
 
 /** Long enough to skip the letters of a word being typed, short enough to feel live. */
 const DEBOUNCE_MS = 300;
@@ -44,7 +45,7 @@ export function Search({ query }: { query: string }) {
         setError(null);
       })
       .catch((e: unknown) => {
-        if (!controller.signal.aborted) setError(e instanceof Error ? e.message : String(e));
+        if (!controller.signal.aborted) setError(errorMessage(e));
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
@@ -62,7 +63,7 @@ export function Search({ query }: { query: string }) {
         const seen = new Set(results.items.map((r) => `${r.kind}:${r.externalId}`));
         setResults({ ...results, items: [...results.items, ...page.results.filter((r) => !seen.has(`${r.kind}:${r.externalId}`))], page: page.page, totalPages: page.totalPages });
       })
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
+      .catch((e: unknown) => setError(errorMessage(e)))
       .finally(() => setLoading(false));
   };
 

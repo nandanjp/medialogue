@@ -1,14 +1,15 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { Tv } from "lucide-react";
 import { api, type Account } from "./api.ts";
 import { libraryPath, Link, navigate, searchPath, useCrumbs } from "./routing.ts";
 import type { LibraryEntry } from "../../src/library/shared.ts";
-import type { DiscoverRow } from "../../src/discover/shared.ts";
 import { HOME_ROWS } from "../../src/discover/shared.ts";
 import { EntryCard } from "@/components/entry-card.tsx";
-import { PosterRow, ShelfSkeleton } from "@/components/poster-row.tsx";
+import { PosterRow, PosterRowSkeleton } from "@/components/poster-row.tsx";
 import { useLibraryKeys } from "@/lib/library-keys.ts";
 import { Button, EmptyState, ErrorState, Page, PageHeader, SearchField, Section, Shelf, TextLink, useToast } from "@kujoforall/paper-ui";
+import { errorMessage } from "@/lib/format.ts";
+import { useResource } from "@kujoforall/paper-ui/hooks/use-resource";
 
 const keyOf = (e: LibraryEntry) => `${e.title.kind}:${e.title.externalId}`;
 
@@ -16,29 +17,19 @@ export function Home({ account }: { account: Account }) {
   useCrumbs([{ label: "Home" }]);
   const toast = useToast();
   const [text, setText] = useState("");
-  const [watching, setWatching] = useState<LibraryEntry[] | null>(null);
-  const [watchingFailed, setWatchingFailed] = useState<string | null>(null);
+  const { data: watching, error: watchingFailed, reload: loadWatching, setData: setWatching } = useResource((signal) => api.library("watching", signal), []);
   const [busy, setBusy] = useState<string | null>(null);
-  const [rows, setRows] = useState<DiscoverRow[] | null>(null);
+  // Home shows a taste of Discover; if it cannot be had, Home is simply shorter.
+  const { data: rows, error: rowsFailed } = useResource((signal) => api.discover(HOME_ROWS, signal), []);
   const library = useLibraryKeys();
-
-  const loadWatching = useCallback(() => {
-    setWatchingFailed(null);
-    api.library("watching").then(setWatching, (e: unknown) => setWatchingFailed(e instanceof Error ? e.message : String(e)));
-  }, []);
-  useEffect(() => {
-    loadWatching();
-    // Home shows a taste of Discover; if it cannot be had, Home is simply shorter.
-    api.discover(HOME_ROWS).then(setRows, () => setRows([]));
-  }, [loadWatching]);
 
   const next = (entry: LibraryEntry) => {
     const key = keyOf(entry);
     setBusy(key);
     api
       .watchedNext(entry.title.kind, entry.title.externalId)
-      .then((updated) => setWatching((all) => all?.map((e) => (keyOf(e) === key ? updated : e)).filter((e) => e.status === "watching") ?? null))
-      .catch((e: unknown) => toast({ tone: "error", message: e instanceof Error ? e.message : String(e) }))
+      .then((updated) => setWatching((all) => all?.map((e) => (keyOf(e) === key ? updated : e)).filter((e) => e.status === "watching")))
+      .catch((e: unknown) => toast({ tone: "error", message: errorMessage(e) }))
       .finally(() => setBusy(null));
   };
 
@@ -58,10 +49,10 @@ export function Home({ account }: { account: Account }) {
       <div className="mt-12 grid gap-12">
         {watchingFailed !== null ? (
           <Section title="Continue watching">
-            <ErrorState compact title="What you're watching couldn't be loaded" detail={watchingFailed} action={<Button size="sm" onClick={loadWatching}>Try again</Button>} />
+            <ErrorState compact title="What you're watching couldn't be loaded" detail={errorMessage(watchingFailed)} action={<Button size="sm" onClick={loadWatching}>Try again</Button>} />
           </Section>
-        ) : watching === null ? (
-          <ShelfSkeleton />
+        ) : watching === undefined ? (
+          <PosterRowSkeleton />
         ) : watching.length === 0 ? (
           <Section title="Continue watching">
             <EmptyState compact icon={Tv} title="Nothing on the go" description="Find a show and mark the first episode watched, and it waits for you here." action={<Button onClick={() => navigate("/discover")}>Find something</Button>} />
@@ -82,13 +73,13 @@ export function Home({ account }: { account: Account }) {
           </Shelf>
         )}
 
-        {rows === null ? (
-          <ShelfSkeleton />
+        {rowsFailed !== null ? null : rows === undefined ? (
+          <PosterRowSkeleton />
         ) : (
           rows.map((row) => <PosterRow key={row.key} title={row.title} subtitle={row.subtitle} items={row.items} inLibrary={library.has} onAdd={library.add} />)
         )}
       </div>
-      {rows !== null && rows.length > 0 && (
+      {rows !== undefined && rows.length > 0 && (
         <p className="mt-8">
           <TextLink variant="action" asChild>
             <Link href="/discover">More on Discover</Link>

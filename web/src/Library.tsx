@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { LibraryBig } from "lucide-react";
 import { api } from "./api.ts";
 import { navigate, titlePath, useCrumbs } from "./routing.ts";
@@ -7,8 +7,11 @@ import { labelFor, tmdbImage } from "../../src/catalog/shared.ts";
 import { STATUS_COLOR } from "@/components/status-badge.tsx";
 import { LABEL_COLOURS } from "@/components/title-label.tsx";
 import { useSavedViews } from "@/lib/saved-views.ts";
-import { Button, Database, EmptyState, ErrorState, Loading, Page, PageHeader, Skeleton, useToast } from "@kujoforall/paper-ui";
+import { Button, Database, EmptyState, Page, PageHeader, useToast } from "@kujoforall/paper-ui";
+import { useResource } from "@kujoforall/paper-ui/hooks/use-resource";
 import { newView, type Property, type Row, type View } from "@kujoforall/paper-ui/lib/database";
+import { errorMessage, formatCount } from "@/lib/format.ts";
+import { Failed } from "@/components/states.tsx";
 
 /* The library as the kit's database (ADR-0017): a table, a board by status and
    posters, each with its own filter and sort, arranged by the reader and kept in
@@ -67,16 +70,9 @@ const withStatuses = (views: View[], statuses: Status[]): View[] =>
 export function Library({ statuses }: { statuses: Status[] }) {
   useCrumbs([{ label: "Library" }]);
   const toast = useToast();
-  const [entries, setEntries] = useState<LibraryEntry[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { data: entries, error, reload, setData: setEntries } = useResource((signal) => api.library(undefined, signal), []);
   const [saved, setSaved] = useSavedViews("medialogue-library-views", DEFAULT_VIEWS);
   const views = useMemo(() => withStatuses(saved, statuses), [saved, statuses]);
-
-  const load = useCallback(() => {
-    setError(null);
-    api.library().then(setEntries, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
-  }, []);
-  useEffect(load, [load]);
 
   const rows = useMemo(() => (entries ?? []).map(toRow), [entries]);
 
@@ -92,7 +88,7 @@ export function Library({ statuses }: { statuses: Status[] }) {
         (kept) => setEntries((all) => all!.map((e) => (keyOf(e) === row.id ? kept : e))),
         (e: unknown) => {
           setEntries((all) => all!.map((x) => (keyOf(x) === row.id ? entry : x)));
-          toast({ tone: "error", message: `${entry.title.name} could not be moved: ${e instanceof Error ? e.message : String(e)}` });
+          toast({ tone: "error", message: `${entry.title.name} could not be moved: ${errorMessage(e)}` });
         },
       );
     }
@@ -104,20 +100,11 @@ export function Library({ statuses }: { statuses: Status[] }) {
     if (statuses.length > 0) navigate("/library", { replace: true });
   };
 
-  const count = entries?.length ?? 0;
+  if (error !== null && entries === undefined) return <Failed title="Your library could not be loaded" error={error} retry={reload} />;
   return (
     <Page>
-      <PageHeader title="Library" lead={entries === null ? undefined : `${count} title${count === 1 ? "" : "s"}: a table, a board by status, or posters.`} />
-      {error !== null && entries === null ? (
-        <ErrorState title="Your library could not be loaded" detail={error} action={<Button onClick={load}>Try again</Button>} />
-      ) : entries === null ? (
-        <Loading label="Loading your library" className="grid gap-2">
-          <Skeleton className="h-8 w-64" />
-          {Array.from({ length: 6 }, (_, i) => (
-            <Skeleton key={i} className="h-9" />
-          ))}
-        </Loading>
-      ) : entries.length === 0 ? (
+      <PageHeader title="Library" lead={entries === undefined ? undefined : `${formatCount(entries.length, "title")}: a table, a board by status, or posters.`} />
+      {entries !== undefined && entries.length === 0 ? (
         <EmptyState
           icon={LibraryBig}
           title="Nothing in your library yet"
@@ -125,15 +112,17 @@ export function Library({ statuses }: { statuses: Status[] }) {
           action={<Button onClick={() => navigate("/search")}>Find something to watch</Button>}
         />
       ) : (
+        // Its own loading shape, the views' tabs and a table, until the library is in.
         <Database
           title="Your library"
+          loading={entries === undefined}
           properties={PROPERTIES}
           rows={rows}
           views={views}
           onRowsChange={onRowsChange}
           onViewsChange={onViewsChange}
           onOpenRow={(row) => {
-            const entry = entries.find((e) => keyOf(e) === row.id);
+            const entry = entries?.find((e) => keyOf(e) === row.id);
             if (entry) navigate(titlePath(entry.title.kind, entry.title.externalId));
           }}
           canAdd={false}

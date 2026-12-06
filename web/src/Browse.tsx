@@ -36,6 +36,7 @@ import {
   ToggleGroupItem,
   useToast,
 } from "@kujoforall/paper-ui";
+import { errorMessage } from "@/lib/format.ts";
 
 const SORT_LABELS: Record<BrowseSort, string> = { popular: "Most popular", rating: "Best rated", newest: "Newest" };
 const RATINGS = [6, 7, 8, 9];
@@ -73,7 +74,7 @@ export function Browse({ filters }: { filters: BrowseFilters }) {
       .browse(query, 1, controller.signal)
       .then((page) => setResults({ query, items: page.results, page: page.page, totalPages: page.totalPages }))
       .catch((e: unknown) => {
-        if (!controller.signal.aborted) setError(e instanceof Error ? e.message : String(e));
+        if (!controller.signal.aborted) setError(errorMessage(e));
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
@@ -91,7 +92,7 @@ export function Browse({ filters }: { filters: BrowseFilters }) {
         const seen = new Set(results.items.map((r) => `${r.kind}:${r.externalId}`));
         setResults({ ...results, items: [...results.items, ...page.results.filter((r) => !seen.has(`${r.kind}:${r.externalId}`))], page: page.page, totalPages: page.totalPages });
       })
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
+      .catch((e: unknown) => setError(errorMessage(e)))
       .finally(() => setLoading(false));
   };
 

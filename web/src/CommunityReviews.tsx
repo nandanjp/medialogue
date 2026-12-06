@@ -5,6 +5,7 @@ import { navigate, useCrumbs } from "./routing.ts";
 import type { CommunityReview } from "../../src/public/shared.ts";
 import { ReviewCard } from "@/components/review-card.tsx";
 import { Button, EmptyState, ErrorState, LoadMore, Loading, Page, PageHeader, Skeleton } from "@kujoforall/paper-ui";
+import { errorMessage } from "@/lib/format.ts";
 
 /** Every published review on medialogue, newest first, a page at a time. */
 export function CommunityReviews({ myHandle }: { myHandle: string | null }) {
@@ -23,7 +24,7 @@ export function CommunityReviews({ myHandle }: { myHandle: string | null }) {
         setReviews((prev) => [...(after === null ? [] : (prev ?? [])), ...page.reviews]);
         setNext(page.next);
       })
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
+      .catch((e: unknown) => setError(errorMessage(e)))
       .finally(() => setLoading(false));
   }, []);
   useEffect(() => load(null), [load]);

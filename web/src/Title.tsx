@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
 import { api, NotFound } from "./api.ts";
-import { navigate, searchPath, useCrumbs } from "./routing.ts";
+import { searchPath, useCrumbs } from "./routing.ts";
 import { tmdbImage, type CatalogKind, type TitleDetail } from "../../src/catalog/shared.ts";
 import { LibraryPanel } from "@/components/library-panel.tsx";
 import { Poster } from "@/components/poster.tsx";
@@ -8,19 +7,19 @@ import { CommunityPanel } from "@/components/community-panel.tsx";
 import { ReviewsPanel } from "@/components/reviews-panel.tsx";
 import { TitleLabel } from "@/components/title-label.tsx";
 import { TmdbCredit } from "@/components/tmdb-credit.tsx";
-import { Badge, Button, DocumentLayout, ErrorState, Image, Loading, NotFound as NotFoundState, Page, Section, Skeleton } from "@kujoforall/paper-ui";
+import { Badge, DocumentLayout, Image, Section, Skeleton } from "@kujoforall/paper-ui";
+import { useResource } from "@kujoforall/paper-ui/hooks/use-resource";
+import { formatCount, yearOf } from "@/lib/format.ts";
+import { Failed, Missing, PosterSkeleton } from "@/components/states.tsx";
 
 const countryName = (code: string): string => new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code;
-const year = (date: string | null): string | null => date?.slice(0, 4) ?? null;
-const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
-
 function facts(t: TitleDetail): string[] {
   const out: string[] = [];
-  const y = year(t.releasedOn);
+  const y = yearOf(t.releasedOn);
   if (y !== null) out.push(y);
   if (t.kind === "tv") {
-    if (t.seasonCount !== null && t.seasonCount > 1) out.push(plural(t.seasonCount, "season"));
-    if (t.episodeCount !== null) out.push(plural(t.episodeCount, "episode"));
+    if (t.seasonCount !== null && t.seasonCount > 1) out.push(formatCount(t.seasonCount, "season"));
+    if (t.episodeCount !== null) out.push(formatCount(t.episodeCount, "episode"));
     if (t.runtimeMinutes !== null) out.push(`${t.runtimeMinutes} min episodes`);
   } else if (t.runtimeMinutes !== null && t.runtimeMinutes > 0) {
     out.push(t.runtimeMinutes >= 60 ? `${Math.floor(t.runtimeMinutes / 60)}h ${t.runtimeMinutes % 60}m` : `${t.runtimeMinutes}m`);
@@ -38,44 +37,14 @@ function statusBadge(t: TitleDetail) {
 }
 
 export function Title({ kind, id, myHandle }: { kind: CatalogKind; id: number; myHandle: string | null }) {
-  const [title, setTitle] = useState<TitleDetail | null>(null);
-  const [error, setError] = useState<{ missing: boolean; message: string } | null>(null);
+  const { data: title, error, loading, reload } = useResource((signal) => api.title(kind, id, signal), [kind, id]);
   useCrumbs([{ label: "Search", href: searchPath("") }, { label: title?.name ?? "…" }]);
 
-  const load = useCallback(() => {
-    setTitle(null);
-    setError(null);
-    api
-      .title(kind, id)
-      .then(setTitle)
-      .catch((e: unknown) => setError({ missing: e instanceof NotFound, message: e instanceof Error ? e.message : String(e) }));
-  }, [kind, id]);
-  useEffect(load, [load]);
-
-  if (error?.missing)
-    return (
-      <Page width="reading">
-        <NotFoundState title="TMDB has no such title" description="It may have been removed, or the link is wrong." action={<Button onClick={() => navigate("/search")}>Search for it</Button>} />
-      </Page>
-    );
-  if (error !== null)
-    return (
-      <Page width="reading">
-        <ErrorState title="This title could not be loaded" detail={error.message} action={<Button onClick={load}>Try again</Button>} />
-      </Page>
-    );
-  if (title === null)
-    return (
-      <Loading label="Loading the title">
-        <Skeleton className="h-[min(30vh,16rem)] rounded-none" />
-        <div className="mx-auto -mt-16 grid max-w-measure gap-3 px-5">
-          <Skeleton className="aspect-[2/3] w-28" />
-          <Skeleton className="h-9 w-72" />
-          <Skeleton className="h-4 w-56" />
-        </div>
-      </Loading>
-    );
-
+  if (error instanceof NotFound)
+    return <Missing title="TMDB has no such title" description="It may have been removed, or the link is wrong." href="/search" action="Search for it" />;
+  if (error !== null) return <Failed title="This title couldn't be loaded" error={error} retry={reload} />;
+  if (title === undefined || loading)
+    return <DocumentLayout loading label="Loading the title" cover={<Skeleton className="rounded-none" />} icon={<PosterSkeleton />} />;
   const regular = title.seasons.filter((s) => s.number !== 0);
   const specials = title.seasons.find((s) => s.number === 0);
   return (
@@ -120,7 +89,7 @@ export function Title({ kind, id, myHandle }: { kind: CatalogKind; id: number; m
                 <Poster path={s.posterPath} alt="" size="w185" className="w-10 shrink-0" />
                 <div className="min-w-0 flex-1">
                   <p className={s.number === 0 ? "text-sm text-ink-secondary" : "text-sm font-medium text-ink"}>{s.name}</p>
-                  <p className="tabular-nums text-caption text-ink-tertiary">{[plural(s.episodeCount, "episode"), year(s.airDate)].filter((x) => x !== null).join(" · ")}</p>
+                  <p className="tabular-nums text-caption text-ink-tertiary">{[formatCount(s.episodeCount, "episode"), yearOf(s.airDate)].filter((x) => x !== null).join(" · ")}</p>
                 </div>
               </li>
             ))}

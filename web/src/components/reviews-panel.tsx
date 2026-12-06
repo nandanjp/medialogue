@@ -1,9 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
 import { ChevronDown, Globe, PenLine } from "lucide-react";
 import { api } from "../api.ts";
 import { Link, navigate, reviewPath } from "../routing.ts";
 import type { TitleDetail } from "../../../src/catalog/shared.ts";
-import type { ReviewSummary } from "../../../src/reviews/shared.ts";
 import {
   Badge,
   Button,
@@ -16,23 +14,19 @@ import {
   Rating,
   Section,
 } from "@kujoforall/paper-ui";
+import { errorMessage } from "@/lib/format.ts";
+import { useResource } from "@kujoforall/paper-ui/hooks/use-resource";
 
 /** Your reviews of this title, the whole and its seasons, and a way to start another. */
 export function ReviewsPanel({ title }: { title: TitleDetail }) {
-  const [reviews, setReviews] = useState<ReviewSummary[] | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
-  const load = useCallback(() => {
-    setFailed(null);
-    api.reviewsOf(title.kind, title.externalId).then(setReviews, (e: unknown) => setFailed(e instanceof Error ? e.message : String(e)));
-  }, [title.kind, title.externalId]);
-  useEffect(load, [load]);
+  const { data: reviews, error: failed, reload: load } = useResource((signal) => api.reviewsOf(title.kind, title.externalId, signal), [title.kind, title.externalId]);
   if (failed !== null)
     return (
       <Section title="Your review">
-        <ErrorState compact title="Your reviews of this couldn't be loaded" detail={failed} action={<Button size="sm" onClick={load}>Try again</Button>} />
+        <ErrorState compact title="Your reviews of this couldn't be loaded" detail={errorMessage(failed)} action={<Button size="sm" onClick={load}>Try again</Button>} />
       </Section>
     );
-  if (reviews === null) return null;
+  if (reviews === undefined) return null;
 
   const whole = reviews.find((r) => r.season === null);
   const seasonsLeft = title.seasons.filter((s) => s.number > 0 && !reviews.some((r) => r.season === s.number));
