@@ -165,7 +165,7 @@ export function App() {
             {route.page === "library" && <Library statuses={route.statuses} />}
             {route.page === "search" && <Search query={route.query} />}
             {route.page === "reviews" && <Reviews />}
-            {route.page === "discover" && <Discover myHandle={account.handle} />}
+            {route.page === "discover" && <Discover kind={route.kind} myHandle={account.handle} />}
             {route.page === "browse" && <Browse filters={route.filters} />}
             {route.page === "community" && <CommunityReviews myHandle={account.handle} />}
             {route.page === "settings" && (

@@ -1,10 +1,13 @@
 import { useState, type ReactNode } from "react";
-import { Check, Plus } from "lucide-react";
+import { Check, Plus, Star } from "lucide-react";
 import type { CatalogKind, SearchResult } from "../../../src/catalog/shared.ts";
 import { Link, titlePath } from "../routing.ts";
 import { Poster } from "@/components/poster.tsx";
 import { TitleLabel } from "@/components/title-label.tsx";
 import { ImageCard, ImageCardBadge, ImageCardButton, Shelf, ShelfSkeleton, Tooltip } from "@kujoforall/paper-ui";
+
+/** Votes a TMDB score needs before it is shown: from fewer, it means little. */
+const MIN_VOTES = 10;
 
 /** Posters as a grid: two across on a phone, five at the widest. */
 export const POSTER_GRID = "grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 @3xl:grid-cols-4 @5xl:grid-cols-5";
@@ -74,6 +77,12 @@ export function PosterCard({ item, owned, onAdd }: { item: SearchResult; owned: 
       <p className="mt-1 flex items-center gap-1.5 text-caption text-ink-secondary">
         <TitleLabel title={item} size="sm" />
         {item.year !== null && <span className="tabular-nums">{item.year}</span>}
+        {item.score !== null && item.votes >= MIN_VOTES && (
+          <span className="flex items-center gap-0.5 tabular-nums" aria-label={`Scored ${item.score} out of 10 on TMDB`}>
+            <Star className="size-3 fill-current text-tag-yellow-ink" aria-hidden />
+            {item.score.toFixed(1)}
+          </span>
+        )}
       </p>
     </div>
   );

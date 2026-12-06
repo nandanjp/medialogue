@@ -88,6 +88,12 @@ work.
 - [x] **23 — Catalogue data.** A listed title carries its first-air date, TMDB score and
       votes, genres, overview and backdrop; "Because you watched" rows come from TMDB's
       recommendations for the library.
+- [x] **24 — Discover as the catalogue's front page.** Tabs by kind (All, K-dramas,
+      C-dramas, J-dramas, Thai, Anime, Anime films, Films), each its own address. All:
+      Because you watched rows, then what is airing and trending, with people's reviews as
+      a shelf. A kind: its genres to jump in by, then airing (this season, for anime), top
+      rated, most popular and coming soon. Rows are a taste of twelve with See all; posters
+      show TMDB's score. Browse sorts by Coming soon too.
 
 ## Configuration
 

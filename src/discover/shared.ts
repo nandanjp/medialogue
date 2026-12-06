@@ -33,7 +33,7 @@ export const BROWSE_KIND_LABELS: Record<BrowseKind, string> = {
 /** Whether a kind is series (TV) or films, which have different genres and no "still airing". */
 export const browseType = (kind: BrowseKind): "tv" | "movie" => (kind === "film" || kind === "anime-film" ? "movie" : "tv");
 
-export const BROWSE_SORTS = ["popular", "rating", "newest"] as const;
+export const BROWSE_SORTS = ["popular", "rating", "newest", "upcoming"] as const;
 export type BrowseSort = (typeof BROWSE_SORTS)[number];
 
 export type BrowseFilters = {

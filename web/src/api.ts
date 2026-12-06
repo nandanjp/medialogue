@@ -4,7 +4,7 @@ import type { LibraryEntry, Progress, Status } from "../../src/library/shared.ts
 import { libraryChanged } from "@/lib/library-events.ts";
 import type { Header, Review, ReviewSummary, Visibility } from "../../src/reviews/shared.ts";
 import type { CommunityPage, CommunityReview, PublicProfile, PublicReview } from "../../src/public/shared.ts";
-import type { DiscoverRow, Genre } from "../../src/discover/shared.ts";
+import type { DiscoverRow, ForYouRow, Genre } from "../../src/discover/shared.ts";
 
 export type Account = SessionUser;
 
@@ -59,6 +59,7 @@ export const api = {
   removeEntry: (kind: CatalogKind, id: number) => request<void>("DELETE", `/api/library/${kind}/${id}`).then(changed),
   reviews: (signal?: AbortSignal) => request<ReviewSummary[]>("GET", "/api/reviews", signal),
   browse: (query: string, page: number, signal?: AbortSignal) => request<SearchPage>("GET", `/api/discover/browse?${query}&page=${page}`, signal),
+  forYou: (signal?: AbortSignal) => request<ForYouRow[]>("GET", "/api/discover/for-you", signal),
   genres: (type: "tv" | "movie", signal?: AbortSignal) => request<Genre[]>("GET", `/api/discover/genres?type=${type}`, signal),
   discover: (rows?: string[], signal?: AbortSignal) => request<DiscoverRow[]>("GET", rows === undefined ? "/api/discover" : `/api/discover?rows=${rows.join(",")}`, signal),
   backdrops: (kind: CatalogKind, id: number, signal?: AbortSignal) => request<string[]>("GET", `/api/catalog/${kind}/${id}/backdrops`, signal),

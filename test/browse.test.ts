@@ -33,6 +33,15 @@ test("years, rating, still airing and newest map to the right dates", () => {
   assert.equal(film["primary_release_date.lte"], today, "newest does not lead with films years away");
 });
 
+test("coming soon is soonest first from tomorrow, with no vote floor, and a later 'from' still counts", () => {
+  const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+  const p = browseParams({ ...base, sort: "upcoming" }, 1);
+  assert.deepEqual([p.sort_by, p["first_air_date.gte"], p["vote_count.gte"]], ["first_air_date.asc", tomorrow, "0"]);
+  assert.equal(browseParams({ ...base, kind: "film", sort: "upcoming" }, 1)["primary_release_date.gte"], tomorrow);
+  assert.equal(browseParams({ ...base, sort: "upcoming", from: 2099 }, 1)["first_air_date.gte"], "2099-01-01");
+  assert.equal(browseParams({ ...base, sort: "upcoming", from: 2001 }, 1)["first_air_date.gte"], tomorrow, "an earlier 'from' cannot reach into the past");
+});
+
 describe("browse", needsDb, () => {
   let me: Person;
   before(async () => {

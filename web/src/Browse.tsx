@@ -38,7 +38,7 @@ import {
 } from "@kujoforall/paper-ui";
 import { errorMessage } from "@/lib/format.ts";
 
-const SORT_LABELS: Record<BrowseSort, string> = { popular: "Most popular", rating: "Best rated", newest: "Newest" };
+const SORT_LABELS: Record<BrowseSort, string> = { popular: "Most popular", rating: "Best rated", newest: "Newest", upcoming: "Coming soon" };
 const RATINGS = [6, 7, 8, 9];
 const thisYear = new Date().getFullYear();
 const DECADES: [string, number, number][] = [

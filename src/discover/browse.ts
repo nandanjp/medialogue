@@ -24,6 +24,8 @@ const KIND_PARAMS: Record<BrowseKind, Record<string, string>> = {
  * smaller catalogues, which would otherwise come back nearly empty.
  */
 function voteFloor(f: BrowseFilters): number {
+  // Nothing unreleased has votes yet.
+  if (f.sort === "upcoming") return 0;
   if (f.sort !== "rating") return 10;
   return f.kind === "thai" || f.kind === "jdrama" || f.kind === "cdrama" ? 20 : 100;
 }
@@ -40,10 +42,12 @@ export function browseParams(f: BrowseFilters, page: number): Record<string, str
   }
   return {
     ...base,
-    sort_by: f.sort === "rating" ? "vote_average.desc" : f.sort === "newest" ? `${dateField}.desc` : "popularity.desc",
+    // Coming soon is soonest first; among titles with no votes, popularity says nothing yet.
+    sort_by: f.sort === "rating" ? "vote_average.desc" : f.sort === "newest" ? `${dateField}.desc` : f.sort === "upcoming" ? `${dateField}.asc` : "popularity.desc",
     "vote_count.gte": String(voteFloor(f)),
     page: String(page),
-    ...(f.from === null ? {} : { [`${dateField}.gte`]: `${f.from}-01-01` }),
+    // Coming soon starts tomorrow; a chosen "from" later than that still applies.
+    ...(f.sort === "upcoming" ? { [`${dateField}.gte`]: f.from !== null && `${f.from}-01-01` > day(1) ? `${f.from}-01-01` : day(1) } : f.from === null ? {} : { [`${dateField}.gte`]: `${f.from}-01-01` }),
     // Newest first would otherwise lead with titles announced for years ahead.
     ...(f.to !== null ? { [`${dateField}.lte`]: `${f.to}-12-31` } : f.sort === "newest" ? { [`${dateField}.lte`]: day(0) } : {}),
     // Still airing means an episode within two weeks either side of today. TMDB's

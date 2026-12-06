@@ -46,7 +46,7 @@ export type Route =
   | { page: "library"; statuses: Status[] }
   | { page: "title"; kind: "tv" | "movie"; id: number }
   | { page: "reviews" }
-  | { page: "discover" }
+  | { page: "discover"; kind: BrowseKind | null }
   | { page: "community" }
   | { page: "browse"; filters: BrowseFilters }
   | { page: "settings" }
@@ -66,7 +66,10 @@ export function parseRoute(path: string, search: string): Route {
     return { page: "library", statuses: STATUSES.filter((s) => wanted.includes(s)) };
   }
   if (path === "/reviews") return { page: "reviews" };
-  if (path === "/discover") return { page: "discover" };
+  if (path === "/discover") {
+    const kind = new URLSearchParams(search).get("kind");
+    return { page: "discover", kind: (BROWSE_KINDS as readonly string[]).includes(kind ?? "") ? (kind as BrowseKind) : null };
+  }
   if (path === "/discover/reviews") return { page: "community" };
   if (path === "/discover/browse") return { page: "browse", filters: filtersFrom(new URLSearchParams(search)) };
   if (path === "/settings") return { page: "settings" };
@@ -118,6 +121,9 @@ export function filtersFrom(q: URLSearchParams): BrowseFilters {
 }
 
 /** The address of a browse, naming only what differs from the defaults. */
+/** Discover, as a whole or for one kind (its tab). */
+export const discoverPath = (kind: BrowseKind | null): string => (kind === null ? "/discover" : `/discover?kind=${kind}`);
+
 export function browsePath(f: BrowseFilters): string {
   const q = new URLSearchParams({ kind: f.kind });
   if (f.genres.length > 0) q.set("genres", f.genres.join(","));
