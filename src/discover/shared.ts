@@ -5,6 +5,13 @@ export type RowKey = "airing-kdrama" | "airing-anime" | "airing-cdrama" | "trend
 
 export type DiscoverRow = { key: RowKey; title: string; subtitle: string; items: SearchResult[] };
 
+/** A row of TMDB's recommendations for a title in someone's library, without what is in it already. */
+export type ForYouRow = {
+  /** The title the row is for; `watching` words it "Because you're watching", else "Because you watched". */
+  because: { kind: "tv" | "movie"; externalId: number; name: string; watching: boolean };
+  items: SearchResult[];
+};
+
 /** The two Home shows under "Continue watching". */
 export const HOME_ROWS: RowKey[] = ["airing-kdrama", "airing-anime"];
 

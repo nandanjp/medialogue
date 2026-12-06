@@ -65,4 +65,6 @@ export const ROWS: Record<RowKey, Row> = {
 };
 
 export const ROW_KEYS = Object.keys(ROWS) as RowKey[];
-export const cacheKey = (key: RowKey) => (ROWS[key].daily ? `${key}:${day(0)}` : key);
+/** Versioned, so a change to what an item holds is never served from rows cached before it (v2: score, genres, overview, backdrop). */
+const VERSION = "v2";
+export const cacheKey = (key: RowKey) => (ROWS[key].daily ? `${VERSION}:${key}:${day(0)}` : `${VERSION}:${key}`);

@@ -13,6 +13,15 @@ export type SearchResult = {
   originCountries: string[];
   originalLanguage: string;
   animation: boolean;
+  /** When it first aired or was released, `YYYY-MM-DD`: a catalogue says "Mar 2026", and "Coming" before it. */
+  firstAired: string | null;
+  /** TMDB's average out of 10, and how many votes make it: a score from a handful of votes means little. */
+  score: number | null;
+  votes: number;
+  /** TMDB's genre ids; the genre lists name them (GET /api/discover/genres). */
+  genreIds: number[];
+  overview: string;
+  backdropPath: string | null;
 };
 
 export type SearchPage = { results: SearchResult[]; page: number; totalPages: number };

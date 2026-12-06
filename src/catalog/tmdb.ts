@@ -53,9 +53,13 @@ const searchSchema = z.object({
       first_air_date: date,
       release_date: date,
       poster_path: path,
+      backdrop_path: path,
       origin_country: z.array(z.string()).optional(),
       original_language: text,
       genre_ids: z.array(z.number()).optional(),
+      overview: text,
+      vote_average: z.number().nullish(),
+      vote_count: z.number().nullish(),
     }),
   ),
 });
@@ -71,16 +75,25 @@ function toResult(r: ListResult, kind: CatalogKind | null): SearchResult[] {
   const type = r.media_type ?? kind;
   if (type !== "tv" && type !== "movie") return [];
   const name = r.name ?? r.title ?? "";
+  const firstAired = type === "tv" ? r.first_air_date : r.release_date;
+  const votes = r.vote_count ?? 0;
   return [{
     kind: type,
     externalId: r.id,
     name,
     originalName: r.original_name ?? r.original_title ?? name,
-    year: yearOf(type === "tv" ? r.first_air_date : r.release_date),
+    year: yearOf(firstAired),
     posterPath: r.poster_path,
     originCountries: r.origin_country ?? [],
     originalLanguage: r.original_language,
     animation: (r.genre_ids ?? []).includes(ANIMATION_GENRE),
+    firstAired,
+    // TMDB answers 0 for "no votes"; that is no score, not a score of nought.
+    score: votes > 0 && typeof r.vote_average === "number" ? Math.round(r.vote_average * 10) / 10 : null,
+    votes,
+    genreIds: r.genre_ids ?? [],
+    overview: r.overview,
+    backdropPath: r.backdrop_path,
   }];
 }
 
@@ -93,6 +106,11 @@ export async function search(query: string, page: number): Promise<SearchPage> {
 export async function listPage(path: string, params: Record<string, string>, kind: CatalogKind | null): Promise<SearchPage> {
   const body = parse(searchSchema, await tmdb(path, { include_adult: "false", ...params }), "list");
   return { page: body.page, totalPages: body.total_pages, results: body.results.flatMap((r) => toResult(r, kind)) };
+}
+
+/** TMDB's "if you liked this" for one title: its first page, as list results. */
+export async function recommendations(kind: CatalogKind, externalId: number): Promise<SearchResult[]> {
+  return (await listPage(`/${kind}/${externalId}/recommendations`, {}, kind)).results;
 }
 
 const genres = z.array(z.object({ id: z.number(), name: z.string() })).nullish().transform((v) => v ?? []);

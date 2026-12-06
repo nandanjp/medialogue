@@ -8,6 +8,7 @@ import type { AppEnv } from "../http/security.ts";
 import { ROW_KEYS } from "./rows.ts";
 import type { RowKey } from "./shared.ts";
 import { getRow } from "./store.ts";
+import { forYou } from "./for-you.ts";
 
 /** `?rows=a,b` for some (Home asks for two); every row when absent. */
 const thisYear = new Date().getFullYear();
@@ -48,6 +49,12 @@ export const discoverRoutes = new Hono<AppEnv>()
       }
       throw e;
     }
+  })
+
+  /** "Because you watched" rows from the person's own library; none for a library with nothing watched yet. */
+  .get("/for-you", async (c) => {
+    if (!(await withinLimit(`browse:${c.get("user").id}`, BROWSES_PER_MINUTE, 60))) return c.json({ error: "Too many requests. Wait a moment and try again." }, 429);
+    return c.json(await forYou(c.get("user").id));
   })
 
   .get("/genres", async (c) => {

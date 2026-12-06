@@ -83,6 +83,11 @@ work.
       goes, and Try again reloads. Not found and failed are one `Missing` and `Failed`;
       loading is the kit's shapes (`DocumentLayout`, `Database` and `ShelfSkeleton`);
       counts and errors are worded by the kit's `formatCount` and `errorMessage`.
+- [x] **22 — Home.** The continue-watching button names the episode it marks; Home asks
+      about finished titles with no review, and shows what is planned.
+- [x] **23 — Catalogue data.** A listed title carries its first-air date, TMDB score and
+      votes, genres, overview and backdrop; "Because you watched" rows come from TMDB's
+      recommendations for the library.
 
 ## Configuration
 
@@ -122,6 +127,7 @@ work.
 | GET | `/api/discover?rows=` | Discover rows, cached for everyone; all of them, or those named |
 | GET | `/api/discover/browse?kind=&genres=&from=&to=&airing=1&rating=&sort=&page=` | A page of one kind, filtered; 60 a minute per user |
 | GET | `/api/discover/genres?type=tv\|movie` | TMDB's genres for that type, less kids, news, reality and talk |
+| GET | `/api/discover/for-you` | "Because you watched" rows: TMDB's recommendations for the two titles most recently watched or finished, less what the library has |
 | POST | `/api/images` | Multipart `display`, `thumb` (JPEGs ≤ 1 MiB, ≤ 64 KiB), `width`, `height` |
 | GET | `/api/images/{id}[/thumb]` | A picture: to its owner, or to anyone when its review is public; 404 otherwise |
 | GET | `/api/library?status=` | Your entries, most recently changed first |
