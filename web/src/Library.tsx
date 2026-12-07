@@ -58,7 +58,13 @@ const toRow = (e: LibraryEntry): Row => ({
 });
 
 const DEFAULT_VIEWS = (): View[] => [
-  { ...newView("table", PROPERTIES, "table", "All"), sort: [{ property: "updated", direction: "desc" }], hidden: ["started", "finished"] },
+  {
+    ...newView("table", PROPERTIES, "table", "All"),
+    sort: [{ property: "updated", direction: "desc" }],
+    hidden: ["started", "finished"],
+    // The name wants the room; a status, a kind and a year are short.
+    widths: { title: 340, status: 140, kind: 130, progress: 170, year: 90, updated: 130 },
+  },
   { ...newView("board", PROPERTIES, "board", "By status"), groupBy: "status", hidden: ["started", "finished", "updated", "year", "status"] },
   { ...newView("gallery", PROPERTIES, "posters", "Posters"), coverRatio: "portrait", hidden: ["started", "finished", "updated", "progress", "year", "status"] },
 ];
@@ -114,7 +120,6 @@ export function Library({ statuses }: { statuses: Status[] }) {
       ) : (
         // Its own loading shape, the views' tabs and a table, until the library is in.
         <Database
-          title="Your library"
           loading={entries === undefined}
           properties={PROPERTIES}
           rows={rows}

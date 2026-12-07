@@ -130,6 +130,9 @@ work.
       beside the heading, the rest a press away (remembered), and past 25, the library.
 - [x] **33 — Sign-in on the kit's panel.** The kit's SignInPanel, with Google's own mark
       and the reason a sign-in came back empty, in place of a hand-made button.
+- [x] **34 — The rest of the pass.** Library and Reviews lose a heading that repeated the
+      page's and give the words the room (a title in full, a verdict readable); the
+      review page and Settings checked at a phone's width and a desktop's.
 
 ## Configuration
 

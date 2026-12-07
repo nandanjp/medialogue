@@ -50,7 +50,13 @@ const toRow = (r: ReviewSummary): Row => ({
 });
 
 const DEFAULT_VIEWS = (): View[] => [
-  { ...newView("table", PROPERTIES, "table", "All"), sort: [{ property: "updated", direction: "desc" }], hidden: ["written"] },
+  {
+    ...newView("table", PROPERTIES, "table", "All"),
+    sort: [{ property: "updated", direction: "desc" }],
+    hidden: ["written"],
+    // The verdict is the line worth reading; a rating is a number.
+    widths: { title: 260, rating: 90, verdict: 380, visibility: 140, kind: 120, updated: 130 },
+  },
   { ...newView("gallery", PROPERTIES, "covers", "Covers"), hidden: ["written", "updated", "kind", "visibility"] },
   { ...newView("list", PROPERTIES, "list", "List"), hidden: ["written", "kind"] },
 ];
@@ -114,7 +120,6 @@ export function Reviews() {
         />
       ) : (
         <Database
-          title="Your reviews"
           loading={reviews === undefined}
           properties={PROPERTIES}
           rows={rows}
