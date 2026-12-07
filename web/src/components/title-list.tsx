@@ -39,19 +39,8 @@ export function TitleList({
   return (
     // A card, its top tinted in the section's colour, so lists side by side read as separate things.
     <section className="min-w-0 overflow-hidden rounded-overlay bg-surface shadow-edge">
-      <div className="flex items-start gap-3 px-3 pt-4 pb-3 sm:px-4" style={{ background: `linear-gradient(to bottom, var(--tag-${color}-bg), transparent)` }}>
-        <IconTile icon={icon} color={color} />
-        <div className="min-w-0 flex-1">
-          <Heading level={2} className="text-lead">
-            {title}
-          </Heading>
-          {subtitle !== undefined && (
-            <Text tone="secondary" size="sm">
-              {subtitle}
-            </Text>
-          )}
-        </div>
-        {action !== undefined && <div className="shrink-0 pt-1">{action}</div>}
+      <div className="px-3 pt-4 pb-3 sm:px-4" style={{ background: `linear-gradient(to bottom, var(--tag-${color}-bg), transparent)` }}>
+        <SectionHeading title={title} subtitle={subtitle} icon={icon} color={color} action={action} />
       </div>
       <div className="px-3 pb-3 sm:px-4">
       {items === undefined ? (
@@ -96,6 +85,24 @@ export function TitleList({
       )}
       </div>
     </section>
+  );
+}
+
+/** A Discover section's heading: its icon tile level with the title, the line under the title only, and the action on the title's line. */
+export function SectionHeading({ title, subtitle, icon, color, action }: { title: string; subtitle?: string; icon: LucideIcon; color: TagColor; action?: ReactNode }) {
+  return (
+    <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3">
+      <IconTile icon={icon} color={color} />
+      <Heading level={2} flush className="text-lead">
+        {title}
+      </Heading>
+      {action !== undefined ? <div className="justify-self-end">{action}</div> : <span />}
+      {subtitle !== undefined && (
+        <Text tone="secondary" size="sm" className="col-start-2 col-end-4">
+          {subtitle}
+        </Text>
+      )}
+    </div>
   );
 }
 

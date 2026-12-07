@@ -6,15 +6,13 @@ import { BROWSE_KIND_LABELS, type BrowseFilters, type BrowseKind, type RowKey } 
 import type { SearchResult } from "../../src/catalog/shared.ts";
 import { FeaturedTitle, FeaturedTitleSkeleton } from "@/components/featured-title.tsx";
 import { ReviewCard } from "@/components/review-card.tsx";
-import { TitleList } from "@/components/title-list.tsx";
+import { SectionHeading, TitleList } from "@/components/title-list.tsx";
 import { TmdbCredit } from "@/components/tmdb-credit.tsx";
 import { useLibraryKeys } from "@/lib/library-keys.ts";
 import {
   Button,
   ChoiceTiles,
   ErrorState,
-  Heading,
-  IconTile,
   Page,
   PageHeader,
   Sheet,
@@ -118,7 +116,6 @@ function KindSheet({ kind }: { kind: BrowseKind | null }) {
   // A draft, so trying a type does not reload the page underneath; Show applies it.
   const [type, setType] = useState<Type>(typeOf(kind));
   const [chosen, setChosen] = useState<BrowseKind | null>(kind);
-  const which = type === "all" ? [] : KINDS[type];
   const pickType = (next: Type) => {
     setType(next);
     setChosen(next === "all" ? null : next === typeOf(kind) ? kind : KINDS[next][0]!.kind);
@@ -150,20 +147,9 @@ function KindSheet({ kind }: { kind: BrowseKind | null }) {
             </Text>
             <ChoiceTiles label="Type" options={TYPES} value={type} onChange={pickType} />
           </div>
-          {which.length > 1 && chosen !== null && (
-            <div className="grid gap-2">
-              <Text size="sm" tone="secondary" className="font-medium">
-                {type === "dramas" ? "Country" : "Series or films"}
-              </Text>
-              <ToggleGroup type="single" variant="secondary" value={chosen} onValueChange={(k) => k !== "" && setChosen(k as BrowseKind)} aria-label={type === "dramas" ? "Country" : "Series or films"} className="flex flex-wrap justify-start gap-2">
-                {which.map((k) => (
-                  <ToggleGroupItem key={k.kind} value={k.kind} className="px-3">
-                    {k.label}
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
-            </div>
-          )}
+          {/* Both always there, so the sheet keeps its height; each takes a choice only for its own type. */}
+          <SecondChoice label="Country" type="dramas" current={type} chosen={chosen} onChoose={setChosen} />
+          <SecondChoice label="Format" type="anime" current={type} chosen={chosen} onChoose={setChosen} />
         </SheetBody>
         <SheetFooter>
           <Button
@@ -179,6 +165,34 @@ function KindSheet({ kind }: { kind: BrowseKind | null }) {
         </SheetFooter>
       </SheetContent>
     </Sheet>
+  );
+}
+
+/** A second choice that belongs to one type: chips, disabled (and none chosen) while another type is. */
+function SecondChoice({ label, type, current, chosen, onChoose }: { label: string; type: "dramas" | "anime"; current: Type; chosen: BrowseKind | null; onChoose: (kind: BrowseKind) => void }) {
+  const on = current === type;
+  return (
+    <div className={on ? "grid gap-2" : "grid gap-2 opacity-60"}>
+      <Text size="sm" tone="secondary" className="font-medium">
+        {label}
+        {!on && <span className="font-normal"> · for {type === "dramas" ? "dramas" : "anime"}</span>}
+      </Text>
+      <ToggleGroup
+        type="single"
+        variant="secondary"
+        disabled={!on}
+        value={on && chosen !== null ? chosen : ""}
+        onValueChange={(k) => k !== "" && onChoose(k as BrowseKind)}
+        aria-label={label}
+        className="flex flex-wrap justify-start gap-2"
+      >
+        {KINDS[type].map((k) => (
+          <ToggleGroupItem key={k.kind} value={k.kind} className="px-3">
+            {k.label}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+    </div>
   );
 }
 
@@ -237,17 +251,8 @@ function Everything({ myHandle }: { myHandle: string | null }) {
       </div>
       {reviews !== undefined && reviews.length > 0 && (
         <section>
-          <div className="mb-3 flex items-start gap-3">
-            <IconTile icon={MessageSquareQuote} color="pink" />
-            <div className="min-w-0 flex-1">
-              <Heading level={2} className="text-lead">
-                Recent reviews
-              </Heading>
-              <Text tone="secondary" size="sm">
-                What people on medialogue have published
-              </Text>
-            </div>
-            <div className="shrink-0 pt-1">{seeAll("/discover/reviews")}</div>
+          <div className="mb-3">
+            <SectionHeading title="Recent reviews" subtitle="What people on medialogue have published" icon={MessageSquareQuote} color="pink" action={seeAll("/discover/reviews")} />
           </div>
           <ul className="grid gap-4 @3xl:grid-cols-2 @6xl:grid-cols-3">
             {reviews.map((r) => (
