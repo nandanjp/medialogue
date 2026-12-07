@@ -10,7 +10,6 @@ import { KIND_GROUPS, KindChoice, useKindDraft } from "@/components/kind-choice.
 import { POSTER_GRID } from "@/components/poster-row.tsx";
 import { TmdbCredit } from "@/components/tmdb-credit.tsx";
 import { cn } from "@kujoforall/paper-ui/lib/utils";
-import { useMediaQuery } from "@kujoforall/paper-ui/hooks/use-media-query";
 import {
   Button,
   CollectionLayout,
@@ -73,7 +72,6 @@ const narrowing = (f: BrowseFilters) => f.genres.length + f.themes.length + (f.f
 export function Browse({ filters }: { filters: BrowseFilters }) {
   const label = BROWSE_KIND_LABELS[filters.kind];
   useCrumbs([{ label: "Discover", href: "/discover" }, { label, href: discoverPath(filters.kind) }, { label: "Catalogue" }]);
-  const phone = useMediaQuery("(max-width: 39.99rem)");
   const [view, setView] = useTitleView();
   const type = browseType(filters.kind);
   const query = browsePath(filters).split("?")[1]!;
@@ -150,15 +148,17 @@ export function Browse({ filters }: { filters: BrowseFilters }) {
     </DropdownMenu>
   );
 
-  const toolbar = phone ? (
-    <div className="flex items-center gap-2">
+  // By the page's width, not the window's: beside the sidebar a tablet's page is a phone's.
+  const toolbar = (
+    <>
+    <div className="flex items-center gap-2 @3xl:hidden">
       <FilterSheet filters={filters} genres={genres} onApply={set} />
       <span className="flex-1" />
       {sortChip}
       {viewSwitch}
     </div>
-  ) : (
     <CollectionToolbar
+      className="hidden @3xl:flex"
       filters={<FilterChips filters={filters} genres={genres} patch={patch} clear={() => set(cleared(filters))} />}
       view={
         <div className="flex items-center gap-2">
@@ -167,6 +167,7 @@ export function Browse({ filters }: { filters: BrowseFilters }) {
         </div>
       }
     />
+    </>
   );
 
   return (
