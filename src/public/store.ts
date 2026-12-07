@@ -1,7 +1,8 @@
-import { and, desc, eq, isNotNull, isNull, lt, or } from "drizzle-orm";
+import { and, arrayContains, desc, eq, isNotNull, isNull, lt, not, or, type SQL } from "drizzle-orm";
 import { getDb } from "../db/client.ts";
 import { reviews, seasons, titles, users } from "../db/schema.ts";
 import type { CatalogKind } from "../catalog/shared.ts";
+import type { BrowseKind } from "../discover/shared.ts";
 import { excerptOf } from "../reviews/store.ts";
 import type { CommunityPage, CommunityReview, PublicProfile, PublicReview, PublicReviewSummary } from "./shared.ts";
 
@@ -95,18 +96,34 @@ export const FEED_PAGE = 20;
 
 export type Cursor = { at: Date; id: string };
 
+const japaneseAnimation = and(eq(titles.animation, true), eq(titles.originalLanguage, "ja"))!;
+const drama = (country: string) => and(eq(titles.kind, "tv"), arrayContains(titles.originCountries, [country]), eq(titles.animation, false))!;
+/** Which titles a Discover kind covers, as labelFor names them: a K-drama is Korean, live-action TV; anime is Japanese animation. */
+const OF_KIND: Record<BrowseKind, SQL> = {
+  kdrama: drama("KR"),
+  cdrama: drama("CN"),
+  jdrama: drama("JP"),
+  thai: drama("TH"),
+  anime: and(eq(titles.kind, "tv"), japaneseAnimation)!,
+  "anime-film": and(eq(titles.kind, "movie"), japaneseAnimation)!,
+  series: eq(titles.kind, "tv"),
+  film: and(eq(titles.kind, "movie"), not(japaneseAnimation))!,
+};
+
 /**
  * The newest published reviews across everyone. Paged from where the last page
  * ended rather than by offset, so reviews published while someone reads do not
  * shift the next page under them. The review id breaks ties, so two published
  * in the same instant are never split across a page and skipped.
  */
-export async function recentReviews(after: Cursor | null): Promise<CommunityPage> {
+export async function recentReviews(after: Cursor | null, kind: BrowseKind | null = null): Promise<CommunityPage> {
   const rows = await communityRows()
     .where(
-      after === null
-        ? isPublished
-        : and(isPublished, or(lt(reviews.publishedAt, after.at), and(eq(reviews.publishedAt, after.at), lt(reviews.id, after.id)))),
+      and(
+        isPublished,
+        kind === null ? undefined : OF_KIND[kind],
+        after === null ? undefined : or(lt(reviews.publishedAt, after.at), and(eq(reviews.publishedAt, after.at), lt(reviews.id, after.id))),
+      ),
     )
     .orderBy(desc(reviews.publishedAt), desc(reviews.id))
     .limit(FEED_PAGE + 1);

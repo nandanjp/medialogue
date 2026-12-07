@@ -49,6 +49,25 @@ describe("reviews from other people", needsDb, () => {
     assert.doesNotMatch(JSON.stringify(page), /example\.test/, "no email in the feed");
   });
 
+  test("the feed can hold one kind of title: K-dramas, or anime", async (t) => {
+    // A Korean drama, and a Japanese animated series (TMDB's Animation genre is 16).
+    const [drama, anime] = [freshId(), freshId()];
+    tmdbReplies(t, (path) => {
+      const id = Number(path.split("/")[2]);
+      return { body: id === anime ? tvBody(id, { origin_country: ["JP"], original_language: "ja", genres: [{ id: 16, name: "Animation" }] }) : tvBody(id) };
+    });
+    const ada = await author("Ada");
+    await review(ada, drama, "a drama");
+    await review(ada, anime, "an anime");
+
+    const mine = async (kind: string) =>
+      (((await (await get(`/api/public/reviews?kind=${kind}`)).json()) as CommunityPage).reviews.filter((r) => r.author.handle === ada.handle)).map((r) => r.verdict);
+    assert.deepEqual(await mine("kdrama"), ["a drama"]);
+    assert.deepEqual(await mine("anime"), ["an anime"]);
+    assert.deepEqual(await mine("film"), []);
+    assert.equal((await get("/api/public/reviews?kind=sitcom")).status, 400);
+  });
+
   test("pages continue where the last one ended, without repeats", async (t) => {
     show(t);
     const many = await author("Prolific");

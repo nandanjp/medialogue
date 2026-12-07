@@ -167,7 +167,7 @@ export function App() {
             {route.page === "reviews" && <Reviews />}
             {route.page === "discover" && <Discover kind={route.kind} myHandle={account.handle} />}
             {route.page === "browse" && <Browse filters={route.filters} />}
-            {route.page === "community" && <CommunityReviews myHandle={account.handle} />}
+            {route.page === "community" && <CommunityReviews key={route.kind ?? "all"} kind={route.kind} myHandle={account.handle} />}
             {route.page === "settings" && (
               <Settings
                 account={account}

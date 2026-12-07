@@ -4,7 +4,7 @@ import type { LibraryEntry, Progress, Status } from "../../src/library/shared.ts
 import { libraryChanged } from "@/lib/library-events.ts";
 import type { Header, Review, ReviewSummary, Visibility } from "../../src/reviews/shared.ts";
 import type { CommunityPage, CommunityReview, PublicProfile, PublicReview } from "../../src/public/shared.ts";
-import type { DiscoverRow, ForYouRow, Genre } from "../../src/discover/shared.ts";
+import type { BrowseKind, DiscoverRow, ForYouRow, Genre } from "../../src/discover/shared.ts";
 
 export type Account = SessionUser;
 
@@ -41,8 +41,13 @@ export const api = {
   signOut: () => request<void>("POST", "/api/auth/sign-out"),
   signOutEverywhere: () => request<void>("POST", "/api/auth/sign-out-everywhere"),
   saveProfile: (profile: { handle?: string; publicName?: string }) => request<{ handle: string | null; publicName: string | null }>("PATCH", "/api/profile", undefined, profile),
-  recentReviews: (after: string | null, signal?: AbortSignal) =>
-    request<CommunityPage>("GET", after === null ? "/api/public/reviews" : `/api/public/reviews?after=${encodeURIComponent(after)}`, signal),
+  /** The newest published reviews, of one Discover kind when `kind` is given. */
+  recentReviews: (after: string | null, signal?: AbortSignal, kind: BrowseKind | null = null) => {
+    const q = new URLSearchParams();
+    if (after !== null) q.set("after", after);
+    if (kind !== null) q.set("kind", kind);
+    return request<CommunityPage>("GET", `/api/public/reviews${q.size === 0 ? "" : `?${q.toString()}`}`, signal);
+  },
   titleReviews: (kind: CatalogKind, id: number, signal?: AbortSignal) => request<CommunityReview[]>("GET", `/api/public/titles/${kind}/${id}/reviews`, signal),
   publicProfile: (handle: string, signal?: AbortSignal) => request<PublicProfile>("GET", `/api/public/people/${encodeURIComponent(handle)}`, signal),
   publicReview: (handle: string, slug: string, signal?: AbortSignal) =>

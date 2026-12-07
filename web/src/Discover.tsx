@@ -1,20 +1,22 @@
 import { useState } from "react";
 import { CalendarDays, Clapperboard, Drama, Flame, LayoutGrid, MessageSquareQuote, Radio, SlidersHorizontal, Sparkles, Trophy } from "lucide-react";
 import { api } from "./api.ts";
-import { browsePath, discoverPath, Link, navigate, useCrumbs } from "./routing.ts";
+import { browsePath, discoverPath, Link, navigate, reviewsFeedPath, useCrumbs } from "./routing.ts";
 import { BROWSE_KIND_LABELS, type BrowseFilters, type BrowseKind, type RowKey } from "../../src/discover/shared.ts";
 import type { SearchResult } from "../../src/catalog/shared.ts";
 import { FeaturedTitle, FeaturedTitleSkeleton } from "@/components/featured-title.tsx";
 import { ReviewCard } from "@/components/review-card.tsx";
-import { SectionHeading, TitleList } from "@/components/title-list.tsx";
+import { TitleList } from "@/components/title-list.tsx";
 import { TmdbCredit } from "@/components/tmdb-credit.tsx";
 import { useLibraryKeys } from "@/lib/library-keys.ts";
 import {
   Button,
   ChoiceTiles,
   ErrorState,
+  IconTile,
   Page,
   PageHeader,
+  Section,
   Sheet,
   SheetBody,
   SheetContent,
@@ -94,8 +96,8 @@ const seeAll = (href: string) => (
   </TextLink>
 );
 
-/** Lists side by side: two from a tablet, three on a wide screen. */
-const LISTS = "grid gap-x-6 gap-y-6 @3xl:grid-cols-2 @6xl:grid-cols-3";
+/** Lists side by side: two from a tablet, three on a wide screen. With no card around each, the space between them is what parts them. */
+const LISTS = "grid gap-x-10 gap-y-12 @3xl:grid-cols-2 @6xl:grid-cols-3";
 
 export function Discover({ kind, myHandle }: { kind: BrowseKind | null; myHandle: string | null }) {
   useCrumbs(kind === null ? [{ label: "Discover" }] : [{ label: "Discover", href: "/discover" }, { label: BROWSE_KIND_LABELS[kind] }]);
@@ -103,7 +105,7 @@ export function Discover({ kind, myHandle }: { kind: BrowseKind | null; myHandle
     <Page>
       <PageHeader title="Discover" lead="What's airing, top rated and coming. See all opens the whole list." actions={<KindSheet kind={kind} />} />
       {/* Keyed, so a choice's lists start from their own loading shapes, not the last one's. */}
-      {kind === null ? <Everything key="all" myHandle={myHandle} /> : <OneKind key={kind} kind={kind} />}
+      {kind === null ? <Everything key="all" myHandle={myHandle} /> : <OneKind key={kind} kind={kind} myHandle={myHandle} />}
       <TmdbCredit />
     </Page>
   );
@@ -200,9 +202,8 @@ function SecondChoice({ label, type, current, chosen, onChoose }: { label: strin
 function Everything({ myHandle }: { myHandle: string | null }) {
   const library = useLibraryKeys();
   const { data: rows, error, loading, reload } = useResource((signal) => api.discover(ALL_ROWS, signal), []);
-  // Niceties beside the catalogue: if they cannot be had, they are simply not shown.
+  // A nicety beside the catalogue: if it cannot be had, it is simply not shown.
   const { data: forYou } = useResource((signal) => api.forYou(signal), []);
-  const { data: reviews } = useResource((signal) => api.recentReviews(null, signal).then((page) => page.reviews.slice(0, RECENT_REVIEWS)), []);
 
   if (!loading && (error !== null || rows?.length === 0))
     return (
@@ -216,7 +217,7 @@ function Everything({ myHandle }: { myHandle: string | null }) {
 
   const lead = rows?.[0];
   return (
-    <div className="grid gap-10">
+    <div className="grid gap-14">
       {lead === undefined ? <FeaturedTitleSkeleton /> : lead.items[0] !== undefined && <FeaturedTitle item={lead.items[0]} eyebrow={`#1 · ${lead.title}`} inLibrary={library.has} onAdd={library.add} />}
       {forYou !== undefined && forYou.length > 0 && (
         <div className={LISTS}>
@@ -251,21 +252,30 @@ function Everything({ myHandle }: { myHandle: string | null }) {
           />
         ))}
       </div>
-      {reviews !== undefined && reviews.length > 0 && (
-        <section>
-          <div className="mb-3">
-            <SectionHeading title="Recent reviews" subtitle="What people on medialogue have published" icon={MessageSquareQuote} color="pink" action={seeAll("/discover/reviews")} />
-          </div>
-          <ul className="grid gap-4 @3xl:grid-cols-2 @6xl:grid-cols-3">
-            {reviews.map((r) => (
-              <li key={`${r.author.handle}:${r.title.kind}:${r.title.externalId}:${r.season ?? ""}`}>
-                <ReviewCard review={r} mine={r.author.handle === myHandle} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <RecentReviews kind={null} myHandle={myHandle} />
     </div>
+  );
+}
+
+/** People's newest published reviews, of everything or of one kind, with See all; left out when there are none (or they cannot be had). */
+function RecentReviews({ kind, myHandle }: { kind: BrowseKind | null; myHandle: string | null }) {
+  const { data: reviews } = useResource((signal) => api.recentReviews(null, signal, kind).then((page) => page.reviews.slice(0, RECENT_REVIEWS)), [kind]);
+  if (reviews === undefined || reviews.length === 0) return null;
+  return (
+    <Section
+      title={kind === null ? "Recent reviews" : `Reviews of ${BROWSE_KIND_LABELS[kind]}`}
+      description="What people on medialogue have published"
+      icon={<IconTile icon={MessageSquareQuote} color="pink" />}
+      aside={seeAll(reviewsFeedPath(kind))}
+    >
+      <ul className="grid gap-4 @3xl:grid-cols-2 @6xl:grid-cols-3">
+        {reviews.map((r) => (
+          <li key={`${r.author.handle}:${r.title.kind}:${r.title.externalId}:${r.season ?? ""}`}>
+            <ReviewCard review={r} mine={r.author.handle === myHandle} />
+          </li>
+        ))}
+      </ul>
+    </Section>
   );
 }
 
@@ -288,7 +298,7 @@ function CalendarDay({ date }: { date: string | null }) {
 type SliceSpec = { title: string; subtitle: string; filters: BrowseFilters; look: Pick<Parameters<typeof TitleList>[0], "icon" | "color">; coming?: boolean };
 
 /** One kind: its first list's top title large, then four lists of it, each a slice of its full list. */
-function OneKind({ kind }: { kind: BrowseKind }) {
+function OneKind({ kind, myHandle }: { kind: BrowseKind; myHandle: string | null }) {
   const library = useLibraryKeys();
   const film = kind === "film" || kind === "anime-film";
   const slices: SliceSpec[] = [
@@ -306,7 +316,7 @@ function OneKind({ kind }: { kind: BrowseKind }) {
   const first = useSlice(slices[0]!.filters);
   const lead = first.data?.[0];
   return (
-    <div className="grid gap-10">
+    <div className="grid gap-14">
       {first.data === undefined ? <FeaturedTitleSkeleton /> : lead !== undefined && <FeaturedTitle item={lead} eyebrow={`#1 · ${slices[0]!.title}`} inLibrary={library.has} onAdd={library.add} />}
       <div className={LISTS}>
         <SliceList {...slices[0]!} loaded={first} afterFeatured />
@@ -314,6 +324,7 @@ function OneKind({ kind }: { kind: BrowseKind }) {
           <Slice key={s.title} {...s} />
         ))}
       </div>
+      <RecentReviews kind={kind} myHandle={myHandle} />
     </div>
   );
 }

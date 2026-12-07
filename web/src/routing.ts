@@ -47,13 +47,19 @@ export type Route =
   | { page: "title"; kind: "tv" | "movie"; id: number }
   | { page: "reviews" }
   | { page: "discover"; kind: BrowseKind | null }
-  | { page: "community" }
+  | { page: "community"; kind: BrowseKind | null }
   | { page: "browse"; filters: BrowseFilters }
   | { page: "settings" }
   | { page: "public-profile"; handle: string }
   | { page: "public-review"; handle: string; slug: string }
   | { page: "review"; kind: "tv" | "movie"; id: number; season: number | null }
   | { page: "not-found" };
+
+/** `?kind=` as a Discover kind, or null for everything (and for anything unknown). */
+function kindFrom(search: string): BrowseKind | null {
+  const kind = new URLSearchParams(search).get("kind");
+  return (BROWSE_KINDS as readonly string[]).includes(kind ?? "") ? (kind as BrowseKind) : null;
+}
 
 export function parseRoute(path: string, search: string): Route {
   if (path === "/") return { page: "home" };
@@ -66,11 +72,8 @@ export function parseRoute(path: string, search: string): Route {
     return { page: "library", statuses: STATUSES.filter((s) => wanted.includes(s)) };
   }
   if (path === "/reviews") return { page: "reviews" };
-  if (path === "/discover") {
-    const kind = new URLSearchParams(search).get("kind");
-    return { page: "discover", kind: (BROWSE_KINDS as readonly string[]).includes(kind ?? "") ? (kind as BrowseKind) : null };
-  }
-  if (path === "/discover/reviews") return { page: "community" };
+  if (path === "/discover") return { page: "discover", kind: kindFrom(search) };
+  if (path === "/discover/reviews") return { page: "community", kind: kindFrom(search) };
   if (path === "/discover/browse") return { page: "browse", filters: filtersFrom(new URLSearchParams(search)) };
   if (path === "/settings") return { page: "settings" };
   const review = /^\/review\/(tv|movie)\/(\d+)$/.exec(path);
@@ -123,6 +126,8 @@ export function filtersFrom(q: URLSearchParams): BrowseFilters {
 /** The address of a browse, naming only what differs from the defaults. */
 /** Discover, as a whole or for one kind (its tab). */
 export const discoverPath = (kind: BrowseKind | null): string => (kind === null ? "/discover" : `/discover?kind=${kind}`);
+/** People's published reviews, of one kind or all. */
+export const reviewsFeedPath = (kind: BrowseKind | null): string => (kind === null ? "/discover/reviews" : `/discover/reviews?kind=${kind}`);
 
 export function browsePath(f: BrowseFilters): string {
   const q = new URLSearchParams({ kind: f.kind });
