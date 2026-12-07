@@ -90,10 +90,10 @@ work.
       recommendations for the library.
 - [x] **24 — Discover as the catalogue's front page.** Read down the page, not across.
       It opens on one title large (the first list's #1, its still, overview and + Plan to
-      watch), then sections as cards tinted in their own colour with an icon (airing
-      green, top rated yellow, popular orange, coming blue, for you purple): each the
-      kit's RankedList of eight with See all into Browse, two or three side by side on a
-      wide screen. What it covers is chosen in a sheet that slides in (from the bottom on
+      watch), then sections as cards with a coloured icon (airing green, top rated
+      yellow, popular orange, coming blue, for you purple): each leads with its first
+      title large, then the kit's RankedList numbered on from 2, with See all into
+      Browse; two or three side by side on a wide screen. What it covers is chosen in a sheet that slides in (from the bottom on
       a phone): a type as tiles, then a country or series or films. Coming soon is dated
       by day. Browse sorts by Coming soon too.
 
