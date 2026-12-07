@@ -16,6 +16,7 @@ import { Badge, IconTile, Loading, Skeleton, Image, Page, RankedList, RankedList
 import { useResource } from "@kujoforall/paper-ui/hooks/use-resource";
 import { formatCount, yearOf } from "@/lib/format.ts";
 import { Failed, Missing } from "@/components/states.tsx";
+import { HeroStill } from "@/components/hero-still.tsx";
 
 /* A title's page (step 28): a hero over its still (poster, names, facts and
    genres), then where it stands in the library and its story, its seasons (each
@@ -113,7 +114,7 @@ export function Title({ kind, id, myHandle }: { kind: CatalogKind; id: number; m
 function Hero({ title }: { title: TitleDetail }) {
   return (
     <header className="dark relative isolate animate-rise-in overflow-hidden rounded-overlay bg-tint-hover shadow-edge">
-      {title.backdropPath !== null && <Image src={tmdbImage(title.backdropPath, "w1280")} alt="" className="absolute inset-0 h-full w-full rounded-none [&_img]:h-full [&_img]:object-cover" />}
+      <HeroStill path={title.backdropPath} />
       {/* Dark at the foot (and from a tablet, the left), where the words are. */}
       <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/60 to-black/15 @3xl:bg-gradient-to-r @3xl:from-black/90 @3xl:via-black/60 @3xl:to-black/5" />
       <div className="relative flex flex-col gap-5 p-5 pt-28 sm:p-8 sm:pt-36 @3xl:flex-row @3xl:items-end @3xl:gap-8 @3xl:pt-32">

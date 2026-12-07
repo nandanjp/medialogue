@@ -6,10 +6,11 @@ import { tmdbImage, type PersonDetail } from "../../src/catalog/shared.ts";
 import { useAddMany } from "@/components/add-many.tsx";
 import { TitleRows, useTitleView } from "@/components/title-rows.tsx";
 import { TmdbCredit } from "@/components/tmdb-credit.tsx";
-import { Button, IconTile, Image, Loading, Page, RankedListSkeleton, Section, Segmented, Skeleton } from "@kujoforall/paper-ui";
+import { Button, IconTile, Loading, Page, RankedListSkeleton, Section, Segmented, Skeleton } from "@kujoforall/paper-ui";
 import { useResource } from "@kujoforall/paper-ui/hooks/use-resource";
 import { formatCount } from "@/lib/format.ts";
 import { Failed, Missing } from "@/components/states.tsx";
+import { HeroStill } from "@/components/hero-still.tsx";
 
 /* A person's page (step 29): their photo, what they do, when and where they were
    born, and their story; then their work as the catalogue shows titles, each with
@@ -53,7 +54,7 @@ export function Person({ id }: { id: number }) {
       <div className="grid gap-12">
         {/* Over the still of what they are best known for, as a title's page is over its own. */}
         <header className="dark relative isolate animate-rise-in overflow-hidden rounded-overlay bg-tint-hover shadow-edge">
-          {backdrop !== null && <Image src={tmdbImage(backdrop, "w1280")} alt="" className="absolute inset-0 h-full w-full rounded-none [&_img]:h-full [&_img]:object-cover" />}
+          <HeroStill path={backdrop} />
           <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/60 to-black/15 @3xl:bg-gradient-to-r @3xl:from-black/90 @3xl:via-black/60 @3xl:to-black/5" />
           <div className="relative flex flex-col gap-5 p-5 pt-24 sm:p-8 sm:pt-32 @3xl:flex-row @3xl:items-end @3xl:gap-8 @3xl:pt-28">
             <span className="aspect-[2/3] w-36 shrink-0 overflow-hidden rounded-overlay bg-tint-active ring-1 ring-white/20 shadow-popover @3xl:w-52">
