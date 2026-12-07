@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { CalendarDays, ChevronDown, CircleDot, Pencil, Plus, SkipForward, TrendingUp, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { CalendarDays, ChevronDown, CircleDot, Plus, SkipForward, TrendingUp, X } from "lucide-react";
 import { api } from "../api.ts";
 import type { TitleDetail } from "../../../src/catalog/shared.ts";
 import { STATUSES, formatProgress, nextEpisode, type LibraryEntry, type Progress, type Status } from "../../../src/library/shared.ts";
@@ -11,16 +11,17 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   ErrorState,
-  Field,
   Loading,
   NumberInput,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
   ProgressBar,
   Property,
   PropertyList,
+  Select,
   SelectMenu,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   Skeleton,
   Tooltip,
   useConfirm,
@@ -29,6 +30,8 @@ import {
 import { errorMessage } from "@/lib/format.ts";
 import { useResource } from "@kujoforall/paper-ui/hooks/use-resource";
 
+/** Long enough to step through a few episodes as one change. */
+const SAVE_AFTER_MS = 600;
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
 /* A title's place in the library, as the kit's property rows: its status (or a way
@@ -38,7 +41,6 @@ export function LibraryPanel({ title }: { title: TitleDetail }) {
   const toast = useToast();
   const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
-  const [setting, setSetting] = useState(false);
   // A failed fetch is said, not shown as "not in your library": that would offer to add what may be there.
   const { data: entry, error: failed, reload: load, setData: setEntry } = useResource((signal) => api.entry(title.kind, title.externalId, signal), [title.kind, title.externalId]);
 
@@ -47,7 +49,6 @@ export function LibraryPanel({ title }: { title: TitleDetail }) {
     work()
       .then((next) => {
         setEntry(next);
-        setSetting(false);
       })
       .catch((e: unknown) => toast({ tone: "error", message: errorMessage(e) }))
       .finally(() => setBusy(false));
@@ -129,17 +130,7 @@ export function LibraryPanel({ title }: { title: TitleDetail }) {
             </Button>
           )}
           {tracksEpisodes && entry !== null && (
-            <Popover open={setting} onOpenChange={setSetting}>
-              <PopoverTrigger asChild>
-                <Button variant="ghost" size="sm" className="text-ink-secondary">
-                  <Pencil />
-                  Set episode
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent align="start" className="w-72">
-                <EpisodePicker title={title} current={entry.progress} busy={busy} onSave={(progress) => run(() => api.setEntry(title.kind, title.externalId, entry.status, progress))} />
-              </PopoverContent>
-            </Popover>
+            <EpisodeStepper title={title} current={entry.progress} onSave={(progress) => run(() => api.setEntry(title.kind, title.externalId, entry.status, progress))} />
           )}
         </Property>
       )}
@@ -155,47 +146,68 @@ export function LibraryPanel({ title }: { title: TitleDetail }) {
   );
 }
 
-/** Where you are, set by hand: a season and an episode of it, or not started. */
-function EpisodePicker({ title, current, busy, onSave }: { title: TitleDetail; current: Progress | null; busy: boolean; onSave: (p: Progress | null) => void }) {
+/**
+ * Where you are, set in place: the season (for a show of several) and the episode,
+ * nudged with − and + or typed, of how many; 0 is not started. Saved a moment after
+ * the last change, so stepping through a few episodes is one save; it follows the
+ * server when progress moves another way (Watched next).
+ */
+function EpisodeStepper({ title, current, onSave }: { title: TitleDetail; current: Progress | null; onSave: (p: Progress | null) => void }) {
   const seasons = title.seasons.filter((s) => s.number > 0 && s.episodeCount > 0);
-  const [season, setSeason] = useState(current?.season ?? seasons[0]?.number ?? 1);
-  const [episode, setEpisode] = useState<number | undefined>(current?.episode ?? 1);
+  const first = seasons[0]?.number ?? 1;
+  const [season, setSeason] = useState(current?.season ?? first);
+  const [episode, setEpisode] = useState<number | undefined>(current?.episode ?? 0);
+  useEffect(() => {
+    setSeason(current?.season ?? first);
+    setEpisode(current?.episode ?? 0);
+  }, [current?.season, current?.episode, first]);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const save = (s: number, e: number | undefined) => {
+    clearTimeout(timer.current);
+    if (e === undefined) return;
+    timer.current = setTimeout(() => onSave(e === 0 ? null : { season: s, episode: e }), SAVE_AFTER_MS);
+  };
   const max = seasons.find((s) => s.number === season)?.episodeCount ?? 1;
-  const valid = episode !== undefined && Number.isInteger(episode) && episode >= 1 && episode <= max;
   return (
-    <form
-      className="grid gap-3"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (valid) onSave({ season, episode });
-      }}
-    >
-      <Field label="Season">
-        <SelectMenu
-          label="Season"
+    <span className="flex flex-wrap items-center gap-2 px-1.5 text-sm">
+      {seasons.length > 1 && (
+        <Select
           value={String(season)}
-          options={seasons.map((s) => String(s.number))}
-          onChange={(s) => {
-            setSeason(Number(s));
+          onValueChange={(v) => {
+            const s = Number(v);
+            setSeason(s);
+            // A new season starts from its first episode.
             setEpisode(1);
+            save(s, 1);
           }}
-          render={(n) => {
-            const s = seasons.find((x) => String(x.number) === n);
-            return `${s?.name ?? `Season ${n}`} · ${s?.episodeCount ?? 0} episodes`;
-          }}
-        />
-      </Field>
-      <Field label={`Episode, of ${max}`} error={valid ? undefined : `From 1 to ${max}.`}>
-        <NumberInput live value={episode} onChange={setEpisode} min={1} max={max} />
-      </Field>
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="primary" size="sm" disabled={!valid} loading={busy}>
-          Save
-        </Button>
-        <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => onSave(null)}>
-          Not started
-        </Button>
-      </div>
-    </form>
+        >
+          <SelectTrigger size="sm" aria-label="Season" className="w-auto gap-2">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {seasons.map((s) => (
+              <SelectItem key={s.number} value={String(s.number)}>
+                {s.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+      <NumberInput
+        aria-label={seasons.length > 1 ? `Episode of season ${season}` : "Episode"}
+        size="sm"
+        steppers
+        value={episode}
+        min={0}
+        max={max}
+        className="w-28"
+        onChange={(e) => {
+          setEpisode(e);
+          save(season, e);
+        }}
+      />
+      <span className="text-ink-tertiary tabular-nums">of {max}</span>
+    </span>
   );
 }
