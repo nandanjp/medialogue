@@ -67,9 +67,13 @@ export function parseRoute(path: string, search: string): Route {
   if (path === "/") return { page: "home" };
   const at = /^\/@([a-z0-9_]+)(?:\/([a-z0-9-]+))?\/?$/.exec(path);
   if (at !== null) return at[2] === undefined ? { page: "public-profile", handle: at[1]! } : { page: "public-review", handle: at[1]!, slug: at[2] };
-  if (path === "/search") {
+  // The catalogue: a kind to browse, or once a name is typed, what is found by it. /search and
+  // /discover/browse are its older addresses.
+  if (path === "/catalogue" || path === "/search" || path === "/discover/browse") {
     const q = new URLSearchParams(search);
-    return { page: "search", query: q.get("q") ?? "", filters: searchFiltersFrom(q) };
+    const query = (q.get("q") ?? "").trim();
+    if (query !== "") return { page: "search", query, filters: searchFiltersFrom(q) };
+    return { page: "browse", filters: filtersFrom(q) };
   }
   if (path === "/library") {
     // A comma list, so a filtered view can be bookmarked; unknown names are dropped.
@@ -79,7 +83,6 @@ export function parseRoute(path: string, search: string): Route {
   if (path === "/reviews") return { page: "reviews" };
   if (path === "/discover") return { page: "discover", kind: kindFrom(search) };
   if (path === "/discover/reviews") return { page: "community", kind: kindFrom(search) };
-  if (path === "/discover/browse") return { page: "browse", filters: filtersFrom(new URLSearchParams(search)) };
   if (path === "/settings") return { page: "settings" };
   const review = /^\/review\/(tv|movie)\/(\d+)$/.exec(path);
   if (review !== null) {
@@ -127,7 +130,7 @@ export const searchPath = (query: string, f: SearchFilters = NO_SEARCH_FILTERS):
   if (f.from !== null) q.set("from", String(f.from));
   if (f.to !== null) q.set("to", String(f.to));
   if (f.sort !== "relevance") q.set("sort", f.sort);
-  return q.size === 0 ? "/search" : `/search?${q.toString()}`;
+  return q.size === 0 ? "/catalogue" : `/catalogue?${q.toString()}`;
 };
 
 /** One step of the trail in the top bar. Without `href` it is where you are. */
@@ -178,5 +181,5 @@ export function browsePath(f: BrowseFilters): string {
   if (f.airing) q.set("airing", "1");
   if (f.rating !== null) q.set("rating", String(f.rating));
   if (f.sort !== "popular") q.set("sort", f.sort);
-  return `/discover/browse?${q.toString()}`;
+  return `/catalogue?${q.toString()}`;
 }

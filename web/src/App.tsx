@@ -96,7 +96,7 @@ export function App() {
       { key: "/discover", label: "Discover", icon: Compass, group: "Go to" },
       { key: "/library", label: "Library", icon: LibraryBig, group: "Go to" },
       { key: "/reviews", label: "Reviews", icon: NotebookPen, group: "Go to" },
-      { key: "/search", label: "Search shows and films", hint: "on TMDB", icon: SearchIcon, group: "Go to", keywords: ["find", "catalogue", "tmdb"] },
+      { key: "/catalogue", label: "Catalogue", hint: "browse or search everything", icon: SearchIcon, group: "Go to", keywords: ["find", "search", "browse", "tmdb"] },
       { key: "/settings", label: "Settings", icon: SettingsIcon, group: "Go to", keywords: ["account", "handle", "profile"] },
       ...library.map((e) => ({ key: titlePath(e.title.kind, e.title.externalId), label: e.title.name, hint: STATUS_LABELS[e.status], icon: LibraryBig, group: "Your library" })),
       ...reviews.map((r) => ({
@@ -212,7 +212,7 @@ export function App() {
           <span>
             Nothing found by that name.{" "}
             <TextLink asChild>
-              <Link href="/search" onClick={() => setJumping(false)}>
+              <Link href="/catalogue" onClick={() => setJumping(false)}>
                 Search TMDB
               </Link>
             </TextLink>{" "}

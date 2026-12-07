@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Filter, LayoutGrid, List, SlidersHorizontal, X } from "lucide-react";
 import { api } from "./api.ts";
-import { browsePath, discoverPath, navigate, useCrumbs } from "./routing.ts";
+import { browsePath, navigate, searchPath, useCrumbs } from "./routing.ts";
 import type { SearchResult } from "../../src/catalog/shared.ts";
 import { BROWSE_KIND_LABELS, BROWSE_SORTS, browseType, THEMES, type BrowseFilters, type BrowseSort, type Genre, type ThemeKey } from "../../src/discover/shared.ts";
 import { CalendarDay } from "@/components/calendar-day.tsx";
@@ -29,6 +29,7 @@ import {
   LoadMore,
   Loading,
   RankedListSkeleton,
+  SearchField,
   Segmented,
   Sheet,
   SheetBody,
@@ -72,7 +73,7 @@ const narrowing = (f: BrowseFilters) => f.genres.length + f.themes.length + (f.f
 
 export function Browse({ filters }: { filters: BrowseFilters }) {
   const label = BROWSE_KIND_LABELS[filters.kind];
-  useCrumbs([{ label: "Discover", href: "/discover" }, { label, href: discoverPath(filters.kind) }, { label: "Catalogue" }]);
+  useCrumbs([{ label: "Catalogue", href: "/catalogue" }, { label }]);
   const [view, setView] = useTitleView();
   const type = browseType(filters.kind);
   const query = browsePath(filters).split("?")[1]!;
@@ -153,6 +154,7 @@ export function Browse({ filters }: { filters: BrowseFilters }) {
   // By the page's width, not the window's: beside the sidebar a tablet's page is a phone's.
   const toolbar = (
     <>
+    <CatalogueField />
     <div className="flex items-center gap-2 @3xl:hidden">
       <FilterSheet filters={filters} genres={genres} onApply={set} />
       <span className="flex-1" />
@@ -175,7 +177,7 @@ export function Browse({ filters }: { filters: BrowseFilters }) {
   );
 
   return (
-    <CollectionLayout title={label} lead="The whole catalogue, narrowed and sorted as you choose. Press + to plan to watch." toolbar={toolbar} stickyTop="top-11">
+    <CollectionLayout title={label} lead="The whole catalogue, narrowed and sorted as you choose, or search it by name. Press + to plan to watch." toolbar={toolbar} stickyTop="top-11">
       {error !== null && results === null ? (
         <ErrorState title="TMDB isn't answering" description="It's usually back in a moment." detail={error} action={<Button onClick={() => navigate(browsePath(filters), { replace: true })}>Try again</Button>} />
       ) : results === null ? (
@@ -414,5 +416,32 @@ function Chips({ label, values, chosen, max, onChange }: { label: string; values
         ))}
       </ToggleGroup>
     </div>
+  );
+}
+
+/** Long enough to skip the letters of a word being typed. */
+const TYPING_MS = 350;
+
+/* The catalogue's search: typing a name turns the page into what is found by it
+   (the search half of the catalogue); emptying it there comes back here. */
+function CatalogueField() {
+  const [text, setText] = useState("");
+  useEffect(() => {
+    const trimmed = text.trim();
+    if (trimmed === "") return;
+    const timer = setTimeout(() => navigate(searchPath(trimmed)), TYPING_MS);
+    return () => clearTimeout(timer);
+  }, [text]);
+  return (
+    <SearchField
+      value={text}
+      onChange={setText}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && text.trim() !== "") navigate(searchPath(text.trim()));
+      }}
+      aria-label="Search the catalogue by name"
+      placeholder="Search by name: Crash Landing on You, Frieren, Song Kang…"
+      className="mb-2"
+    />
   );
 }

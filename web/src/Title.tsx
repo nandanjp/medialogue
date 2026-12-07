@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Layers, Sparkles, User, Users } from "lucide-react";
 import { api, NotFound } from "./api.ts";
-import { Link, personPath, seasonPath, searchPath, useCrumbs } from "./routing.ts";
+import { Link, personPath, seasonPath, useCrumbs } from "./routing.ts";
 import { tmdbImage, type CatalogKind, type TitleDetail, type TitleExtras } from "../../src/catalog/shared.ts";
 import { LibraryPanel } from "@/components/library-panel.tsx";
 import { Poster } from "@/components/poster.tsx";
@@ -51,12 +51,12 @@ export function Title({ kind, id, myHandle }: { kind: CatalogKind; id: number; m
   const { data: title, error, loading, reload } = useResource((signal) => api.title(kind, id, signal), [kind, id]);
   // Extras are their own request: the page stands without them, and they fill in as they come.
   const extras = useResource((signal) => api.titleExtras(kind, id, signal), [kind, id]);
-  useCrumbs([{ label: "Search", href: searchPath("") }, { label: title?.name ?? "…" }]);
+  useCrumbs([{ label: "Catalogue", href: "/catalogue" }, { label: title?.name ?? "…" }]);
   const similar = useMemo(() => extras.data?.similar.slice(0, SIMILAR_SHOWN) ?? [], [extras.data]);
   const many = useAddMany(similar);
 
   if (error instanceof NotFound)
-    return <Missing title="TMDB has no such title" description="It may have been removed, or the link is wrong." href="/search" action="Search for it" />;
+    return <Missing title="TMDB has no such title" description="It may have been removed, or the link is wrong." href="/catalogue" action="Search for it" />;
   if (error !== null) return <Failed title="This title couldn't be loaded" error={error} retry={reload} />;
   if (title === undefined || loading) return <TitleSkeleton />;
   const regular = title.seasons.filter((s) => s.number !== 0);

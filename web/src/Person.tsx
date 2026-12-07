@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { LayoutGrid, List, User } from "lucide-react";
 import { api, NotFound } from "./api.ts";
-import { Link, searchPath, titlePath, useCrumbs } from "./routing.ts";
+import { Link, titlePath, useCrumbs } from "./routing.ts";
 import { tmdbImage, type PersonDetail } from "../../src/catalog/shared.ts";
 import { useAddMany } from "@/components/add-many.tsx";
 import { TitleRows, useTitleView } from "@/components/title-rows.tsx";
@@ -29,7 +29,7 @@ function born(p: PersonDetail): string | null {
 
 export function Person({ id }: { id: number }) {
   const { data: person, error, reload } = useResource((signal) => api.person(id, signal), [id]);
-  useCrumbs([{ label: "Search", href: searchPath("") }, { label: person?.name ?? "…" }]);
+  useCrumbs([{ label: "Catalogue", href: "/catalogue" }, { label: person?.name ?? "…" }]);
   const [view, setView] = useTitleView();
   const [kind, setKind] = useState<Kind>("all");
   const [whole, setWhole] = useState(false);
@@ -38,7 +38,7 @@ export function Person({ id }: { id: number }) {
   const many = useAddMany(credits);
   const has = useMemo(() => ({ tv: person?.credits.some((c) => c.kind === "tv") ?? false, movie: person?.credits.some((c) => c.kind === "movie") ?? false }), [person]);
 
-  if (error instanceof NotFound) return <Missing title="TMDB has no such person" description="The link may be wrong." href="/search" action="Search for them" />;
+  if (error instanceof NotFound) return <Missing title="TMDB has no such person" description="The link may be wrong." href="/catalogue" action="Search for them" />;
   if (error !== null) return <Failed title="This person couldn't be loaded" error={error} retry={reload} />;
   if (person === undefined) return <PersonSkeleton />;
 

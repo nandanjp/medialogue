@@ -91,7 +91,7 @@ function apply(items: SearchResult[], f: SearchFilters): SearchResult[] {
 }
 
 export function Search({ query, filters }: { query: string; filters: SearchFilters }) {
-  useCrumbs([{ label: "Search" }]);
+  useCrumbs([{ label: "Catalogue", href: "/catalogue" }, { label: `“${query}”` }]);
   const [text, setText] = useState(query);
   const [results, setResults] = useState<Results | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -191,7 +191,7 @@ export function Search({ query, filters }: { query: string; filters: SearchFilte
 
   return (
     <Page>
-      <PageHeader title="Search" lead="Find a show, film or person by name, in English or its own language." />
+      <PageHeader title="Catalogue" lead="Found by name, in English or its own language. Empty the search to browse instead." />
       <div className="relative">
         <SearchField
           value={text}

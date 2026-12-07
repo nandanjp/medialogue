@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { Clapperboard, Star, User } from "lucide-react";
+import { Clapperboard, Search as SearchIcon, Star, User } from "lucide-react";
 import { api } from "../api.ts";
 import { labelFor, tmdbImage, type PersonResult, type SearchResult } from "../../../src/catalog/shared.ts";
 import { STATUS_LABELS } from "../../../src/library/shared.ts";
-import { personPath, titlePath } from "../routing.ts";
+import { personPath, searchPath, titlePath } from "../routing.ts";
 import { useLibraryKeys } from "./library-keys.ts";
 import { useGenreNames } from "@/components/title-rows.tsx";
 import { StatusBadge } from "@/components/status-badge.tsx";
@@ -177,5 +177,9 @@ export function useGlobalSearch(open: boolean) {
       Type a show, film or person to see it here, with its story and score.
     </span>
   );
-  return { onQueryChange: setQuery, previewPlaceholder, found: { group: "Shows, films and people", items: named ? [...people, ...titles] : [...titles, ...people], loading } };
+  const items: SpotlightItem[] = named ? [...people, ...titles] : [...titles, ...people];
+  // Last, the way to everything found, in the catalogue with its filters.
+  if (found !== null && (found.titles.length > 0 || found.people.length > 0))
+    items.push({ key: searchPath(found.query), label: `See all results for “${found.query}”`, icon: SearchIcon, hint: "in the catalogue" });
+  return { onQueryChange: setQuery, previewPlaceholder, found: { group: "Shows, films and people", items, loading } };
 }

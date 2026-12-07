@@ -1,5 +1,5 @@
 import { useMemo, useState, type ComponentType } from "react";
-import { ChevronDown, ChevronsUpDown, Compass, House, LibraryBig, LogOut, MonitorSmartphone, NotebookPen, Search, Settings } from "lucide-react";
+import { ChevronDown, ChevronsUpDown, LayoutGrid, Compass, House, LibraryBig, LogOut, MonitorSmartphone, NotebookPen, Search, Settings } from "lucide-react";
 import {
   AccentPicker,
   Avatar,
@@ -30,7 +30,8 @@ import { BrandMark } from "@/components/brand-mark.tsx";
 
 const NAV: { href: string; label: string; icon: ComponentType; here: (page: Route["page"]) => boolean }[] = [
   { href: "/", label: "Home", icon: House, here: (page) => page === "home" },
-  { href: "/discover", label: "Discover", icon: Compass, here: (page) => page === "discover" || page === "browse" || page === "community" },
+  { href: "/discover", label: "Discover", icon: Compass, here: (page) => page === "discover" || page === "community" },
+  { href: "/catalogue", label: "Catalogue", icon: LayoutGrid, here: (page) => page === "browse" || page === "search" },
   { href: "/library", label: "Library", icon: LibraryBig, here: (page) => page === "library" },
   { href: "/reviews", label: "Reviews", icon: NotebookPen, here: (page) => page === "reviews" || page === "review" },
 ];

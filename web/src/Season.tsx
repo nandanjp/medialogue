@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Check, Layers, ListVideo, PenLine, Play, Star } from "lucide-react";
 import { api, NotFound } from "./api.ts";
-import { Link, navigate, reviewPath, searchPath, seasonPath, titlePath, useCrumbs } from "./routing.ts";
+import { Link, navigate, reviewPath, seasonPath, titlePath, useCrumbs } from "./routing.ts";
 import { tmdbImage, type Episode, type SeasonDetail, type TitleDetail } from "../../src/catalog/shared.ts";
 import { formatProgress, type LibraryEntry, type Progress } from "../../src/library/shared.ts";
 import { Poster } from "@/components/poster.tsx";
@@ -28,7 +28,7 @@ export function Season({ id, season }: { id: number; season: number }) {
   const detail = useResource((signal) => api.season(id, season, signal), [id, season]);
   const entry = useResource((signal) => api.entry("tv", id, signal), [id]);
   const name = show.data?.name;
-  useCrumbs([{ label: "Search", href: searchPath("") }, { label: name ?? "…", href: titlePath("tv", id) }, { label: detail.data?.name ?? `Season ${season}` }]);
+  useCrumbs([{ label: "Catalogue", href: "/catalogue" }, { label: name ?? "…", href: titlePath("tv", id) }, { label: detail.data?.name ?? `Season ${season}` }]);
 
   if (detail.error instanceof NotFound || show.error instanceof NotFound)
     return <Missing title="TMDB has no such season" description="The show may have fewer seasons, or the link is wrong." href={titlePath("tv", id)} action="Back to the show" />;

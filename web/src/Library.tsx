@@ -115,7 +115,7 @@ export function Library({ statuses }: { statuses: Status[] }) {
           icon={LibraryBig}
           title="Nothing in your library yet"
           description="Find a show or film and add it from its page. What you plan to watch, are watching and have finished all live here."
-          action={<Button onClick={() => navigate("/search")}>Find something to watch</Button>}
+          action={<Button onClick={() => navigate("/catalogue")}>Find something to watch</Button>}
         />
       ) : (
         // Its own loading shape, the views' tabs and a table, until the library is in.

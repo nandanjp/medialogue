@@ -133,6 +133,14 @@ work.
 - [x] **34 — The rest of the pass.** Library and Reviews lose a heading that repeated the
       page's and give the words the room (a title in full, a verdict readable); the
       review page and Settings checked at a phone's width and a desktop's.
+- [x] **35 — Settings worth opening.** You over a wall of your posters, your watching in
+      figures and by kind; a live preview of how a public review is signed; the theme
+      from drawings, every colour as a swatch beside a sample, how lists show at first.
+- [x] **36 — No dead space.** Home's lists fill their room; a season is a page like its
+      show's; a person stands over the still of their best known title.
+- [x] **37 — One catalogue.** Search folds into the catalogue (in the sidebar now): a
+      kind to browse, or a name typed in its field to find; emptying it browses again.
+      ⌘K ends its finds with See all results. `/search` and `/discover/browse` still work.
 
 ## Configuration
 
