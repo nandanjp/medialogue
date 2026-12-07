@@ -21,12 +21,21 @@ poster.
   Plan to watch its genres, episodes and year; Completed your rating, coloured red
   to green, and when you finished. The status column starts hidden. The rest are a
   press of the columns menu away.
+- **A row shows two genres at most,** Drama left out when there are others; the peek
+  lists them all.
+- **A table is as wide as its columns.** The kit gives the title column every spare
+  pixel, so each table is held to the sum of its shown columns' widths; every list's
+  defaults come to 940px, so they line up.
 
 ## Consequences
 - Rating in the peek writes a review: a title rated here has a review with no words,
   which then shows on the Reviews page and in "What to review next" as written.
 - The arrangement starts again under a new key: anyone who hid or widened columns
   will find the new defaults.
+- Filtering the table by genre sees only a row's two shown genres: a Drama-and-Comedy
+  title is not found under Drama.
+- A long name is cut short in its 240px; the peek has it whole. On a wide screen the
+  space beside a table is left empty rather than given to the name.
 - Genre colours are a fixed map of TMDB's names; a genre TMDB adds later is grey
   until it is added.
 - TMDB leaves the episode runtime out for many newer shows, so the runtime is a fact

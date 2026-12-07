@@ -12,7 +12,7 @@ import { genreColor, RATINGS, RUNS, runOf } from "@/lib/library-facts.ts";
 import { useSavedViews } from "@/lib/saved-views.ts";
 import { Button, Database, EmptyState, Page, PageHeader, useToast } from "@kujoforall/paper-ui";
 import { useResource } from "@kujoforall/paper-ui/hooks/use-resource";
-import { newView, type Property, type Row, type View } from "@kujoforall/paper-ui/lib/database";
+import { newView, shownProperties, type Property, type Row, type View } from "@kujoforall/paper-ui/lib/database";
 import { errorMessage, formatCount } from "@/lib/format.ts";
 import { Failed } from "@/components/states.tsx";
 
@@ -52,6 +52,12 @@ function progressText(e: LibraryEntry): string {
   return `${e.progress === null ? "Not started" : formatProgress(e.progress)} · ${e.watchedEpisodes}/${e.totalEpisodes} · ${share}`;
 }
 
+/** Two genres at most, Drama left out when there are others: a row's tags are read at a glance, and the peek lists them all. Filtering by genre sees these two. */
+function twoGenres(genres: string[]): string[] {
+  const telling = genres.filter((g) => g !== "Drama");
+  return (telling.length > 0 ? telling : genres).slice(0, 2);
+}
+
 const toRow = (e: LibraryEntry): Row => ({
   id: keyOf(e),
   cover: e.title.posterPath === null ? null : tmdbImage(e.title.posterPath, "w342"),
@@ -62,7 +68,7 @@ const toRow = (e: LibraryEntry): Row => ({
     progress: progressText(e),
     rating: e.review === null || e.review.rating === null ? null : String(e.review.rating),
     kind: labelFor(e.title),
-    genres: e.title.genres,
+    genres: twoGenres(e.title.genres),
     run: runOf(e).id,
     episodes: e.title.kind === "tv" && e.totalEpisodes > 0 ? e.totalEpisodes : null,
     year: e.title.releasedOn?.slice(0, 4) ?? null,
@@ -74,14 +80,14 @@ const toRow = (e: LibraryEntry): Row => ({
 
 /* What each list is read for, shown first; the rest a press of the columns menu
    away. The status is the list's heading, so its column starts hidden: a title is
-   moved from the peek. Each set comes to under 940px, so on a laptop the table fits
-   its page without scrolling sideways. */
+   moved from the peek. Each set comes to 940px, so the lists line up and on a laptop
+   fit their page, sidebar open, without scrolling sideways. */
 const SHOWN: Record<Status, Record<string, number>> = {
-  watching: { poster: 88, title: 220, progress: 200, run: 100, genres: 210, kind: 110 },
-  planned: { poster: 88, title: 220, genres: 210, kind: 110, run: 100, episodes: 100, year: 80 },
-  completed: { poster: 88, title: 220, rating: 90, genres: 210, kind: 110, finished: 120 },
-  on_hold: { poster: 88, title: 220, progress: 200, genres: 210, kind: 110, updated: 110 },
-  dropped: { poster: 88, title: 220, progress: 200, genres: 210, kind: 110, updated: 110 },
+  watching: { poster: 88, title: 240, progress: 180, run: 92, genres: 230, kind: 110 },
+  planned: { poster: 88, title: 240, genres: 230, kind: 110, run: 92, episodes: 100, year: 80 },
+  completed: { poster: 88, title: 240, rating: 90, genres: 230, kind: 110, year: 70, finished: 112 },
+  on_hold: { poster: 88, title: 240, progress: 172, genres: 230, kind: 110, updated: 100 },
+  dropped: { poster: 88, title: 240, progress: 172, genres: 230, kind: 110, updated: 100 },
 };
 
 const defaultViews = (status: Status, props: Property[]) => (): View[] => [
@@ -99,7 +105,7 @@ export function Library({ statuses }: { statuses: Status[] }) {
   const toast = useToast();
   const { data: entries, error, reload, setData: setEntries } = useResource((signal) => api.library(undefined, signal), []);
   const rows = useMemo(() => (entries ?? []).map(toRow), [entries]);
-  const props = useMemo(() => properties([...new Set((entries ?? []).flatMap((e) => e.title.genres))].sort()), [entries]);
+  const props = useMemo(() => properties([...new Set((entries ?? []).flatMap((e) => twoGenres(e.title.genres)))].sort()), [entries]);
   // A change made in the peek (or anywhere else) shows in the rows.
   useEffect(() => {
     window.addEventListener(LIBRARY_CHANGED, reload);
@@ -186,17 +192,26 @@ export function Library({ statuses }: { statuses: Status[] }) {
 function StatusTable({ status, loading, properties, rows, onRowsChange, onOpenRow }: { status: Status; loading: boolean; properties: Property[]; rows: Row[]; onRowsChange: (rows: Row[]) => void; onOpenRow: (row: Row) => void }) {
   // A new key: the columns chosen for each list replace the ones every list shared.
   const [views, setViews] = useSavedViews(`medialogue-library-columns-${status}`, defaultViews(status, properties));
+  const [viewId, setViewId] = useState(views[0]!.id);
+  const view = views.find((v) => v.id === viewId) ?? views[0]!;
+  // The kit gives the title every spare pixel; held to its columns' widths, the table keeps a name its own width and grows as columns are shown.
+  const width = shownProperties(properties, view).reduce((sum, p) => sum + (view.widths?.[p.id] ?? (p.type === "title" ? 260 : 180)), 0);
   return (
-    <Database
-      title={STATUS_LABELS[status]}
-      loading={loading}
-      properties={properties}
-      rows={rows}
-      views={views}
-      onRowsChange={onRowsChange}
-      onViewsChange={setViews}
-      onOpenRow={onOpenRow}
-      canAdd={false}
-    />
+    // Plus the table's outer border, so a cap never makes it scroll sideways.
+    <div style={{ maxWidth: width + 2 }}>
+      <Database
+        title={STATUS_LABELS[status]}
+        loading={loading}
+        properties={properties}
+        rows={rows}
+        views={views}
+        view={view.id}
+        onViewChange={setViewId}
+        onRowsChange={onRowsChange}
+        onViewsChange={setViews}
+        onOpenRow={onOpenRow}
+        canAdd={false}
+      />
+    </div>
   );
 }
