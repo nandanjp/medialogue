@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
-    "@kujoforall/paper-ui": "0.8.0",
+    "@kujoforall/paper-ui": "0.9.0",
     "drizzle-orm": "^0.45.4",
     "hono": "^4.13.23",
     "lucide-react": "^1.87.0",
