@@ -1,3 +1,5 @@
+import { Fragment } from "react";
+import { ChevronDown } from "lucide-react";
 import { api } from "./api.ts";
 import { browsePath, discoverPath, Link, navigate, useCrumbs } from "./routing.ts";
 import { BROWSE_KIND_LABELS, type BrowseFilters, type BrowseKind, type RowKey } from "../../src/discover/shared.ts";
@@ -6,42 +8,54 @@ import { ReviewCard } from "@/components/review-card.tsx";
 import { TitleList } from "@/components/title-list.tsx";
 import { TmdbCredit } from "@/components/tmdb-credit.tsx";
 import { useLibraryKeys } from "@/lib/library-keys.ts";
-import { Button, ErrorState, Heading, Page, PageHeader, Segmented, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Text, TextLink } from "@kujoforall/paper-ui";
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  ErrorState,
+  Heading,
+  Page,
+  PageHeader,
+  Text,
+  TextLink,
+} from "@kujoforall/paper-ui";
 import { errorMessage } from "@/lib/format.ts";
 import { useResource } from "@kujoforall/paper-ui/hooks/use-resource";
 
 /* Discover is the catalogue's front page (step 24), read down the page: each section
    a ranked list of a few titles with See all into the whole list (Browse), two or
-   three side by side on a wide screen. What it covers is chosen in two steps, a
-   group (All, Dramas, Anime, Films) and, for dramas and anime, which ones. */
+   three side by side on a wide screen. What it covers is one menu beside the
+   heading: everything, or dramas by country, anime as series or films, or films. */
 
 /** Titles a list shows: enough to be worth reading, short enough to see several lists. */
 const TASTE = 8;
 const RECENT_REVIEWS = 3;
 
-type Group = "all" | "dramas" | "anime" | "films";
-const GROUPS: { value: Group; label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "dramas", label: "Dramas" },
-  { value: "anime", label: "Anime" },
-  { value: "films", label: "Films" },
+/** The menu's groups: dramas by country, anime as series or films, then films. */
+const MENU: { label: string; kinds: { kind: BrowseKind; label: string }[] }[] = [
+  {
+    label: "Dramas",
+    kinds: [
+      { kind: "kdrama", label: "Korea" },
+      { kind: "cdrama", label: "China" },
+      { kind: "jdrama", label: "Japan" },
+      { kind: "thai", label: "Thailand" },
+    ],
+  },
+  {
+    label: "Anime",
+    kinds: [
+      { kind: "anime", label: "Series" },
+      { kind: "anime-film", label: "Films" },
+    ],
+  },
+  { label: "Films", kinds: [{ kind: "film", label: "Films" }] },
 ];
-/** Each group's kinds, the first its default; a group of one needs no second choice. */
-const GROUP_KINDS: Record<Exclude<Group, "all">, { kind: BrowseKind; label: string }[]> = {
-  dramas: [
-    { kind: "kdrama", label: "Korea" },
-    { kind: "cdrama", label: "China" },
-    { kind: "jdrama", label: "Japan" },
-    { kind: "thai", label: "Thailand" },
-  ],
-  anime: [
-    { kind: "anime", label: "Series" },
-    { kind: "anime-film", label: "Films" },
-  ],
-  films: [{ kind: "film", label: "Films" }],
-};
-const groupOf = (kind: BrowseKind | null): Group =>
-  kind === null || kind === "series" ? "all" : (Object.keys(GROUP_KINDS) as Exclude<Group, "all">[]).find((g) => GROUP_KINDS[g].some((k) => k.kind === kind))!;
 
 const filters = (kind: BrowseKind, over: Partial<BrowseFilters> = {}): BrowseFilters => ({ kind, genres: [], from: null, to: null, airing: false, rating: null, sort: "popular", ...over });
 
@@ -66,33 +80,48 @@ const seeAll = (href: string) => (
 const LISTS = "grid gap-x-10 gap-y-12 @3xl:grid-cols-2 @6xl:grid-cols-3";
 
 export function Discover({ kind, myHandle }: { kind: BrowseKind | null; myHandle: string | null }) {
-  const group = groupOf(kind);
   useCrumbs(kind === null ? [{ label: "Discover" }] : [{ label: "Discover", href: "/discover" }, { label: BROWSE_KIND_LABELS[kind] }]);
-  const which = group === "all" ? [] : GROUP_KINDS[group];
   return (
     <Page>
-      <PageHeader title="Discover" lead="What's airing, top rated and coming, read down the page. See all opens the whole list, with filters." />
-      <div className="-mt-2 mb-10 flex flex-wrap items-center gap-2">
-        <Segmented label="Show" options={GROUPS} value={group} onChange={(g) => navigate(discoverPath(g === "all" ? null : GROUP_KINDS[g][0]!.kind))} size="md" />
-        {which.length > 1 && kind !== null && (
-          <Select value={kind} onValueChange={(k) => navigate(discoverPath(k as BrowseKind))}>
-            <SelectTrigger aria-label={group === "dramas" ? "Country" : "Series or films"} className="w-auto min-w-32">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {which.map((k) => (
-                <SelectItem key={k.kind} value={k.kind}>
-                  {k.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
-      </div>
+      <PageHeader
+        title="Discover"
+        lead="What's airing, top rated and coming. See all opens the whole list."
+        actions={<KindMenu kind={kind} />}
+      />
       {/* Keyed, so a choice's lists start from their own loading shapes, not the last one's. */}
       {kind === null ? <Everything key="all" myHandle={myHandle} /> : <OneKind key={kind} kind={kind} />}
       <TmdbCredit />
     </Page>
+  );
+}
+
+/** What Discover covers, as one button showing the choice and a menu of the rest, grouped. */
+function KindMenu({ kind }: { kind: BrowseKind | null }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button aria-label={`Showing ${kind === null ? "everything" : BROWSE_KIND_LABELS[kind]}. Choose what to show`}>
+          {kind === null ? "Everything" : BROWSE_KIND_LABELS[kind]}
+          <ChevronDown />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-48">
+        <DropdownMenuRadioGroup value={kind ?? "all"} onValueChange={(k) => navigate(discoverPath(k === "all" ? null : (k as BrowseKind)))}>
+          <DropdownMenuRadioItem value="all">Everything</DropdownMenuRadioItem>
+          {MENU.map((group) => (
+            <Fragment key={group.label}>
+              <DropdownMenuSeparator />
+              {group.kinds.length > 1 && <DropdownMenuLabel>{group.label}</DropdownMenuLabel>}
+              {group.kinds.map((k) => (
+                <DropdownMenuRadioItem key={k.kind} value={k.kind}>
+                  {k.label}
+                </DropdownMenuRadioItem>
+              ))}
+            </Fragment>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

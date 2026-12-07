@@ -91,8 +91,8 @@ work.
 - [x] **24 — Discover as the catalogue's front page.** Read down the page, not across:
       each section is the kit's RankedList of eight (a still, the title, its label, year
       and score, + Add), two or three side by side on a wide screen, with See all into
-      Browse. What it covers is a group (All, Dramas, Anime, Films) and, for dramas and
-      anime, which ones (Korea, China…; series or films). All: Because you watched lists,
+      Browse. What it covers is one menu beside the heading: everything, dramas by
+      country, anime as series or films, or films. All: Because you watched lists,
       what is airing and trending, people's reviews. A kind: airing (this season, for
       anime), top rated, most popular, and coming soon dated by day. Browse sorts by
       Coming soon too.
