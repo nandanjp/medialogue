@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { LibraryBig } from "lucide-react";
 import { api } from "./api.ts";
 import { libraryPath, Link, navigate, useCrumbs } from "./routing.ts";
@@ -189,26 +189,65 @@ export function Library({ statuses }: { statuses: Status[] }) {
 }
 
 /** One status's own database: its views kept apart from the other lists'. */
+/** The kit's width for a column the view has no width for. */
+const widthOf = (view: View, p: Property) => view.widths?.[p.id] ?? (p.type === "title" ? 260 : 180);
+
+/**
+ * The kit gives a table's spare room to its title column alone, so on a wide screen a
+ * name would sit in half the table. Instead the room is shared by every column but
+ * the poster, in proportion to its width; the title, which the kit sizes to what is
+ * left, grows by the same share.
+ */
+function fitted(view: View, properties: Property[], room: number): View {
+  const shown = shownProperties(properties, view);
+  // Less the table's outer border.
+  const spare = room - 2 - shown.reduce((sum, p) => sum + widthOf(view, p), 0);
+  const growing = shown.filter((p) => p.type !== "image" && p.type !== "title");
+  const base = growing.reduce((sum, p) => sum + widthOf(view, p), 0) + shown.filter((p) => p.type === "title").reduce((sum, p) => sum + widthOf(view, p), 0);
+  if (spare <= 0 || base === 0) return view;
+  const widths = { ...view.widths };
+  for (const p of growing) widths[p.id] = Math.floor(widthOf(view, p) * (1 + spare / base));
+  return { ...view, widths };
+}
+
+/** How wide an element is drawn, kept current. */
+function useWidth() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) => setWidth(Math.floor(entry!.contentRect.width)));
+    observer.observe(ref.current!);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, width] as const;
+}
+
 function StatusTable({ status, loading, properties, rows, onRowsChange, onOpenRow }: { status: Status; loading: boolean; properties: Property[]; rows: Row[]; onRowsChange: (rows: Row[]) => void; onOpenRow: (row: Row) => void }) {
   // A new key: the columns chosen for each list replace the ones every list shared.
   const [views, setViews] = useSavedViews(`medialogue-library-columns-${status}`, defaultViews(status, properties));
-  const [viewId, setViewId] = useState(views[0]!.id);
-  const view = views.find((v) => v.id === viewId) ?? views[0]!;
-  // The kit gives the title every spare pixel; held to its columns' widths, the table keeps a name its own width and grows as columns are shown.
-  const width = shownProperties(properties, view).reduce((sum, p) => sum + (view.widths?.[p.id] ?? (p.type === "title" ? 260 : 180)), 0);
+  const [ref, room] = useWidth();
+  const shown = views.map((v) => (room === 0 ? v : fitted(v, properties, room)));
+  /** Keeps the widths the reader set, not the ones stretched to fit this screen: a column left alone keeps its stored width. */
+  const keep = (next: View[]) =>
+    setViews(
+      next.map((v) => {
+        const stored = views.find((s) => s.id === v.id);
+        const drawn = shown.find((s) => s.id === v.id);
+        if (stored === undefined || drawn === undefined || v.widths === undefined) return v;
+        const widths = Object.fromEntries(Object.entries(v.widths).map(([id, w]) => [id, w === drawn.widths?.[id] && stored.widths?.[id] !== undefined ? stored.widths[id] : w]));
+        return { ...v, widths };
+      }),
+    );
   return (
-    // Plus the table's outer border, so a cap never makes it scroll sideways.
-    <div style={{ maxWidth: width + 2 }}>
+    <div ref={ref}>
       <Database
         title={STATUS_LABELS[status]}
         loading={loading}
         properties={properties}
         rows={rows}
-        views={views}
-        view={view.id}
-        onViewChange={setViewId}
+        views={shown}
         onRowsChange={onRowsChange}
-        onViewsChange={setViews}
+        onViewsChange={keep}
         onOpenRow={onOpenRow}
         canAdd={false}
       />
