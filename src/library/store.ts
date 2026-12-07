@@ -1,6 +1,6 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { getDb } from "../db/client.ts";
-import { libraryEntries, seasons, titles } from "../db/schema.ts";
+import { libraryEntries, reviews, seasons, titles } from "../db/schema.ts";
 import type { CatalogKind, TitleDetail } from "../catalog/shared.ts";
 import { resolveTitle } from "../catalog/store.ts";
 import {
@@ -63,13 +63,23 @@ export function transition(current: Fields | null, status: Status, progress: Pro
   }
 }
 
-async function toEntries(rows: { entry: Row; title: typeof titles.$inferSelect }[]): Promise<LibraryEntry[]> {
+async function toEntries(userId: string, rows: { entry: Row; title: typeof titles.$inferSelect }[]): Promise<LibraryEntry[]> {
   const ids = rows.filter((r) => r.title.kind === "tv").map((r) => r.title.id);
   const counts = ids.length === 0 ? [] : await getDb().select({ titleId: seasons.titleId, number: seasons.number, episodeCount: seasons.episodeCount }).from(seasons).where(inArray(seasons.titleId, ids));
+  // This person's reviews of the whole title, never a season's or anyone else's.
+  const all = rows.map((r) => r.title.id);
+  const reviewed =
+    all.length === 0
+      ? []
+      : await getDb()
+          .select({ titleId: reviews.titleId, rating: reviews.rating })
+          .from(reviews)
+          .where(and(eq(reviews.userId, userId), inArray(reviews.titleId, all), isNull(reviews.season)));
 
   return rows.map(({ entry, title }) => {
     const own = counts.filter((s) => s.titleId === title.id);
     const progress = progressOf(entry);
+    const review = reviewed.find((r) => r.titleId === title.id);
     return {
       status: entry.status,
       progress,
@@ -89,7 +99,10 @@ async function toEntries(rows: { entry: Row; title: typeof titles.$inferSelect }
         originCountries: title.originCountries,
         originalLanguage: title.originalLanguage,
         animation: title.animation,
+        genres: title.genres,
+        runtimeMinutes: title.runtimeMinutes,
       },
+      review: review === undefined ? null : { rating: review.rating === null ? null : review.rating / 2 },
     };
   });
 }
@@ -102,7 +115,7 @@ export async function listEntries(userId: string, status?: Status): Promise<Libr
     .innerJoin(titles, eq(titles.id, libraryEntries.titleId))
     .where(status === undefined ? eq(libraryEntries.userId, userId) : and(eq(libraryEntries.userId, userId), eq(libraryEntries.status, status)))
     .orderBy(desc(libraryEntries.updatedAt));
-  return toEntries(rows);
+  return toEntries(userId, rows);
 }
 
 /** Without fetching from TMDB: a title nobody has opened is in nobody's library. */
@@ -112,7 +125,7 @@ export async function findEntry(userId: string, kind: CatalogKind, externalId: n
     .from(libraryEntries)
     .innerJoin(titles, eq(titles.id, libraryEntries.titleId))
     .where(and(eq(libraryEntries.userId, userId), eq(titles.source, "tmdb"), eq(titles.kind, kind), eq(titles.externalId, externalId)));
-  return (await toEntries(rows))[0] ?? null;
+  return (await toEntries(userId, rows))[0] ?? null;
 }
 
 /**
