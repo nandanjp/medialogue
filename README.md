@@ -122,6 +122,8 @@ work.
       More like this puts a tick box on every title not yet in the library; a bar counts
       them; Add opens three steps: which list, a look over what is going in (any can be
       taken out), and the adding, one after another, with what did not go in said.
+- [x] **32 — A long Watching list in the sidebar.** The five shows touched last, the count
+      beside the heading, the rest a press away (remembered), and past 25, the library.
 
 ## Configuration
 
