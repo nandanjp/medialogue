@@ -43,6 +43,7 @@ export function TitleRows({
   view,
   numbered = false,
   marker,
+  role,
 }: {
   /** Names the list for a screen reader. */
   label: string;
@@ -51,6 +52,8 @@ export function TitleRows({
   numbered?: boolean;
   /** In the number's place: a date, when the list is ordered by one. */
   marker?: (item: SearchResult) => ReactNode;
+  /** A part or job beside each title, on a person's page, as said: "as Yoon Se-ri", "Director". */
+  role?: (item: SearchResult) => string | null;
 }) {
   const library = useLibraryKeys();
   const genreName = useGenreNames();
@@ -87,7 +90,7 @@ export function TitleRows({
         ),
         marker: marker?.(item),
         image: <Image src={still(item)} alt="" aspect={16 / 9} loading="lazy" className="rounded-none" />,
-        meta: <Facts item={item} genreName={genreName} />,
+        meta: <Facts item={item} genreName={genreName} role={role?.(item) ?? null} />,
         trailing: <Owned status={library.status(item.kind, item.externalId)} onAdd={() => library.add(item.kind, item.externalId)} name={item.name} />,
       }))}
     />
@@ -95,7 +98,7 @@ export function TitleRows({
 }
 
 /** A listed title's facts: its label, year, country and score on one line, its genres and a line or two of story under them. */
-function Facts({ item, genreName }: { item: SearchResult; genreName: Map<number, string> }) {
+function Facts({ item, genreName, role }: { item: SearchResult; genreName: Map<number, string>; role: string | null }) {
   const names = useMemo(() => item.genreIds.map((id) => genreName.get(id)).filter((n): n is string => n !== undefined), [item.genreIds, genreName]);
   const country = item.originCountries[0];
   return (
@@ -110,6 +113,7 @@ function Facts({ item, genreName }: { item: SearchResult; genreName: Map<number,
           <span className="text-ink-tertiary max-sm:hidden">({item.votes.toLocaleString()})</span>
         </span>
       )}
+      {role !== null && role !== "" && <span className="min-w-0 basis-full truncate text-ink">{role}</span>}
       {names.length > 0 && <span className="min-w-0 basis-full truncate text-ink-tertiary">{names.join(" · ")}</span>}
       {item.overview !== "" && <span className="mt-0.5 line-clamp-2 basis-full text-sm text-ink-secondary max-sm:hidden">{item.overview}</span>}
     </>

@@ -114,6 +114,10 @@ work.
       facts, genres), then the library panel and story, seasons that open (each with its
       episodes: still, date, length, score, story, the watched ones ticked), the cast,
       each to their own page, who made it and its plain facts beside, and More like this.
+- [x] **29 — People.** An actor's or director's page from a cast, a search or ⌘K: their
+      photo, when and where they were born, their story, and their work as the
+      catalogue's rows, each with the part they played, best known first, by series or
+      films.
 
 ## Configuration
 
