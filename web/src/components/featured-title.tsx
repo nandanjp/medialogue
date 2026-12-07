@@ -26,7 +26,9 @@ export function FeaturedTitle({
   const picture = item.backdropPath ?? item.posterPath;
   return (
     // From a laptop's width it stands beside a list, as tall as the list is: the picture fills it instead of keeping 21:9.
-    <section aria-label={`Featured: ${item.name}`} className="relative isolate animate-rise-in overflow-hidden rounded-overlay bg-tint-hover shadow-edge @5xl:h-full @5xl:min-h-[26rem]">
+    // Dark in both themes (the kit's `dark` scope): its words and buttons sit on a darkened picture, and the light
+    // theme's colours (a mustard star, a pale label, a white button) were made for a light page, not for that.
+    <section aria-label={`Featured: ${item.name}`} className="dark relative isolate animate-rise-in overflow-hidden rounded-overlay bg-tint-hover shadow-edge @5xl:h-full @5xl:min-h-[26rem]">
       {picture !== null && (
         <Image src={tmdbImage(picture, "w1280")} alt="" aspect={16 / 9} className="max-h-[26rem] min-h-72 w-full rounded-none sm:aspect-[21/9] @5xl:absolute @5xl:inset-0 @5xl:h-full @5xl:max-h-none [&_img]:object-cover" />
       )}

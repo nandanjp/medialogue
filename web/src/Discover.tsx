@@ -149,7 +149,7 @@ function KindSheet({ kind }: { kind: BrowseKind | null }) {
           <SheetTitle>Show</SheetTitle>
           <SheetDescription>What Discover's lists are drawn from.</SheetDescription>
         </SheetHeader>
-        <SheetBody className="grid gap-6">
+        <SheetBody className="grid content-start gap-6">
           <div className="grid gap-2">
             <Text size="sm" tone="secondary" className="font-medium">
               Type
