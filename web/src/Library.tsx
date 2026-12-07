@@ -69,7 +69,8 @@ const DEFAULT_VIEWS = (): View[] => [
     // The table says the status; the cell stays, where a title is moved to another.
     hidden: ["started", "finished"],
     // The poster a thumbnail; the name wants the room; a status, a kind and a year are short.
-    widths: { poster: 88, title: 320, status: 140, kind: 130, progress: 190, year: 90, updated: 130 },
+    // Together under 940px, so on a laptop the table fits its page without scrolling sideways; the title takes any room left.
+    widths: { poster: 88, title: 240, status: 130, kind: 120, progress: 160, year: 80, updated: 120 },
   },
 ];
 
@@ -152,7 +153,7 @@ export function Library({ statuses }: { statuses: Status[] }) {
 
 /** One status's own database: its views kept apart from the other lists'. */
 function StatusTable({ status, loading, rows, onRowsChange, onOpenRow }: { status: Status; loading: boolean; rows: Row[]; onRowsChange: (rows: Row[]) => void; onOpenRow: (row: Row) => void }) {
-  const [views, setViews] = useSavedViews(`medialogue-library-list-${status}`, DEFAULT_VIEWS);
+  const [views, setViews] = useSavedViews(`medialogue-library-table-${status}`, DEFAULT_VIEWS);
   return (
     <Database
       title={STATUS_LABELS[status]}
