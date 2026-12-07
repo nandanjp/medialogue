@@ -163,7 +163,7 @@ export function App() {
           <CrumbsContext value={setCrumbs}>
             {route.page === "home" && <Home account={account} />}
             {route.page === "library" && <Library statuses={route.statuses} />}
-            {route.page === "search" && <Search query={route.query} />}
+            {route.page === "search" && <Search query={route.query} filters={route.filters} />}
             {route.page === "reviews" && <Reviews />}
             {route.page === "discover" && <Discover kind={route.kind} myHandle={account.handle} />}
             {route.page === "browse" && <Browse filters={route.filters} />}

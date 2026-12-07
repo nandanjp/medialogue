@@ -102,6 +102,11 @@ work.
       genres and themes (Romance, Historical, Revenge…, from TMDB's keywords), years,
       airing, score; sorted by popularity, score, newest or coming soon. On a phone the
       filters are a sheet behind one Filters button.
+- [x] **26 — Search with the catalogue's tools.** The titles found by name as the
+      catalogue's list or posters, narrowed by type, kind and years and ordered by match,
+      score or date (over what was found: TMDB's search takes a name only; narrowed to a
+      few, it fetches on by itself), and the people found apart, above them. Filters are a
+      sheet on a phone.
 
 ## Configuration
 

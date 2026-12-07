@@ -24,7 +24,11 @@ export type SearchResult = {
   backdropPath: string | null;
 };
 
-export type SearchPage = { results: SearchResult[]; page: number; totalPages: number };
+/** A person a search found: an actor or director, by their photo and what they are known for. */
+export type PersonResult = { id: number; name: string; profilePath: string | null; department: string; knownFor: string[] };
+
+/** `people` only from a search by name, and only on its first page. */
+export type SearchPage = { results: SearchResult[]; page: number; totalPages: number; people?: PersonResult[] };
 
 export type Season = { number: number; name: string; episodeCount: number; airDate: string | null; posterPath: string | null };
 

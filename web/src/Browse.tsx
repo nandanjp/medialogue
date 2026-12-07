@@ -1,16 +1,14 @@
-import { useEffect, useMemo, useState } from "react";
-import { Filter, LayoutGrid, List, Plus, SlidersHorizontal, Star, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Filter, LayoutGrid, List, SlidersHorizontal, X } from "lucide-react";
 import { api } from "./api.ts";
-import { browsePath, discoverPath, Link, navigate, titlePath, useCrumbs } from "./routing.ts";
-import { tmdbImage, type SearchResult } from "../../src/catalog/shared.ts";
+import { browsePath, discoverPath, navigate, useCrumbs } from "./routing.ts";
+import type { SearchResult } from "../../src/catalog/shared.ts";
 import { BROWSE_KIND_LABELS, BROWSE_SORTS, browseType, THEMES, type BrowseFilters, type BrowseSort, type Genre, type ThemeKey } from "../../src/discover/shared.ts";
 import { CalendarDay } from "@/components/calendar-day.tsx";
+import { TitleRows, useTitleView } from "@/components/title-rows.tsx";
 import { KIND_GROUPS, KindChoice, useKindDraft } from "@/components/kind-choice.tsx";
-import { POSTER_GRID, PosterCard } from "@/components/poster-row.tsx";
-import { StatusBadge } from "@/components/status-badge.tsx";
-import { TitleLabel } from "@/components/title-label.tsx";
+import { POSTER_GRID } from "@/components/poster-row.tsx";
 import { TmdbCredit } from "@/components/tmdb-credit.tsx";
-import { useLibraryKeys } from "@/lib/library-keys.ts";
 import { cn } from "@kujoforall/paper-ui/lib/utils";
 import { useMediaQuery } from "@kujoforall/paper-ui/hooks/use-media-query";
 import {
@@ -28,10 +26,8 @@ import {
   EmptyState,
   ErrorState,
   FilterChip,
-  Image,
   LoadMore,
   Loading,
-  RankedList,
   RankedListSkeleton,
   Segmented,
   Sheet,
@@ -46,7 +42,6 @@ import {
   Toggle,
   ToggleGroup,
   ToggleGroupItem,
-  Tooltip,
   YearRangePicker,
   type YearRangePreset,
 } from "@kujoforall/paper-ui";
@@ -67,46 +62,19 @@ const YEAR_PRESETS: YearRangePreset[] = [
   { label: "2010s", from: 2010, to: 2019 },
   { label: "2000s", from: 2000, to: 2009 },
 ];
-const MIN_VOTES = 10;
 /** TMDB's Animation genre, the same id for series and films. */
 const ANIMATION = 16;
-/** A title's still, wide like the row; its poster, cut to the same shape, when TMDB has no still. */
-const still = (item: SearchResult) => (item.backdropPath !== null ? tmdbImage(item.backdropPath, "w300") : item.posterPath !== null ? tmdbImage(item.posterPath, "w185") : null);
-type View = "list" | "grid";
-const VIEW_KEY = "medialogue-catalogue-view";
 
 const narrowed = (f: BrowseFilters) => f.genres.length > 0 || f.themes.length > 0 || f.from !== null || f.to !== null || f.airing || f.rating !== null;
 const cleared = (f: BrowseFilters): BrowseFilters => ({ ...f, genres: [], themes: [], from: null, to: null, airing: false, rating: null });
 /** How many filters narrow it, for the phone's Filters button. */
 const narrowing = (f: BrowseFilters) => f.genres.length + f.themes.length + (f.from !== null || f.to !== null ? 1 : 0) + (f.airing ? 1 : 0) + (f.rating !== null ? 1 : 0);
 
-function useView(): [View, (v: View) => void] {
-  const [view, setView] = useState<View>(() => {
-    try {
-      return localStorage.getItem(VIEW_KEY) === "grid" ? "grid" : "list";
-    } catch {
-      return "list";
-    }
-  });
-  return [
-    view,
-    (v) => {
-      setView(v);
-      try {
-        localStorage.setItem(VIEW_KEY, v);
-      } catch {
-        // A view that is not remembered is still the one shown.
-      }
-    },
-  ];
-}
-
 export function Browse({ filters }: { filters: BrowseFilters }) {
   const label = BROWSE_KIND_LABELS[filters.kind];
   useCrumbs([{ label: "Discover", href: "/discover" }, { label, href: discoverPath(filters.kind) }, { label: "Catalogue" }]);
   const phone = useMediaQuery("(max-width: 39.99rem)");
-  const library = useLibraryKeys();
-  const [view, setView] = useView();
+  const [view, setView] = useTitleView();
   const type = browseType(filters.kind);
   const query = browsePath(filters).split("?")[1]!;
   const set = (next: BrowseFilters) => navigate(browsePath(next), { replace: true });
@@ -118,7 +86,6 @@ export function Browse({ filters }: { filters: BrowseFilters }) {
     const keep = (g: Genre) => g.id !== ANIMATION || filters.kind === "film" || filters.kind === "series";
     api.genres(type).then((all) => setGenres(all.filter(keep)), () => setGenres([]));
   }, [type, filters.kind]);
-  const genreName = useMemo(() => new Map(genres.map((g) => [g.id, g.name])), [genres]);
 
   const [results, setResults] = useState<{ query: string; items: SearchResult[]; page: number; totalPages: number } | null>(null);
   const [loading, setLoading] = useState(false);
@@ -221,92 +188,20 @@ export function Browse({ filters }: { filters: BrowseFilters }) {
       ) : (
         <>
           <div className={cn("transition-opacity duration-(--duration-fast)", loading && results.query !== query && "opacity-50")}>
-            {view === "list" ? (
-              <RankedList
-                label={label}
-                numbered={filters.sort === "popular" || filters.sort === "rating"}
-                imageShape="wide"
-                imageSize="lg"
-                link={Link}
-                items={results.items.map((item) => ({
-                  key: `${item.kind}:${item.externalId}`,
-                  href: titlePath(item.kind, item.externalId),
-                  title: (
-                    <>
-                      {item.name}
-                      {item.originalName !== item.name && (
-                        <span className="ml-1.5 font-normal text-ink-tertiary" lang={item.originalLanguage}>
-                          {item.originalName}
-                        </span>
-                      )}
-                    </>
-                  ),
-                  // Newest and coming soon are ordered by date, so the date stands where a rank would.
-                  marker: filters.sort === "newest" || filters.sort === "upcoming" ? <CalendarDay date={item.firstAired} /> : undefined,
-                  image: <Image src={still(item)} alt="" aspect={16 / 9} loading="lazy" className="rounded-none" />,
-                  meta: <Facts item={item} genreName={genreName} />,
-                  trailing: <Owned status={library.status(item.kind, item.externalId)} onAdd={() => library.add(item.kind, item.externalId)} name={item.name} />,
-                }))}
-              />
-            ) : (
-              <ul className={POSTER_GRID}>
-                {results.items.map((item) => (
-                  <li key={`${item.kind}:${item.externalId}`}>
-                    <PosterCard item={item} owned={library.has(item.kind, item.externalId)} onAdd={() => library.add(item.kind, item.externalId)} />
-                  </li>
-                ))}
-              </ul>
-            )}
+            <TitleRows
+              label={label}
+              items={results.items}
+              view={view}
+              numbered={filters.sort === "popular" || filters.sort === "rating"}
+              // Newest and coming soon are ordered by date, so the date stands where a rank would.
+              marker={filters.sort === "newest" || filters.sort === "upcoming" ? (item) => <CalendarDay date={item.firstAired} /> : undefined}
+            />
           </div>
           <LoadMore className="mt-10" onLoad={more} loading={loading} hasMore={results.page < results.totalPages} label="Show more" endText={null} />
           <TmdbCredit />
         </>
       )}
     </CollectionLayout>
-  );
-}
-
-/** A listed title's facts: its label, year, country and score on one line, its genres and a line or two of story under them. */
-function Facts({ item, genreName }: { item: SearchResult; genreName: Map<number, string> }) {
-  const names = item.genreIds.map((id) => genreName.get(id)).filter((n): n is string => n !== undefined);
-  const country = item.originCountries[0];
-  return (
-    <>
-      <TitleLabel title={item} size="sm" />
-      {item.year !== null && <span className="tabular-nums">{item.year}</span>}
-      {country !== undefined && <span>{new Intl.DisplayNames(["en"], { type: "region" }).of(country)}</span>}
-      {item.score !== null && item.votes >= MIN_VOTES && (
-        <span className="flex items-center gap-0.5 tabular-nums" aria-label={`Scored ${item.score} out of 10 on TMDB, from ${item.votes} votes`}>
-          <Star className="size-3 fill-current text-tag-yellow-ink" aria-hidden />
-          {item.score.toFixed(1)}
-          <span className="text-ink-tertiary max-sm:hidden">({item.votes.toLocaleString()})</span>
-        </span>
-      )}
-      {names.length > 0 && <span className="basis-full text-ink-tertiary">{names.join(" · ")}</span>}
-      {item.overview !== "" && <span className="mt-0.5 line-clamp-2 basis-full text-sm text-ink-secondary max-sm:hidden">{item.overview}</span>}
-    </>
-  );
-}
-
-/** Where a title stands in the library (its status), or + to plan to watch it. */
-function Owned({ status, onAdd, name }: { status: ReturnType<ReturnType<typeof useLibraryKeys>["status"]>; onAdd: () => Promise<void>; name: string }) {
-  const [busy, setBusy] = useState(false);
-  if (status !== null) return <StatusBadge status={status} />;
-  return (
-    <Tooltip content="Add to Plan to watch" side="left">
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label={`Add ${name} to Plan to watch`}
-        loading={busy}
-        onClick={() => {
-          setBusy(true);
-          void onAdd().finally(() => setBusy(false));
-        }}
-      >
-        <Plus />
-      </Button>
-    </Tooltip>
   );
 }
 

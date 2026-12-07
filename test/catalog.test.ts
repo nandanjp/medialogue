@@ -29,7 +29,7 @@ describe("catalogue", needsDb, () => {
         total_pages: 1,
         results: [
           { media_type: "tv", id: 1, name: "A Show", original_name: "A Show", first_air_date: "2021-09-17", poster_path: "/a.jpg", origin_country: ["KR"], original_language: "ko", genre_ids: [18] },
-          { media_type: "person", id: 2, name: "An Actor" },
+          { media_type: "person", id: 2, name: "An Actor", profile_path: "/p.jpg", known_for_department: "Acting", known_for: [{ name: "A Show" }, { title: "A Film" }] },
           { media_type: "movie", id: 3, title: "A Film", original_title: "Un Film", release_date: "", poster_path: null, original_language: "fr", genre_ids: [16] },
         ],
       },
@@ -42,6 +42,7 @@ describe("catalogue", needsDb, () => {
       ["tv", "A Show", 2021, false],
       ["movie", "A Film", null, true],
     ]);
+    assert.deepEqual(page.people, [{ id: 2, name: "An Actor", profilePath: "/p.jpg", department: "Acting", knownFor: ["A Show", "A Film"] }], "people apart from the titles");
     assert.equal(calls[0]!.url.searchParams.get("query"), "a show");
     assert.equal(calls[0]!.url.searchParams.get("include_adult"), "false");
     assert.equal(calls[0]!.auth, "Bearer test-tmdb-token");

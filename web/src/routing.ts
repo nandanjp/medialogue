@@ -42,7 +42,7 @@ export function Link({ href, onClick, ...props }: AnchorHTMLAttributes<HTMLAncho
 
 export type Route =
   | { page: "home" }
-  | { page: "search"; query: string }
+  | { page: "search"; query: string; filters: SearchFilters }
   | { page: "library"; statuses: Status[] }
   | { page: "title"; kind: "tv" | "movie"; id: number }
   | { page: "reviews" }
@@ -65,7 +65,10 @@ export function parseRoute(path: string, search: string): Route {
   if (path === "/") return { page: "home" };
   const at = /^\/@([a-z0-9_]+)(?:\/([a-z0-9-]+))?\/?$/.exec(path);
   if (at !== null) return at[2] === undefined ? { page: "public-profile", handle: at[1]! } : { page: "public-review", handle: at[1]!, slug: at[2] };
-  if (path === "/search") return { page: "search", query: new URLSearchParams(search).get("q") ?? "" };
+  if (path === "/search") {
+    const q = new URLSearchParams(search);
+    return { page: "search", query: q.get("q") ?? "", filters: searchFiltersFrom(q) };
+  }
   if (path === "/library") {
     // A comma list, so a filtered view can be bookmarked; unknown names are dropped.
     const wanted = (new URLSearchParams(search).get("status") ?? "").split(",");
@@ -89,7 +92,35 @@ export function parseRoute(path: string, search: string): Route {
 export const libraryPath = (statuses: Status[] = []): string => (statuses.length === 0 ? "/library" : `/library?status=${statuses.join(",")}`);
 export const reviewPath = (kind: "tv" | "movie", id: number, season: number | null = null): string => `/review/${kind}/${id}${season === null ? "" : `?season=${season}`}`;
 export const titlePath = (kind: "tv" | "movie", id: number): string => `/title/${kind}/${id}`;
-export const searchPath = (query: string): string => (query === "" ? "/search" : `/search?q=${encodeURIComponent(query)}`);
+/** A person's page: an actor's or director's work. */
+export const personPath = (id: number): string => `/person/${id}`;
+/** How search results are narrowed and ordered: all on the client, over what TMDB found (its search takes a name only). */
+export type SearchFilters = { type: "all" | "tv" | "movie"; labels: string[]; from: number | null; to: number | null; sort: "relevance" | "rating" | "newest" };
+export const NO_SEARCH_FILTERS: SearchFilters = { type: "all", labels: [], from: null, to: null, sort: "relevance" };
+
+function searchFiltersFrom(q: URLSearchParams): SearchFilters {
+  const type = q.get("type");
+  const sort = q.get("sort");
+  return {
+    type: type === "tv" || type === "movie" ? type : "all",
+    labels: (q.get("labels") ?? "").split(",").filter((l) => l !== "").slice(0, 8),
+    from: yearOf(q.get("from")),
+    to: yearOf(q.get("to")),
+    sort: sort === "rating" || sort === "newest" ? sort : "relevance",
+  };
+}
+
+/** A search's address: the words, and whatever narrows or orders them that is not the default. */
+export const searchPath = (query: string, f: SearchFilters = NO_SEARCH_FILTERS): string => {
+  const q = new URLSearchParams();
+  if (query !== "") q.set("q", query);
+  if (f.type !== "all") q.set("type", f.type);
+  if (f.labels.length > 0) q.set("labels", f.labels.join(","));
+  if (f.from !== null) q.set("from", String(f.from));
+  if (f.to !== null) q.set("to", String(f.to));
+  if (f.sort !== "relevance") q.set("sort", f.sort);
+  return q.size === 0 ? "/search" : `/search?${q.toString()}`;
+};
 
 /** One step of the trail in the top bar. Without `href` it is where you are. */
 export type Crumb = { label: string; href?: string };

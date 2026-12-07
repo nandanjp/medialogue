@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { tmdbReadToken } from "../config.ts";
-import type { CatalogKind, SearchPage, SearchResult, Season, TitleDetail } from "./shared.ts";
+import type { CatalogKind, PersonResult, SearchPage, SearchResult, Season, TitleDetail } from "./shared.ts";
 
 const BASE = "https://api.themoviedb.org/3";
 const ANIMATION_GENRE = 16;
@@ -60,6 +60,10 @@ const searchSchema = z.object({
       overview: text,
       vote_average: z.number().nullish(),
       vote_count: z.number().nullish(),
+      // A person's own fields, when a search finds one.
+      profile_path: path,
+      known_for_department: text,
+      known_for: z.array(z.looseObject({ name: z.string().optional(), title: z.string().optional() })).optional(),
     }),
   ),
 });
@@ -99,7 +103,20 @@ function toResult(r: ListResult, kind: CatalogKind | null): SearchResult[] {
 
 export async function search(query: string, page: number): Promise<SearchPage> {
   const body = parse(searchSchema, await tmdb("/search/multi", { query, page: String(page), include_adult: "false" }), "search");
-  return { page: body.page, totalPages: body.total_pages, results: body.results.flatMap((r) => toResult(r, null)) };
+  // People come on the first page only: later pages are for more titles.
+  const people: PersonResult[] =
+    page !== 1
+      ? []
+      : body.results
+          .filter((r) => r.media_type === "person")
+          .map((r) => ({
+            id: r.id,
+            name: r.name ?? "",
+            profilePath: r.profile_path,
+            department: r.known_for_department,
+            knownFor: (r.known_for ?? []).map((k) => k.name ?? k.title ?? "").filter((n) => n !== "").slice(0, 3),
+          }));
+  return { page: body.page, totalPages: body.total_pages, results: body.results.flatMap((r) => toResult(r, null)), people };
 }
 
 /** A page of one of TMDB's lists (discover, trending, now playing). `kind` names what a discover list holds. */
