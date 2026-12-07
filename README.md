@@ -95,7 +95,7 @@ work.
       title large, then the kit's RankedList numbered on from 2, with See all into
       Browse; two or three side by side on a wide screen. What it covers is chosen in a sheet that slides in (from the bottom on
       a phone): a type as tiles, then a country or series or films. Coming soon is dated
-      by day. Browse sorts by Coming soon too.
+      by day; each kind ends with people's reviews of it. Browse sorts by Coming soon too.
 
 ## Configuration
 
