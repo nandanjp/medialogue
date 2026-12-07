@@ -125,7 +125,7 @@ function PeekBody({ entry, onChanged }: { entry: LibraryEntry; onChanged: () => 
               <LibraryPanel title={detail} />
               <PropertyList aria-label="Your review">
                 <Property icon={Star} label="Rating">
-                  <Rating value={rating} step={0.5} size="lg" className="px-1.5" label="Your rating" onChange={rate} />
+                  <Rating value={rating} step={0.5} size="lg" className="px-1.5 leading-none" label="Your rating" onChange={rate} />
                 </Property>
               </PropertyList>
             </div>
