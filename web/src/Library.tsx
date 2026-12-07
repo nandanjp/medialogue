@@ -152,7 +152,7 @@ export function Library({ statuses }: { statuses: Status[] }) {
 
 /** One status's own database: its views kept apart from the other lists'. */
 function StatusTable({ status, loading, rows, onRowsChange, onOpenRow }: { status: Status; loading: boolean; rows: Row[]; onRowsChange: (rows: Row[]) => void; onOpenRow: (row: Row) => void }) {
-  const [views, setViews] = useSavedViews(`medialogue-library-${status}`, DEFAULT_VIEWS);
+  const [views, setViews] = useSavedViews(`medialogue-library-list-${status}`, DEFAULT_VIEWS);
   return (
     <Database
       title={STATUS_LABELS[status]}
