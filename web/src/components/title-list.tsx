@@ -1,0 +1,118 @@
+import { useState, type ReactNode } from "react";
+import { Check, Clapperboard, Plus, Star } from "lucide-react";
+import { tmdbImage, type CatalogKind, type SearchResult } from "../../../src/catalog/shared.ts";
+import { Link, titlePath } from "../routing.ts";
+import { TitleLabel } from "@/components/title-label.tsx";
+import { Button, Heading, Image, RankedList, RankedListSkeleton, Text, Tooltip } from "@kujoforall/paper-ui";
+
+/** Votes a TMDB score needs before it is shown: from fewer, it means little. */
+const MIN_VOTES = 10;
+
+/* A section of Discover: a heading, a line under it and See all, then titles as the
+   kit's RankedList, read down the page. Numbered when the order means something
+   (top rated, popular); `marker` puts a date in the number's place (coming soon). */
+export function TitleList({
+  title,
+  subtitle,
+  action,
+  items,
+  numbered = true,
+  marker,
+  inLibrary,
+  onAdd,
+}: {
+  title: string;
+  subtitle?: string;
+  action?: ReactNode;
+  /** Undefined while loading: the list's own shape stands in. */
+  items: SearchResult[] | undefined;
+  numbered?: boolean;
+  marker?: (item: SearchResult) => ReactNode;
+  inLibrary: (kind: CatalogKind, id: number) => boolean;
+  onAdd: (kind: CatalogKind, id: number) => Promise<void>;
+}) {
+  return (
+    <section className="min-w-0">
+      <div className="mb-2 flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <Heading level={2} className="text-lead">
+            {title}
+          </Heading>
+          {subtitle !== undefined && (
+            <Text tone="secondary" size="sm">
+              {subtitle}
+            </Text>
+          )}
+        </div>
+        {action !== undefined && <div className="shrink-0 pt-1">{action}</div>}
+      </div>
+      {items === undefined ? (
+        <RankedListSkeleton label={`Loading ${title}`} imageShape="wide" />
+      ) : (
+        <RankedList
+          label={title}
+          numbered={numbered}
+          imageShape="wide"
+          link={Link}
+          items={items.map((item) => ({
+            key: `${item.kind}:${item.externalId}`,
+            href: titlePath(item.kind, item.externalId),
+            title: item.name,
+            marker: marker?.(item),
+            // A still, wide like the row; a title TMDB has no still for shows its poster, cut to the same shape.
+            image: (
+              <Image
+                src={item.backdropPath !== null ? tmdbImage(item.backdropPath, "w300") : item.posterPath !== null ? tmdbImage(item.posterPath, "w185") : null}
+                alt=""
+                aspect={16 / 9}
+                loading="lazy"
+                icon={<Clapperboard />}
+                className="rounded-none"
+              />
+            ),
+            meta: (
+              <>
+                <TitleLabel title={item} size="sm" />
+                {item.year !== null && <span className="tabular-nums">{item.year}</span>}
+                {item.score !== null && item.votes >= MIN_VOTES && (
+                  <span className="flex items-center gap-0.5 tabular-nums" aria-label={`Scored ${item.score} out of 10 on TMDB`}>
+                    <Star className="size-3 fill-current text-tag-yellow-ink" aria-hidden />
+                    {item.score.toFixed(1)}
+                  </span>
+                )}
+              </>
+            ),
+            trailing: <AddButton item={item} owned={inLibrary(item.kind, item.externalId)} onAdd={() => onAdd(item.kind, item.externalId)} />,
+          }))}
+        />
+      )}
+    </section>
+  );
+}
+
+/** + to Plan to watch, or a tick once it's in the library. */
+function AddButton({ item, owned, onAdd }: { item: SearchResult; owned: boolean; onAdd: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  if (owned)
+    return (
+      <span role="img" aria-label="In your library" className="flex size-8 items-center justify-center text-ink-tertiary">
+        <Check className="size-4" />
+      </span>
+    );
+  return (
+    <Tooltip content="Add to Plan to watch" side="left">
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={`Add ${item.name} to Plan to watch`}
+        loading={busy}
+        onClick={() => {
+          setBusy(true);
+          void onAdd().finally(() => setBusy(false));
+        }}
+      >
+        <Plus />
+      </Button>
+    </Tooltip>
+  );
+}
