@@ -1,41 +1,16 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Check, Plus, Star } from "lucide-react";
-import type { CatalogKind, SearchResult } from "../../../src/catalog/shared.ts";
+import type { SearchResult } from "../../../src/catalog/shared.ts";
 import { Link, titlePath } from "../routing.ts";
 import { Poster } from "@/components/poster.tsx";
 import { TitleLabel } from "@/components/title-label.tsx";
-import { ImageCard, ImageCardBadge, ImageCardButton, Shelf, ShelfSkeleton, Tooltip } from "@kujoforall/paper-ui";
+import { ImageCard, ImageCardBadge, ImageCardButton, Tooltip } from "@kujoforall/paper-ui";
 
 /** Votes a TMDB score needs before it is shown: from fewer, it means little. */
 const MIN_VOTES = 10;
 
 /** Posters as a grid: two across on a phone, five at the widest. */
 export const POSTER_GRID = "grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 @3xl:grid-cols-4 @5xl:grid-cols-5";
-
-/** A titled row of posters, the kit's shelf; each can be added to Plan to watch without leaving the row. */
-export function PosterRow({
-  title,
-  subtitle,
-  items,
-  action,
-  inLibrary,
-  onAdd,
-}: {
-  title: string;
-  subtitle?: string;
-  items: SearchResult[];
-  action?: ReactNode;
-  inLibrary: (kind: CatalogKind, id: number) => boolean;
-  onAdd: (kind: CatalogKind, id: number) => Promise<void>;
-}) {
-  return (
-    <Shelf title={title} description={subtitle} action={action} itemClassName="w-32 sm:w-36">
-      {items.map((item) => (
-        <PosterCard key={`${item.kind}:${item.externalId}`} item={item} owned={inLibrary(item.kind, item.externalId)} onAdd={() => onAdd(item.kind, item.externalId)} />
-      ))}
-    </Shelf>
-  );
-}
 
 /** A poster as the kit's picture card, its name and label under it, and a quick add to Plan to watch (a tick once it's in). Used by rows and grids. */
 export function PosterCard({ item, owned, onAdd }: { item: SearchResult; owned: boolean; onAdd: () => Promise<void> }) {
@@ -90,4 +65,3 @@ export function PosterCard({ item, owned, onAdd }: { item: SearchResult; owned: 
 
 /** A row's shape while it loads: a heading and a few posters. */
 /** A row of posters on its way: the kit's ShelfSkeleton, its cards the width PosterRow's are. */
-export const PosterRowSkeleton = () => <ShelfSkeleton itemClassName="w-32 sm:w-36" />;

@@ -122,6 +122,10 @@ work.
       More like this puts a tick box on every title not yet in the library; a bar counts
       them; Add opens three steps: which list, a look over what is going in (any can be
       taken out), and the adding, one after another, with what did not go in said.
+- [x] **31 — Home, in Discover's manner.** The show most likely picked up again, large
+      over its still with its next episode a press away; beside it the rest on the go,
+      each with +1; what is finished but unreviewed and what is planned side by side;
+      then Discover's airing lists. Vertical lists throughout.
 - [x] **32 — A long Watching list in the sidebar.** The five shows touched last, the count
       beside the heading, the rest a press away (remembered), and past 25, the library.
 
