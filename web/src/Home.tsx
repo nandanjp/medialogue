@@ -258,7 +258,8 @@ function UpNext({ entry, busy, onNext }: { entry: LibraryEntry; busy: boolean; o
       <div className="relative grid min-h-72 content-end gap-3 p-5 sm:p-7 @5xl:min-h-[24rem]">
         <p className="text-caption font-medium tracking-wide text-on-media-ink/80 uppercase">Continue watching</p>
         <h2 className="max-w-2xl text-title text-on-media-ink [text-wrap:balance]">{entry.title.name}</h2>
-        <p className="flex flex-wrap items-center gap-2.5 text-sm text-on-media-ink/90">
+        {/* A div, not a p: the progress bar inside is a div. */}
+        <div className="flex flex-wrap items-center gap-2.5 text-sm text-on-media-ink/90">
           <TitleLabel title={entry.title} size="sm" />
           <span className="tabular-nums">{entry.progress === null ? "Not started" : `At ${formatProgress(entry.progress)}`}</span>
           {entry.totalEpisodes > 0 && (
@@ -269,7 +270,7 @@ function UpNext({ entry, busy, onNext }: { entry: LibraryEntry; busy: boolean; o
               </span>
             </span>
           )}
-        </p>
+        </div>
         {title !== undefined && title.overview !== "" && <p className="line-clamp-2 max-w-2xl text-sm text-on-media-ink/85 max-sm:hidden">{title.overview}</p>}
         <div className="mt-1 flex flex-wrap gap-2">
           {entry.next !== null && (

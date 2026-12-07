@@ -10,23 +10,7 @@ import { Cover, CoverPicker } from "@/components/cover-picker.tsx";
 import { ReviewEditor } from "@/components/review-editor.tsx";
 import { Poster } from "@/components/poster.tsx";
 import { TitleLabel } from "@/components/title-label.tsx";
-import {
-  Button,
-  DocumentLayout,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-  Property,
-  PropertyList,
-  QuietInput,
-  Rating,
-  ShareLink,
-  TextLink,
-  useConfirm,
-  useToast,
-} from "@kujoforall/paper-ui";
+import { Button, DocumentLayout, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Property, PropertyList, Rating, ShareLink, TextLink, Textarea, useConfirm, useToast } from "@kujoforall/paper-ui";
 import { errorMessage } from "@/lib/format.ts";
 import { useResource } from "@kujoforall/paper-ui/hooks/use-resource";
 import { Failed, Missing, PosterSkeleton } from "@/components/states.tsx";
@@ -191,7 +175,12 @@ function Details({
           />
         </Property>
         <Property icon={MessageSquareQuote} label="Verdict">
-          <QuietInput
+          {/* Grows to the verdict's length rather than running past a phone's edge; still one line to write (Enter finishes it). */}
+          <Textarea
+            variant="quiet"
+            size="sm"
+            rows={1}
+            autoGrow
             value={verdict}
             maxLength={MAX_VERDICT}
             aria-label="Verdict"

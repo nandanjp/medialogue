@@ -113,9 +113,10 @@ export function LibraryPanel({ title }: { title: TitleDetail }) {
       {(tracksEpisodes || offerNext) && (
         <Property icon={TrendingUp} label="Progress">
           {tracksEpisodes && entry !== null && (
-            <span className="flex items-center gap-2 px-1.5 text-sm">
+            // On a narrow screen the words drop under the bar rather than break mid-count ("0 of" / "104").
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1.5 text-sm">
               <ProgressBar size="sm" value={entry.watchedEpisodes} max={entry.totalEpisodes} label="Episodes watched" className="w-24" />
-              <span className="tabular-nums text-ink-secondary">
+              <span className="whitespace-nowrap tabular-nums text-ink-secondary">
                 {entry.progress === null ? "Not started" : formatProgress(entry.progress)} · {next === null && title.airing ? "caught up, " : ""}
                 {entry.watchedEpisodes} of {entry.totalEpisodes}
               </span>

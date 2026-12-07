@@ -440,7 +440,7 @@ function CatalogueField() {
         if (e.key === "Enter" && text.trim() !== "") navigate(searchPath(text.trim()));
       }}
       aria-label="Search the catalogue by name"
-      placeholder="Search by name: Crash Landing on You, Frieren, Song Kang…"
+      placeholder="Search the catalogue by name"
       className="mb-2"
     />
   );

@@ -58,7 +58,8 @@ export function useAddMany(items: SearchResult[]): AddMany {
   const button = (
     <Button variant={selection === null ? "secondary" : "ghost"} size="sm" onClick={selection === null ? start : stop}>
       {selection === null ? <ListChecks /> : <X />}
-      {selection === null ? "Select" : "Cancel"}
+      {/* The icon alone on a phone, where the toolbar has no room for the word; still named for a screen reader. */}
+      <span className="max-sm:sr-only">{selection === null ? "Select" : "Cancel"}</span>
     </Button>
   );
   const bar =
