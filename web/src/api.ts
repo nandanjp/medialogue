@@ -1,5 +1,5 @@
 import type { SessionUser } from "../../src/auth/account.ts";
-import type { CatalogKind, SearchPage, TitleDetail } from "../../src/catalog/shared.ts";
+import type { CatalogKind, PersonDetail, SearchPage, SeasonDetail, TitleDetail, TitleExtras } from "../../src/catalog/shared.ts";
 import type { LibraryEntry, Progress, Status } from "../../src/library/shared.ts";
 import { libraryChanged } from "@/lib/library-events.ts";
 import type { Header, Review, ReviewSummary, Visibility } from "../../src/reviews/shared.ts";
@@ -56,6 +56,9 @@ export const api = {
   search: (query: string, page: number, signal?: AbortSignal) =>
     request<SearchPage>("GET", `/api/catalog/search?q=${encodeURIComponent(query)}&page=${page}`, signal),
   title: (kind: CatalogKind, id: number, signal?: AbortSignal) => request<TitleDetail>("GET", `/api/catalog/${kind}/${id}`, signal),
+  titleExtras: (kind: CatalogKind, id: number, signal?: AbortSignal) => request<TitleExtras>("GET", `/api/catalog/${kind}/${id}/extras`, signal),
+  season: (id: number, n: number, signal?: AbortSignal) => request<SeasonDetail>("GET", `/api/catalog/tv/${id}/season/${n}`, signal),
+  person: (id: number, signal?: AbortSignal) => request<PersonDetail>("GET", `/api/catalog/person/${id}`, signal),
   library: (status?: Status, signal?: AbortSignal) => request<LibraryEntry[]>("GET", status === undefined ? "/api/library" : `/api/library?status=${status}`, signal),
   entry: (kind: CatalogKind, id: number, signal?: AbortSignal) => request<{ entry: LibraryEntry | null }>("GET", `/api/library/${kind}/${id}`, signal).then((r) => r.entry),
   setEntry: (kind: CatalogKind, id: number, status: Status, progress?: Progress | null) =>

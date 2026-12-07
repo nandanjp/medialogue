@@ -32,6 +32,29 @@ export type SearchPage = { results: SearchResult[]; page: number; totalPages: nu
 
 export type Season = { number: number; name: string; episodeCount: number; airDate: string | null; posterPath: string | null };
 
+/** Someone in a title's cast, by the part they played (and in a series, in how many episodes). */
+export type CastMember = { id: number; name: string; character: string; profilePath: string | null; episodes: number | null };
+/** Who made a title: its directors and writers (or a series' creators). */
+export type Maker = { id: number; name: string; job: string };
+/** What a title's page shows beyond its own facts, fetched apart so the cached title stays lean. */
+export type TitleExtras = { cast: CastMember[]; makers: Maker[]; similar: SearchResult[] };
+
+export type Episode = { number: number; name: string; overview: string; airDate: string | null; runtimeMinutes: number | null; stillPath: string | null; score: number | null };
+export type SeasonDetail = { number: number; name: string; overview: string; airDate: string | null; posterPath: string | null; episodes: Episode[] };
+
+/** A person's page: who they are, and the titles they acted in or made, most known first. */
+export type PersonDetail = {
+  id: number;
+  name: string;
+  biography: string;
+  birthday: string | null;
+  placeOfBirth: string | null;
+  profilePath: string | null;
+  department: string;
+  /** Their parts: each title once, with the character (or job) beside it. */
+  credits: (SearchResult & { role: string })[];
+};
+
 export type TitleDetail = {
   kind: CatalogKind;
   externalId: number;

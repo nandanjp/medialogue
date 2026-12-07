@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { tmdbReadToken } from "../config.ts";
-import type { CatalogKind, PersonResult, SearchPage, SearchResult, Season, TitleDetail } from "./shared.ts";
+import type { CastMember, CatalogKind, Maker, PersonDetail, PersonResult, SearchPage, SearchResult, Season, SeasonDetail, TitleDetail, TitleExtras } from "./shared.ts";
 
 const BASE = "https://api.themoviedb.org/3";
 const ANIMATION_GENRE = 16;
@@ -248,4 +248,125 @@ const genreListSchema = z.object({ genres: z.array(z.object({ id: z.number(), na
 
 export async function genreList(type: "tv" | "movie"): Promise<{ id: number; name: string }[]> {
   return parse(genreListSchema, await tmdb(`/genre/${type}/list`), "genres").genres;
+}
+
+const CAST_SHOWN = 18;
+
+const castSchema = z.object({ id: z.number(), name: z.string(), profile_path: path, order: z.number().nullish() });
+const creditsSchema = z.object({
+  cast: z.array(castSchema.extend({ character: text, roles: z.array(z.object({ character: text, episode_count: z.number().nullish() })).optional(), total_episode_count: z.number().nullish() })).nullish().transform((v) => v ?? []),
+  crew: z.array(z.object({ id: z.number(), name: z.string(), job: text.optional(), jobs: z.array(z.object({ job: text })).optional(), department: text })).nullish().transform((v) => v ?? []),
+});
+const creatorsSchema = z.object({ created_by: z.array(z.object({ id: z.number(), name: z.string() })).nullish() });
+
+/** The jobs that say who made a title, in the order they are listed. */
+const MAKER_JOBS = ["Director", "Creator", "Screenplay", "Writer", "Original Story", "Novel"];
+
+/** A title's cast, makers and like titles: TMDB's credits (a series' across every season) and recommendations. */
+export async function extras(kind: CatalogKind, externalId: number): Promise<TitleExtras> {
+  const [creditsBody, similar, creatorsBody] = await Promise.all([
+    tmdb(`/${kind}/${externalId}/${kind === "tv" ? "aggregate_credits" : "credits"}`),
+    recommendations(kind, externalId),
+    kind === "tv" ? tmdb(`/tv/${externalId}`) : Promise.resolve({}),
+  ]);
+  const credits = parse(creditsSchema, creditsBody, "credits");
+  const cast: CastMember[] = credits.cast.slice(0, CAST_SHOWN).map((c) => ({
+    id: c.id,
+    name: c.name,
+    character: c.roles?.[0]?.character ?? c.character,
+    profilePath: c.profile_path,
+    episodes: kind === "tv" ? (c.total_episode_count ?? null) : null,
+  }));
+  const seen = new Set<number>();
+  const makers: Maker[] = [];
+  for (const creator of parse(creatorsSchema, creatorsBody, "creators").created_by ?? []) {
+    seen.add(creator.id);
+    makers.push({ id: creator.id, name: creator.name, job: "Creator" });
+  }
+  for (const job of MAKER_JOBS)
+    for (const c of credits.crew) {
+      const jobs = c.jobs?.map((j) => j.job) ?? [c.job ?? ""];
+      if (jobs.includes(job) && !seen.has(c.id)) {
+        seen.add(c.id);
+        makers.push({ id: c.id, name: c.name, job });
+      }
+    }
+  return { cast, makers: makers.slice(0, 4), similar };
+}
+
+const seasonSchema = z.object({
+  season_number: z.number(),
+  name: text,
+  overview: text,
+  air_date: date,
+  poster_path: path,
+  episodes: z
+    .array(z.object({ episode_number: z.number(), name: text, overview: text, air_date: date, runtime: z.number().nullish(), still_path: path, vote_average: z.number().nullish(), vote_count: z.number().nullish() }))
+    .nullish()
+    .transform((v) => v ?? []),
+});
+
+/** One season of a series, with its episodes. */
+export async function season(externalId: number, number: number): Promise<SeasonDetail> {
+  const s = parse(seasonSchema, await tmdb(`/tv/${externalId}/season/${number}`), "season");
+  return {
+    number: s.season_number,
+    name: s.name,
+    overview: s.overview,
+    airDate: s.air_date,
+    posterPath: s.poster_path,
+    episodes: s.episodes.map((e) => ({
+      number: e.episode_number,
+      name: e.name,
+      overview: e.overview,
+      airDate: e.air_date,
+      runtimeMinutes: e.runtime ?? null,
+      stillPath: e.still_path,
+      score: (e.vote_count ?? 0) > 0 && typeof e.vote_average === "number" ? Math.round(e.vote_average * 10) / 10 : null,
+    })),
+  };
+}
+
+const creditSchema = searchSchema.shape.results.element.extend({ character: text, job: text, episode_count: z.number().nullish(), popularity: z.number().nullish() });
+const personSchema = z.object({
+  id: z.number(),
+  name: z.string(),
+  biography: text,
+  birthday: date,
+  place_of_birth: z.string().nullish(),
+  profile_path: path,
+  known_for_department: text,
+  combined_credits: z.object({ cast: z.array(creditSchema).nullish(), crew: z.array(creditSchema).nullish() }).nullish(),
+});
+
+/** Talk shows and award nights a person appeared in as themselves: not their work. */
+const APPEARANCE = /^(self|himself|herself|themselves|host|guest|narrator)\b/i;
+
+/** A person, and their titles: parts first if they act, else what they made; each title once, the most known first. */
+export async function person(id: number): Promise<PersonDetail> {
+  const p = parse(personSchema, await tmdb(`/person/${id}`, { append_to_response: "combined_credits" }), "person");
+  const acting = p.known_for_department === "Acting" || p.known_for_department === "";
+  const parts = (acting ? p.combined_credits?.cast : p.combined_credits?.crew) ?? [];
+  const best = new Map<string, { r: (typeof parts)[number]; role: string }>();
+  for (const r of parts) {
+    const role = acting ? r.character : r.job;
+    if (acting && APPEARANCE.test(role)) continue;
+    const key = `${r.media_type}:${r.id}`;
+    const had = best.get(key);
+    if (had === undefined) best.set(key, { r, role });
+    else if (!had.role.split(", ").includes(role) && role !== "") had.role = had.role === "" ? role : `${had.role}, ${role}`;
+  }
+  const credits = [...best.values()]
+    .sort((a, b) => (b.r.vote_count ?? 0) - (a.r.vote_count ?? 0))
+    .flatMap(({ r, role }) => toResult(r, null).map((t) => ({ ...t, role })));
+  return {
+    id: p.id,
+    name: p.name,
+    biography: p.biography,
+    birthday: p.birthday,
+    placeOfBirth: p.place_of_birth ?? null,
+    profilePath: p.profile_path,
+    department: p.known_for_department,
+    credits,
+  };
 }
