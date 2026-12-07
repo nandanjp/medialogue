@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Clock, ListTodo, PenLine, Play, Radio, Sparkles, Tv } from "lucide-react";
+import { Clock, ListTodo, PenLine, Play, Radio, Sparkles, Star, Tv } from "lucide-react";
 import { api, type Account } from "./api.ts";
 import { libraryPath, Link, navigate, reviewPath, searchPath, titlePath, useCrumbs } from "./routing.ts";
 import { tmdbImage } from "../../src/catalog/shared.ts";
@@ -40,7 +40,7 @@ const keyOf = (e: LibraryEntry) => `${e.title.kind}:${e.title.externalId}`;
 const latestFirst = (a: LibraryEntry, b: LibraryEntry) => b.updatedAt.localeCompare(a.updatedAt);
 /** Finished titles asked about at once: a list's worth, the latest first, not a backlog. */
 const ASK_ABOUT = 6;
-const PLANNED_SHOWN = 6;
+const PLANNED_SHOWN = 8;
 const ON_THE_GO = 6;
 const BAND = "grid gap-x-10 gap-y-12 @5xl:grid-cols-[minmax(0,2fr)_minmax(20rem,1fr)]";
 const PAIR = "grid gap-x-10 gap-y-12 @3xl:grid-cols-2";
@@ -119,6 +119,8 @@ export function Home({ account }: { account: Account }) {
                 <RankedList
                   label="On the go"
                   numbered={false}
+                  // Under the hero (below a laptop's width) the rows pair up; beside it, one column.
+                  className="gap-x-8 @xl:grid-cols-2 @5xl:grid-cols-1"
                   imageShape="poster"
                   link={Link}
                   items={rest.slice(0, ON_THE_GO).map((e) => ({
@@ -142,70 +144,53 @@ export function Home({ account }: { account: Account }) {
           </div>
         )}
 
-        {(toReview.length > 0 || planned.length > 0) && (
-          <div className={PAIR}>
-            {toReview.length > 0 && (
-              <Section title="Finished — how was it?" description="Rate it and say why, while it's fresh" icon={<IconTile icon={PenLine} color="purple" />}>
-                <RankedList
-                  label="Finished, not yet reviewed"
-                  numbered={false}
-                  imageShape="poster"
-                  link={Link}
-                  items={toReview.map((e) => ({
-                    key: keyOf(e),
-                    href: titlePath(e.title.kind, e.title.externalId),
-                    title: e.title.name,
-                    image: <Image src={e.title.posterPath === null ? null : tmdbImage(e.title.posterPath, "w185")} alt="" aspect={2 / 3} className="rounded-none" />,
-                    meta: (
-                      <>
-                        <TitleLabel title={e.title} size="sm" />
-                        {e.finishedAt !== null && <span>Finished {new Date(e.finishedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</span>}
-                      </>
-                    ),
-                    trailing: (
-                      <Button size="sm" variant="secondary" onClick={() => navigate(reviewPath(e.title.kind, e.title.externalId))} aria-label={`Review ${e.title.name}`}>
-                        Review
-                      </Button>
-                    ),
-                  }))}
-                />
-              </Section>
-            )}
-            {planned.length > 0 && (
-              <Section
-                title="Up next on your list"
-                description="Added last, first"
-                icon={<IconTile icon={ListTodo} color="gray" />}
-                aside={
-                  planned.length > PLANNED_SHOWN ? (
-                    <TextLink variant="action" asChild>
-                      <Link href={libraryPath(["planned"])}>All {planned.length}</Link>
-                    </TextLink>
-                  ) : undefined
-                }
-              >
-                <RankedList
-                  label="Planned"
-                  numbered={false}
-                  imageShape="poster"
-                  link={Link}
-                  items={planned.slice(0, PLANNED_SHOWN).map((e) => ({
-                    key: keyOf(e),
-                    href: titlePath(e.title.kind, e.title.externalId),
-                    title: e.title.name,
-                    image: <Image src={e.title.posterPath === null ? null : tmdbImage(e.title.posterPath, "w185")} alt="" aspect={2 / 3} className="rounded-none" />,
-                    meta: (
-                      <>
-                        <TitleLabel title={e.title} size="sm" />
-                        {e.title.releasedOn !== null && <span className="tabular-nums">{e.title.releasedOn.slice(0, 4)}</span>}
-                        {e.title.airing && <span className="text-tag-green-ink">Airing</span>}
-                      </>
-                    ),
-                  }))}
-                />
-              </Section>
-            )}
-          </div>
+        {toReview.length > 0 && (
+          <Section title="Finished — how was it?" description="Rate it and say why, while it's fresh" icon={<IconTile icon={PenLine} color="purple" />}>
+            {/* Cards in columns as wide as a card wants: one is a card, not a band with an empty middle. */}
+            <ul className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))]">
+              {toReview.map((e, i) => (
+                <li key={keyOf(e)} className="animate-rise-in [animation-fill-mode:both]" style={{ animationDelay: `${i * 40}ms` }}>
+                  <ReviewNudge entry={e} />
+                </li>
+              ))}
+            </ul>
+          </Section>
+        )}
+
+        {planned.length > 0 && (
+          <Section
+            title="Up next on your list"
+            description="Added last, first"
+            icon={<IconTile icon={ListTodo} color="gray" />}
+            aside={
+              planned.length > PLANNED_SHOWN ? (
+                <TextLink variant="action" asChild>
+                  <Link href={libraryPath(["planned"])}>All {planned.length}</Link>
+                </TextLink>
+              ) : undefined
+            }
+          >
+            <RankedList
+              label="Planned"
+              numbered={false}
+              imageShape="poster"
+              link={Link}
+              className="gap-x-8 @xl:grid-cols-2"
+              items={planned.slice(0, PLANNED_SHOWN).map((e) => ({
+                key: keyOf(e),
+                href: titlePath(e.title.kind, e.title.externalId),
+                title: e.title.name,
+                image: <Image src={e.title.posterPath === null ? null : tmdbImage(e.title.posterPath, "w185")} alt="" aspect={2 / 3} className="rounded-none" />,
+                meta: (
+                  <>
+                    <TitleLabel title={e.title} size="sm" />
+                    {e.title.releasedOn !== null && <span className="tabular-nums">{e.title.releasedOn.slice(0, 4)}</span>}
+                    {e.title.airing && <span className="text-tag-green-ink">Airing</span>}
+                  </>
+                ),
+              }))}
+            />
+          </Section>
         )}
 
         {rowsFailed !== null ? null : (
@@ -298,5 +283,37 @@ function UpNext({ entry, busy, onNext }: { entry: LibraryEntry; busy: boolean; o
         </div>
       </div>
     </section>
+  );
+}
+
+/** A finished title asking to be reviewed: its poster, when it was finished, five stars to start with, and Review. */
+function ReviewNudge({ entry: e }: { entry: LibraryEntry }) {
+  const go = () => navigate(reviewPath(e.title.kind, e.title.externalId));
+  return (
+    <div className="flex h-full items-center gap-4 rounded-surface bg-surface-sunken p-3 shadow-edge">
+      <Link href={titlePath(e.title.kind, e.title.externalId)} className="aspect-[2/3] w-14 shrink-0 overflow-hidden rounded-small bg-tint-hover">
+        {e.title.posterPath !== null && <img src={tmdbImage(e.title.posterPath, "w185")} alt="" className="size-full object-cover" />}
+      </Link>
+      <div className="grid min-w-0 flex-1 gap-1">
+        <Link href={titlePath(e.title.kind, e.title.externalId)} className="truncate font-medium text-ink hover:underline">
+          {e.title.name}
+        </Link>
+        <p className="flex flex-wrap items-center gap-2 text-caption text-ink-tertiary">
+          <TitleLabel title={e.title} size="sm" />
+          {e.finishedAt !== null && <span>Finished {new Date(e.finishedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</span>}
+        </p>
+        {/* Stars to start with: any of them opens the review, to rate it there. */}
+        <div className="flex gap-0.5 pt-0.5" role="group" aria-label={`Rate ${e.title.name}`}>
+          {Array.from({ length: 5 }, (_, i) => (
+            <button key={i} type="button" onClick={go} aria-label={`${i + 1} of 5`} className="peer text-ink-disabled transition-colors hover:text-tag-yellow-ink [&:has(~button:hover)]:text-tag-yellow-ink">
+              <Star className="size-4 fill-current" />
+            </button>
+          ))}
+        </div>
+      </div>
+      <Button size="sm" variant="secondary" onClick={go} aria-label={`Review ${e.title.name}`}>
+        Review
+      </Button>
+    </div>
   );
 }

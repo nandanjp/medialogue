@@ -65,8 +65,9 @@ export function TitleRows({
   if (view === "grid" && selection === null)
     return (
       <ul className={POSTER_GRID} aria-label={label}>
-        {items.map((item) => (
-          <li key={`${item.kind}:${item.externalId}`}>
+        {items.map((item, i) => (
+          // Rising in one after another, as the list's rows do; the stagger stops growing after a dozen.
+          <li key={`${item.kind}:${item.externalId}`} className="animate-rise-in [animation-fill-mode:both]" style={{ animationDelay: `${Math.min(i, 12) * 30}ms` }}>
             <PosterCard item={item} owned={library.has(item.kind, item.externalId)} onAdd={() => library.add(item.kind, item.externalId)} />
           </li>
         ))}

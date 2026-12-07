@@ -56,7 +56,8 @@ export function AppSidebar({
   return (
     <Sidebar label="medialogue">
       <SidebarHeader>
-        <SidebarMenu>
+        {/* The mark, then room, then search drawn as a field: it opens ⌘K, and should look like a place to type. */}
+        <SidebarMenu className="gap-2.5">
           <SidebarMenuItem>
             <SidebarMenuButton asChild tooltip="medialogue">
               <Link href="/">
@@ -66,9 +67,9 @@ export function AppSidebar({
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton tooltip="Search" onClick={onSearch}>
+            <SidebarMenuButton tooltip="Search" onClick={onSearch} className="bg-surface text-ink-tertiary shadow-edge hover:text-ink group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:shadow-none">
               <Search />
-              <span>Search</span>
+              <span>Search…</span>
             </SidebarMenuButton>
             <SidebarMenuBadge className="max-md:hidden">
               <Shortcut keys="mod+k" />
