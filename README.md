@@ -96,6 +96,12 @@ work.
       Browse; two or three side by side on a wide screen. What it covers is chosen in a sheet that slides in (from the bottom on
       a phone): a type as tiles, then a country or series or films. Coming soon is dated
       by day; each kind ends with people's reviews of it. Browse sorts by Coming soon too.
+- [x] **25 — The catalogue.** Browse becomes the whole of one kind as a ranked list in
+      MyDramaList's manner (a still, the titles, label, year, country and score, genres and
+      a line of story, and the library status or + Add) or as posters. Filters: kind,
+      genres and themes (Romance, Historical, Revenge…, from TMDB's keywords), years,
+      airing, score; sorted by popularity, score, newest or coming soon. On a phone the
+      filters are a sheet behind one Filters button.
 
 ## Configuration
 
@@ -133,7 +139,7 @@ work.
 | GET | `/api/catalog/{tv\|movie}/{tmdbId}` | A title and its seasons, through the Postgres cache |
 | GET | `/api/catalog/{tv\|movie}/{tmdbId}/backdrops` | The title's stills, for a review's cover |
 | GET | `/api/discover?rows=` | Discover rows, cached for everyone; all of them, or those named |
-| GET | `/api/discover/browse?kind=&genres=&from=&to=&airing=1&rating=&sort=&page=` | A page of one kind, filtered; 60 a minute per user |
+| GET | `/api/discover/browse?kind=&genres=&themes=&from=&to=&airing=1&rating=&sort=&page=` | A page of one kind, filtered; `themes` (up to 3: romance, historical, revenge…) are TMDB keywords looked up by name; 60 a minute per user |
 | GET | `/api/discover/genres?type=tv\|movie` | TMDB's genres for that type, less kids, news, reality and talk |
 | GET | `/api/discover/for-you` | "Because you watched" rows: TMDB's recommendations for the two titles most recently watched or finished, less what the library has |
 | POST | `/api/images` | Multipart `display`, `thumb` (JPEGs ≤ 1 MiB, ≤ 64 KiB), `width`, `height` |

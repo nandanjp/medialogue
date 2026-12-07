@@ -1,17 +1,18 @@
 import { useState } from "react";
-import { CalendarDays, Clapperboard, Drama, Flame, LayoutGrid, MessageSquareQuote, Radio, SlidersHorizontal, Sparkles, Trophy } from "lucide-react";
+import { CalendarDays, Clapperboard, Flame, MessageSquareQuote, Radio, SlidersHorizontal, Sparkles, Trophy } from "lucide-react";
 import { api } from "./api.ts";
 import { browsePath, discoverPath, Link, navigate, reviewsFeedPath, useCrumbs } from "./routing.ts";
 import { BROWSE_KIND_LABELS, type BrowseFilters, type BrowseKind, type RowKey } from "../../src/discover/shared.ts";
 import type { SearchResult } from "../../src/catalog/shared.ts";
 import { FeaturedTitle, FeaturedTitleSkeleton } from "@/components/featured-title.tsx";
+import { CalendarDay } from "@/components/calendar-day.tsx";
+import { KindChoice, kindLabel, useKindDraft } from "@/components/kind-choice.tsx";
 import { ReviewCard } from "@/components/review-card.tsx";
 import { TitleList } from "@/components/title-list.tsx";
 import { TmdbCredit } from "@/components/tmdb-credit.tsx";
 import { useLibraryKeys } from "@/lib/library-keys.ts";
 import {
   Button,
-  ChoiceTiles,
   ErrorState,
   IconTile,
   Page,
@@ -24,11 +25,7 @@ import {
   SheetFooter,
   SheetHeader,
   SheetTitle,
-  Text,
   TextLink,
-  ToggleGroup,
-  ToggleGroupItem,
-  type ChoiceTile,
 } from "@kujoforall/paper-ui";
 import { useMediaQuery } from "@kujoforall/paper-ui/hooks/use-media-query";
 import { errorMessage } from "@/lib/format.ts";
@@ -46,32 +43,7 @@ const RECENT_REVIEWS = 3;
 /** Titles in the list beside the featured one: few enough that the band stays wide, not tall, on a laptop's narrower column. */
 const BESIDE = 6;
 
-type Type = "all" | "dramas" | "anime" | "films";
-const TYPES: ChoiceTile<Type>[] = [
-  { value: "all", label: "All", icon: LayoutGrid, color: "gray" },
-  { value: "dramas", label: "Dramas", icon: Drama, color: "blue" },
-  { value: "anime", label: "Anime", icon: Sparkles, color: "pink" },
-  { value: "films", label: "Films", icon: Clapperboard, color: "orange" },
-];
-/** Each type's kinds, the first its default; a type of one needs no second choice. */
-const KINDS: Record<Exclude<Type, "all">, { kind: BrowseKind; label: string }[]> = {
-  dramas: [
-    { kind: "kdrama", label: "🇰🇷 Korea" },
-    { kind: "cdrama", label: "🇨🇳 China" },
-    { kind: "jdrama", label: "🇯🇵 Japan" },
-    { kind: "thai", label: "🇹🇭 Thailand" },
-  ],
-  anime: [
-    { kind: "anime", label: "Series" },
-    { kind: "anime-film", label: "Films" },
-  ],
-  films: [{ kind: "film", label: "Films" }],
-};
-const typeOf = (kind: BrowseKind | null): Type =>
-  kind === null || kind === "series" ? "all" : (Object.keys(KINDS) as Exclude<Type, "all">[]).find((t) => KINDS[t].some((k) => k.kind === kind))!;
-const showing = (kind: BrowseKind | null) => (kind === null ? "Everything" : BROWSE_KIND_LABELS[kind]);
-
-const filters = (kind: BrowseKind, over: Partial<BrowseFilters> = {}): BrowseFilters => ({ kind, genres: [], from: null, to: null, airing: false, rating: null, sort: "popular", ...over });
+const filters = (kind: BrowseKind, over: Partial<BrowseFilters> = {}): BrowseFilters => ({ kind, genres: [], themes: [], from: null, to: null, airing: false, rating: null, sort: "popular", ...over });
 
 /** All's shared lists: where each continues in the full list, and how its card looks. */
 const ALL_ROWS: RowKey[] = ["airing-kdrama", "airing-anime", "trending-tv", "trending-movie"];
@@ -123,26 +95,18 @@ function KindSheet({ kind }: { kind: BrowseKind | null }) {
   const phone = useMediaQuery("(max-width: 39.99rem)");
   const [open, setOpen] = useState(false);
   // A draft, so trying a type does not reload the page underneath; Show applies it.
-  const [type, setType] = useState<Type>(typeOf(kind));
-  const [chosen, setChosen] = useState<BrowseKind | null>(kind);
-  const pickType = (next: Type) => {
-    setType(next);
-    setChosen(next === "all" ? null : next === typeOf(kind) ? kind : KINDS[next][0]!.kind);
-  };
+  const draft = useKindDraft(kind, true);
   return (
     <Sheet
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
-        if (next) {
-          setType(typeOf(kind));
-          setChosen(kind);
-        }
+        if (next) draft.reset();
       }}
     >
       <Button onClick={() => setOpen(true)}>
         <SlidersHorizontal />
-        {showing(kind)}
+        {kindLabel(kind)}
       </Button>
       <SheetContent side={phone ? "bottom" : "right"}>
         <SheetHeader>
@@ -150,15 +114,7 @@ function KindSheet({ kind }: { kind: BrowseKind | null }) {
           <SheetDescription>What Discover's lists are drawn from.</SheetDescription>
         </SheetHeader>
         <SheetBody className="grid content-start gap-6">
-          <div className="grid gap-2">
-            <Text size="sm" tone="secondary" className="font-medium">
-              Type
-            </Text>
-            <ChoiceTiles label="Type" options={TYPES} value={type} onChange={pickType} />
-          </div>
-          {/* Both always there, so the sheet keeps its height; each takes a choice only for its own type. */}
-          <SecondChoice label="Country" type="dramas" current={type} chosen={chosen} onChoose={setChosen} />
-          <SecondChoice label="Format" type="anime" current={type} chosen={chosen} onChoose={setChosen} />
+          <KindChoice draft={draft} everything />
         </SheetBody>
         <SheetFooter>
           <Button
@@ -166,42 +122,14 @@ function KindSheet({ kind }: { kind: BrowseKind | null }) {
             className="w-full sm:w-auto"
             onClick={() => {
               setOpen(false);
-              if (chosen !== kind) navigate(discoverPath(chosen));
+              if (draft.chosen !== kind) navigate(discoverPath(draft.chosen));
             }}
           >
-            Show {showing(chosen)}
+            Show {kindLabel(draft.chosen)}
           </Button>
         </SheetFooter>
       </SheetContent>
     </Sheet>
-  );
-}
-
-/** A second choice that belongs to one type: chips, disabled (and none chosen) while another type is. */
-function SecondChoice({ label, type, current, chosen, onChoose }: { label: string; type: "dramas" | "anime"; current: Type; chosen: BrowseKind | null; onChoose: (kind: BrowseKind) => void }) {
-  const on = current === type;
-  return (
-    <div className={on ? "grid gap-2" : "grid gap-2 opacity-60"}>
-      <Text size="sm" tone="secondary" className="font-medium">
-        {label}
-        {!on && <span className="font-normal"> · for {type === "dramas" ? "dramas" : "anime"}</span>}
-      </Text>
-      <ToggleGroup
-        type="single"
-        variant="secondary"
-        disabled={!on}
-        value={on && chosen !== null ? chosen : ""}
-        onValueChange={(k) => k !== "" && onChoose(k as BrowseKind)}
-        aria-label={label}
-        className="flex flex-wrap justify-start gap-2"
-      >
-        {KINDS[type].map((k) => (
-          <ToggleGroupItem key={k.kind} value={k.kind} className="px-3">
-            {k.label}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
-    </div>
   );
 }
 
@@ -292,21 +220,6 @@ function RecentReviews({ kind, myHandle }: { kind: BrowseKind | null; myHandle: 
   );
 }
 
-/** A coming title's day as a small calendar leaf, the month over the day, to fit where a number would stand. */
-function CalendarDay({ date }: { date: string | null }) {
-  if (date === null) return <span className="text-micro uppercase tracking-wide">TBA</span>;
-  const day = new Date(`${date}T00:00:00`);
-  return (
-    <span className="flex flex-col items-center leading-none" aria-label={day.toLocaleDateString(undefined, { day: "numeric", month: "long" })}>
-      <span className="text-micro font-medium uppercase tracking-wide" aria-hidden>
-        {day.toLocaleDateString(undefined, { month: "short" })}
-      </span>
-      <span className="mt-0.5 text-body font-semibold text-ink tabular-nums" aria-hidden>
-        {day.getDate()}
-      </span>
-    </span>
-  );
-}
 
 type SliceSpec = { title: string; subtitle: string; filters: BrowseFilters; look: Pick<Parameters<typeof TitleList>[0], "icon" | "color">; coming?: boolean };
 

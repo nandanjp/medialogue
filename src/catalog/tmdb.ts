@@ -220,6 +220,13 @@ export async function backdrops(kind: CatalogKind, externalId: number): Promise<
   return [...textFree, ...lettered].slice(0, 24).map((b) => b.file_path);
 }
 
+const keywordSearchSchema = z.object({ results: z.array(z.object({ id: z.number(), name: z.string() })) });
+
+/** TMDB's keywords named like `name`: its keyword search's first page. */
+export async function searchKeywords(name: string): Promise<{ id: number; name: string }[]> {
+  return parse(keywordSearchSchema, await tmdb("/search/keyword", { query: name }), "keywords").results;
+}
+
 const genreListSchema = z.object({ genres: z.array(z.object({ id: z.number(), name: z.string() })) });
 
 export async function genreList(type: "tv" | "movie"): Promise<{ id: number; name: string }[]> {

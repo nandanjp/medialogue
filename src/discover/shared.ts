@@ -36,9 +36,30 @@ export const browseType = (kind: BrowseKind): "tv" | "movie" => (kind === "film"
 export const BROWSE_SORTS = ["popular", "rating", "newest", "upcoming"] as const;
 export type BrowseSort = (typeof BROWSE_SORTS)[number];
 
+/**
+ * Themes TMDB has no genre for, made from its keywords: series have no Romance genre,
+ * and nothing is filed as Revenge or Time travel. Each is named by the keywords TMDB
+ * files it under (`keywords`, any of which will do), resolved to ids on the server.
+ */
+export const THEMES = [
+  { key: "romance", label: "Romance", keywords: ["romance"] },
+  { key: "historical", label: "Historical", keywords: ["historical drama", "period drama", "joseon dynasty", "historical"] },
+  { key: "revenge", label: "Revenge", keywords: ["revenge"] },
+  { key: "time-travel", label: "Time travel", keywords: ["time travel"] },
+  { key: "school", label: "School", keywords: ["high school", "school"] },
+  { key: "workplace", label: "Workplace", keywords: ["workplace", "office"] },
+  { key: "medical", label: "Medical", keywords: ["doctor", "hospital", "medical drama"] },
+  { key: "webtoon", label: "From a webtoon", keywords: ["based on webcomic or webtoon", "based on webtoon", "webtoon"] },
+  { key: "manga", label: "From a manga", keywords: ["based on manga"] },
+] as const;
+export type ThemeKey = (typeof THEMES)[number]["key"];
+export const THEME_KEYS = THEMES.map((t) => t.key) as ThemeKey[];
+
 export type BrowseFilters = {
   kind: BrowseKind;
   genres: number[];
+  /** All of these themes (keywords), as their keys. */
+  themes: ThemeKey[];
   from: number | null;
   to: number | null;
   airing: boolean;

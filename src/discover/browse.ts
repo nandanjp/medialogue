@@ -1,5 +1,6 @@
 import type { SearchPage } from "../catalog/shared.ts";
 import { genreList, listPage } from "../catalog/tmdb.ts";
+import { themeKeywords } from "./themes.ts";
 import { browseType, type BrowseFilters, type BrowseKind, type Genre } from "./shared.ts";
 
 const NOT_DRAMA = "16,10762,10763,10764,10767"; // animation, kids, news, reality, talk
@@ -32,7 +33,8 @@ function voteFloor(f: BrowseFilters): number {
 
 const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 
-export function browseParams(f: BrowseFilters, page: number): Record<string, string> {
+/** `themes` are each chosen theme's TMDB keyword ids (see themes.ts): a title must carry one of each theme's. */
+export function browseParams(f: BrowseFilters, page: number, themes: number[][] = []): Record<string, string> {
   const tv = browseType(f.kind) === "tv";
   const dateField = tv ? "first_air_date" : "primary_release_date";
   const base = { ...KIND_PARAMS[f.kind] };
@@ -54,6 +56,8 @@ export function browseParams(f: BrowseFilters, page: number): Record<string, str
     // "Returning Series" status is too rarely set for Korean shows to use.
     ...(tv && f.airing ? { "air_date.gte": day(-14), "air_date.lte": day(14) } : {}),
     ...(f.rating === null ? {} : { "vote_average.gte": String(f.rating) }),
+    // A comma is TMDB's "and", a bar its "or": every chosen theme, by any of its keywords.
+    ...(themes.length === 0 ? {} : { with_keywords: themes.map((ids) => ids.join("|")).join(",") }),
   };
 }
 
@@ -61,7 +65,9 @@ export function browseParams(f: BrowseFilters, page: number): Record<string, str
 const MAX_PAGES = 500;
 
 export async function browse(f: BrowseFilters, page: number): Promise<SearchPage> {
-  const result = await listPage(`/discover/${browseType(f.kind)}`, browseParams(f, page), browseType(f.kind));
+  // A theme TMDB has no keyword for is left out, rather than emptying the list.
+  const themes = (await Promise.all(f.themes.map(themeKeywords))).filter((ids) => ids.length > 0);
+  const result = await listPage(`/discover/${browseType(f.kind)}`, browseParams(f, page, themes), browseType(f.kind));
   return { ...result, totalPages: Math.min(result.totalPages, MAX_PAGES) };
 }
 

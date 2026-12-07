@@ -1,5 +1,5 @@
 import { STATUSES, type Status } from "../../src/library/shared.ts";
-import { BROWSE_KINDS, BROWSE_SORTS, type BrowseFilters, type BrowseKind, type BrowseSort } from "../../src/discover/shared.ts";
+import { BROWSE_KINDS, BROWSE_SORTS, THEME_KEYS, type BrowseFilters, type BrowseKind, type BrowseSort, type ThemeKey } from "../../src/discover/shared.ts";
 import { createContext, createElement, useContext, useEffect, useState, type AnchorHTMLAttributes, type MouseEvent } from "react";
 
 const NAVIGATE = "medialogue:navigate";
@@ -115,6 +115,7 @@ export function filtersFrom(q: URLSearchParams): BrowseFilters {
   return {
     kind: (BROWSE_KINDS as readonly string[]).includes(kind ?? "") ? (kind as BrowseKind) : "kdrama",
     genres: (q.get("genres") ?? "").split(",").filter((g) => /^\d+$/.test(g)).map(Number).slice(0, 10),
+    themes: (q.get("themes") ?? "").split(",").filter((t): t is ThemeKey => (THEME_KEYS as string[]).includes(t)).slice(0, 3),
     from: yearOf(q.get("from")),
     to: yearOf(q.get("to")),
     airing: q.get("airing") === "1",
@@ -123,15 +124,16 @@ export function filtersFrom(q: URLSearchParams): BrowseFilters {
   };
 }
 
-/** The address of a browse, naming only what differs from the defaults. */
 /** Discover, as a whole or for one kind (its tab). */
 export const discoverPath = (kind: BrowseKind | null): string => (kind === null ? "/discover" : `/discover?kind=${kind}`);
 /** People's published reviews, of one kind or all. */
 export const reviewsFeedPath = (kind: BrowseKind | null): string => (kind === null ? "/discover/reviews" : `/discover/reviews?kind=${kind}`);
 
+/** The address of a browse, naming only what differs from the defaults. */
 export function browsePath(f: BrowseFilters): string {
   const q = new URLSearchParams({ kind: f.kind });
   if (f.genres.length > 0) q.set("genres", f.genres.join(","));
+  if (f.themes.length > 0) q.set("themes", f.themes.join(","));
   if (f.from !== null) q.set("from", String(f.from));
   if (f.to !== null) q.set("to", String(f.to));
   if (f.airing) q.set("airing", "1");
