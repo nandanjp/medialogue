@@ -145,8 +145,9 @@ work.
       several seasons can show any one season's in place of the whole show's, so a
       season with a cast all its own (Nirvana in Fire's second) isn't buried.
 - [x] **39 — What to review next,** under a short list of reviews.
-- [x] **40 — The library by status.** The kit's table, grouped by status as MyDramaList
-      lists one, with each title's poster; the board and posters views are gone.
+- [x] **40 — The library by status.** A table of the kit's for each status, as
+      MyDramaList lists a library, each with its own search, filter, sort and columns,
+      and each title's poster; the board and posters views are gone.
 
 ## Configuration
 
