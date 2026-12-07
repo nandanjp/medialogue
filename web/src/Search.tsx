@@ -37,6 +37,7 @@ import {
   SheetHeader,
   SheetTitle,
   Skeleton,
+  StickyBar,
   Text,
   ToggleGroup,
   ToggleGroupItem,
@@ -188,7 +189,7 @@ export function Search({ query, filters }: { query: string; filters: SearchFilte
         placeholder="Crash Landing on You, Frieren, Song Kang…"
       />
       {results !== null && results.items.length > 0 && (
-        <div className="sticky top-11 z-(--z-sticky) -mx-2 mt-4 bg-surface px-2 py-2">
+        <StickyBar top="top-11" className="-mx-2 mt-4 px-2 py-2">
           {phone ? (
             <div className="flex items-center gap-2">
               <FilterSheet filters={filters} labels={labels} onApply={set} />
@@ -207,7 +208,7 @@ export function Search({ query, filters }: { query: string; filters: SearchFilte
               }
             />
           )}
-        </div>
+        </StickyBar>
       )}
       <div className="mt-6 grid gap-12">
         {error !== null && results === null ? (
