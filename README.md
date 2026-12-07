@@ -107,6 +107,9 @@ work.
       score or date (over what was found: TMDB's search takes a name only; narrowed to a
       few, it fetches on by itself), and the people found apart, above them. Filters are a
       sheet on a phone.
+- [x] **27 — ⌘K finds as well as jumps.** Typing in the picker searches TMDB too: titles
+      with their poster, kind and year (and status, if in the library), and people. Enter
+      opens one; Add, or ⌘↵, plans to watch it and leaves the picker open for the next.
 
 ## Configuration
 

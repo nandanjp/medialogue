@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { BookOpen, Compass, House, LibraryBig, NotebookPen, Search as SearchIcon, Settings as SettingsIcon } from "lucide-react";
+import { useGlobalSearch } from "@/lib/global-search.ts";
 import { api, SignedOut, type Account } from "./api.ts";
 import { Browse } from "./Browse.tsx";
 import { CommunityReviews } from "./CommunityReviews.tsx";
@@ -85,6 +86,8 @@ export function App() {
   }, [path]);
 
   const confirm = useConfirm();
+  // ⌘K finds titles and people on TMDB too, with Add on titles not yet in the library.
+  const finder = useGlobalSearch(jumping);
   const jumpTo: SpotlightItem[] = useMemo(
     () => [
       { key: "/", label: "Home", icon: House, group: "Go to" },
@@ -198,11 +201,12 @@ export function App() {
         onOpenChange={setJumping}
         items={jumpTo}
         onPick={(item) => navigate(item.key)}
-        placeholder="Jump to a page, a title in your library or a review"
-        title="Jump to"
+        placeholder="Jump to a page, or find a show, film or person"
+        title="Jump to or find"
+        {...finder}
         empty={
           <span>
-            Nothing in your library or reviews by that name.{" "}
+            Nothing found by that name.{" "}
             <TextLink asChild>
               <Link href="/search" onClick={() => setJumping(false)}>
                 Search TMDB
