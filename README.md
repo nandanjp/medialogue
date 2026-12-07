@@ -128,6 +128,8 @@ work.
       then Discover's airing lists. Vertical lists throughout.
 - [x] **32 — A long Watching list in the sidebar.** The five shows touched last, the count
       beside the heading, the rest a press away (remembered), and past 25, the library.
+- [x] **33 — Sign-in on the kit's panel.** The kit's SignInPanel, with Google's own mark
+      and the reason a sign-in came back empty, in place of a hand-made button.
 
 ## Configuration
 
