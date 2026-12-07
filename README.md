@@ -144,6 +144,9 @@ work.
 - [x] **38 — Each season's own cast.** A season page lists its own cast, and a show of
       several seasons can show any one season's in place of the whole show's, so a
       season with a cast all its own (Nirvana in Fire's second) isn't buried.
+- [x] **39 — What to review next,** under a short list of reviews.
+- [x] **40 — The library by status.** The kit's table, grouped by status as MyDramaList
+      lists one, with each title's poster; the board and posters views are gone.
 
 ## Configuration
 

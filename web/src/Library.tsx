@@ -13,9 +13,10 @@ import { newView, type Property, type Row, type View } from "@kujoforall/paper-u
 import { errorMessage, formatCount } from "@/lib/format.ts";
 import { Failed } from "@/components/states.tsx";
 
-/* The library as the kit's database (ADR-0017): a table, a board by status and
-   posters, each with its own filter and sort, arranged by the reader and kept in
-   this browser. Everything about a title is TMDB's or the server's, so every
+/* The library as the kit's database (ADR-0017): one table, grouped by status as
+   MyDramaList lists one, each row with its poster; its filter, sort and columns
+   arranged by the reader and kept in this browser (a new key: the old board and
+   posters views are gone). Everything about a title is TMDB's or the server's, so every
    property is read-only but the status; changing that, in a cell or by dragging a
    card to another column, saves it. A row opens the title's page, where progress
    is kept. */
@@ -23,6 +24,7 @@ import { Failed } from "@/components/states.tsx";
 const LABELS = Object.keys(LABEL_COLOURS).concat("Series");
 
 const PROPERTIES: Property[] = [
+  { id: "poster", name: "Poster", type: "image", readOnly: true },
   { id: "title", name: "Title", type: "title", readOnly: true },
   { id: "status", name: "Status", type: "select", required: true, options: STATUSES.map((s) => ({ id: s, name: STATUS_LABELS[s], color: STATUS_COLOR[s] })) },
   { id: "kind", name: "Kind", type: "select", readOnly: true, options: LABELS.map((l) => ({ id: l, name: l, color: LABEL_COLOURS[l] ?? "gray" })) },
@@ -46,6 +48,7 @@ const toRow = (e: LibraryEntry): Row => ({
   id: keyOf(e),
   cover: e.title.posterPath === null ? null : tmdbImage(e.title.posterPath, "w342"),
   values: {
+    poster: e.title.posterPath === null ? null : tmdbImage(e.title.posterPath, "w185"),
     title: e.title.name,
     status: e.status,
     kind: labelFor(e.title),
@@ -60,13 +63,14 @@ const toRow = (e: LibraryEntry): Row => ({
 const DEFAULT_VIEWS = (): View[] => [
   {
     ...newView("table", PROPERTIES, "table", "All"),
+    // A list for each status, as MyDramaList keeps one, the latest touched first in each.
+    groupBy: "status",
     sort: [{ property: "updated", direction: "desc" }],
+    // Status stays a column though the groups say it: its cell is where it is changed.
     hidden: ["started", "finished"],
-    // The name wants the room; a status, a kind and a year are short.
-    widths: { title: 340, status: 140, kind: 130, progress: 170, year: 90, updated: 130 },
+    // The poster is a thumbnail; the name wants the room; a status, a kind and a year are short.
+    widths: { poster: 92, title: 320, status: 140, kind: 130, progress: 190, year: 90, updated: 130 },
   },
-  { ...newView("board", PROPERTIES, "board", "By status"), groupBy: "status", hidden: ["started", "finished", "updated", "year", "status"] },
-  { ...newView("gallery", PROPERTIES, "posters", "Posters"), coverRatio: "portrait", hidden: ["started", "finished", "updated", "progress", "year", "status"] },
 ];
 
 /** A link to the library for some statuses (the sidebar's Watching) shows them, in every view, until the filter is changed. */
@@ -77,7 +81,7 @@ export function Library({ statuses }: { statuses: Status[] }) {
   useCrumbs([{ label: "Library" }]);
   const toast = useToast();
   const { data: entries, error, reload, setData: setEntries } = useResource((signal) => api.library(undefined, signal), []);
-  const [saved, setSaved] = useSavedViews("medialogue-library-views", DEFAULT_VIEWS);
+  const [saved, setSaved] = useSavedViews("medialogue-library-views-v2", DEFAULT_VIEWS);
   const views = useMemo(() => withStatuses(saved, statuses), [saved, statuses]);
 
   const rows = useMemo(() => (entries ?? []).map(toRow), [entries]);
@@ -109,7 +113,7 @@ export function Library({ statuses }: { statuses: Status[] }) {
   if (error !== null && entries === undefined) return <Failed title="Your library could not be loaded" error={error} retry={reload} />;
   return (
     <Page>
-      <PageHeader title="Library" lead={entries === undefined ? undefined : `${formatCount(entries.length, "title")}: a table, a board by status, or posters.`} />
+      <PageHeader title="Library" lead={entries === undefined ? undefined : `${formatCount(entries.length, "title")}, a list for each status.`} />
       {entries !== undefined && entries.length === 0 ? (
         <EmptyState
           icon={LibraryBig}
