@@ -117,7 +117,8 @@ function Hero({ title }: { title: TitleDetail }) {
       {/* Dark at the foot (and from a tablet, the left), where the words are. */}
       <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/60 to-black/15 @3xl:bg-gradient-to-r @3xl:from-black/90 @3xl:via-black/60 @3xl:to-black/5" />
       <div className="relative flex flex-col gap-5 p-5 pt-28 sm:p-8 sm:pt-36 @3xl:flex-row @3xl:items-end @3xl:gap-8 @3xl:pt-32">
-        <Poster path={title.posterPath} alt="" size="w342" className="w-28 shrink-0 shadow-popover @3xl:w-44" />
+        {/* Large, and edged in light: on a darkened still its own dark edges otherwise melt into the picture. */}
+        <Poster path={title.posterPath} alt="" size="w500" className="w-36 shrink-0 ring-1 ring-white/20 shadow-popover @3xl:w-56" />
         <div className="grid min-w-0 gap-2.5">
           <h1 className="text-display text-on-media-ink [text-wrap:balance]">{title.name}</h1>
           {title.originalName !== title.name && (

@@ -1,9 +1,19 @@
 @import "tailwindcss";
 @import "@kujoforall/paper-ui/styles.css";
 
-/* Everything else is the kit's. Below is only this app's own motion: a view rising in. */
+/* Everything else is the kit's. Below: this app's own motion (a view rising in), and
+   its small text a step larger than the kit's. The kit is set for Notion's density
+   (14px and 12px); here those carry most of what is read (a title's facts, a cast's
+   parts, a list's details) over pictures and on phones, and read too small. */
 @theme {
     --animate-rise-in: rise-in 220ms var(--ease-out-notion);
+
+    --text-sm: 0.9375rem;
+    --text-sm--line-height: 1.5;
+    --text-caption: 0.8125rem;
+    --text-caption--line-height: 1.45;
+    --text-micro: 0.75rem;
+    --text-micro--line-height: 1.35;
 }
 
 @keyframes rise-in {

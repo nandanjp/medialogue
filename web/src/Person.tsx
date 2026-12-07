@@ -56,7 +56,7 @@ export function Person({ id }: { id: number }) {
           {backdrop !== null && <Image src={tmdbImage(backdrop, "w1280")} alt="" className="absolute inset-0 h-full w-full rounded-none [&_img]:h-full [&_img]:object-cover" />}
           <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/60 to-black/15 @3xl:bg-gradient-to-r @3xl:from-black/90 @3xl:via-black/60 @3xl:to-black/5" />
           <div className="relative flex flex-col gap-5 p-5 pt-24 sm:p-8 sm:pt-32 @3xl:flex-row @3xl:items-end @3xl:gap-8 @3xl:pt-28">
-            <span className="aspect-[2/3] w-28 shrink-0 overflow-hidden rounded-overlay bg-tint-active shadow-popover @3xl:w-40">
+            <span className="aspect-[2/3] w-36 shrink-0 overflow-hidden rounded-overlay bg-tint-active ring-1 ring-white/20 shadow-popover @3xl:w-52">
               {person.profilePath === null ? (
                 <span className="grid size-full place-items-center text-on-media-ink/60">
                   <User className="size-10" aria-hidden />
