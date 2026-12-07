@@ -68,7 +68,7 @@ export function LibraryPanel({ title }: { title: TitleDetail }) {
   const isShow = title.kind === "tv";
   const tracksEpisodes = isShow && entry !== null && entry.status !== "planned" && entry.status !== "completed";
   const next = nextEpisode(title.seasons, entry?.progress ?? null);
-  const offerNext = isShow && next !== null && (entry === null || tracksEpisodes || entry.status === "planned");
+  const offerNext = isShow && next !== null && (entry === null || entry.status === "planned");
 
   return (
     <PropertyList aria-label="In your library">
@@ -113,30 +113,22 @@ export function LibraryPanel({ title }: { title: TitleDetail }) {
 
       {(tracksEpisodes || offerNext) && (
         <Property icon={TrendingUp} label="Progress">
-          {/* Where you are on one line, what to do about it on the next, each with room to press. */}
-          <div className="grid w-full gap-3 py-1">
-            {tracksEpisodes && entry !== null && (
-              // On a narrow screen the words drop under the bar rather than break mid-count ("0 of" / "104").
-              <span className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1.5 text-sm">
-                <ProgressBar size="sm" value={entry.watchedEpisodes} max={entry.totalEpisodes} label="Episodes watched" className="w-28" />
-                <span className="whitespace-nowrap tabular-nums text-ink-secondary">
-                  {entry.progress === null ? "Not started" : formatProgress(entry.progress)} · {next === null && title.airing ? "caught up, " : ""}
-                  {entry.watchedEpisodes} of {entry.totalEpisodes}
-                </span>
+          {tracksEpisodes && entry !== null ? (
+            // The stepper is where you are and how to move on (+ is the next episode), so nothing else repeats it.
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+              <EpisodeStepper title={title} current={entry.progress} onSave={(progress) => run(() => api.setEntry(title.kind, title.externalId, entry.status, progress))} />
+              <span className="flex items-center gap-2 whitespace-nowrap tabular-nums text-ink-secondary">
+                <ProgressBar size="sm" value={entry.watchedEpisodes} max={entry.totalEpisodes} label="Episodes watched" className="w-20" />
+                {Math.round((entry.watchedEpisodes / Math.max(entry.totalEpisodes, 1)) * 100)}%{next === null && title.airing ? " · caught up" : ""}
               </span>
-            )}
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-              {offerNext && (
-                <Button size="sm" loading={busy} onClick={() => run(() => api.watchedNext(title.kind, title.externalId))}>
-                  <SkipForward />
-                  Watched {formatProgress(next!)}
-                </Button>
-              )}
-              {tracksEpisodes && entry !== null && (
-                <EpisodeStepper title={title} current={entry.progress} onSave={(progress) => run(() => api.setEntry(title.kind, title.externalId, entry.status, progress))} />
-              )}
-            </div>
-          </div>
+            </span>
+          ) : (
+            // Not started yet: one press starts it at the first episode.
+            <Button size="sm" loading={busy} onClick={() => run(() => api.watchedNext(title.kind, title.externalId))}>
+              <SkipForward />
+              Watched {formatProgress(next!)}
+            </Button>
+          )}
         </Property>
       )}
 
@@ -206,8 +198,8 @@ function EpisodeStepper({ title, current, onSave }: { title: TitleDetail; curren
         value={episode}
         min={0}
         max={max}
-        // Room for three digits between the steppers, which are larger on a touch screen.
-        className="w-36"
+        // Room for three digits between the steppers, which the kit makes larger on a touch screen.
+        className="w-28 [@media(pointer:coarse)]:w-[8.5rem]"
         onChange={(e) => {
           setEpisode(e);
           save(season, e);
