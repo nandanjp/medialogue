@@ -58,6 +58,7 @@ export function TitleList({
   items,
   numbered = true,
   from = 1,
+  leads = true,
   marker,
   inLibrary,
   onAdd,
@@ -71,32 +72,35 @@ export function TitleList({
   /** Undefined while loading: the list's own shape stands in. */
   items: SearchResult[] | undefined;
   numbered?: boolean;
-  /** The lead's rank, when the list goes on from a title shown above it (the page's featured one): 2. */
+  /** The first rank shown, when the list goes on from a title shown above it (the page's featured one): 2. */
   from?: number;
+  /** Draw the first title large. Off beside the featured title, which is this list's lead already. */
+  leads?: boolean;
   marker?: (item: SearchResult) => ReactNode;
   inLibrary: (kind: CatalogKind, id: number) => boolean;
   onAdd: (kind: CatalogKind, id: number) => Promise<void>;
 }) {
-  const [lead, ...rest] = items ?? [];
+  const [lead, ...after] = items ?? [];
+  const rest = leads ? after : (items ?? []);
   return (
     <Section title={title} description={subtitle} icon={<IconTile icon={icon} color={color} />} aside={action}>
       {items === undefined ? (
         <div className="grid gap-2">
           <Loading label={`Loading ${title}`}>
-            <Skeleton className="aspect-video rounded-surface" />
+            {leads && <Skeleton className="aspect-video rounded-surface" />}
           </Loading>
-          <RankedListSkeleton count={4} imageShape="wide" />
+          <RankedListSkeleton count={leads ? 4 : 7} imageShape="wide" />
         </div>
       ) : lead === undefined ? null : (
         <>
-          <Lead item={lead} badge={marker?.(lead) ?? (numbered ? `#${from}` : undefined)} owned={inLibrary(lead.kind, lead.externalId)} onAdd={() => onAdd(lead.kind, lead.externalId)} />
+          {leads && <Lead item={lead} badge={marker?.(lead) ?? (numbered ? `#${from}` : undefined)} owned={inLibrary(lead.kind, lead.externalId)} onAdd={() => onAdd(lead.kind, lead.externalId)} />}
           <RankedList
             label={title}
             numbered={numbered}
-            start={from + 1}
+            start={leads ? from + 1 : from}
             imageShape="wide"
             link={Link}
-            className="mt-3"
+            className={leads ? "mt-3" : undefined}
             items={rest.map((item) => ({
               key: `${item.kind}:${item.externalId}`,
               href: titlePath(item.kind, item.externalId),

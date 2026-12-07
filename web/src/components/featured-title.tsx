@@ -25,9 +25,10 @@ export function FeaturedTitle({
   const owned = inLibrary(item.kind, item.externalId);
   const picture = item.backdropPath ?? item.posterPath;
   return (
-    <section aria-label={`Featured: ${item.name}`} className="relative isolate animate-rise-in overflow-hidden rounded-overlay bg-tint-hover shadow-edge">
+    // From a laptop's width it stands beside a list, as tall as the list is: the picture fills it instead of keeping 21:9.
+    <section aria-label={`Featured: ${item.name}`} className="relative isolate animate-rise-in overflow-hidden rounded-overlay bg-tint-hover shadow-edge @5xl:h-full @5xl:min-h-[26rem]">
       {picture !== null && (
-        <Image src={tmdbImage(picture, "w1280")} alt="" aspect={16 / 9} className="max-h-[26rem] min-h-72 w-full rounded-none sm:aspect-[21/9]" />
+        <Image src={tmdbImage(picture, "w1280")} alt="" aspect={16 / 9} className="max-h-[26rem] min-h-72 w-full rounded-none sm:aspect-[21/9] @5xl:absolute @5xl:inset-0 @5xl:h-full @5xl:max-h-none [&_img]:object-cover" />
       )}
       {/* Dark at the foot, where the words are, clear at the top, where the picture is. */}
       <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent" />

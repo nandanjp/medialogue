@@ -43,6 +43,8 @@ import { useResource } from "@kujoforall/paper-ui/hooks/use-resource";
 /** Titles a list shows: enough to be worth reading, short enough to see several lists. */
 const TASTE = 8;
 const RECENT_REVIEWS = 3;
+/** Titles in the list beside the featured one: few enough that the band stays wide, not tall, on a laptop's narrower column. */
+const BESIDE = 6;
 
 type Type = "all" | "dramas" | "anime" | "films";
 const TYPES: ChoiceTile<Type>[] = [
@@ -96,8 +98,13 @@ const seeAll = (href: string) => (
   </TextLink>
 );
 
-/** Lists side by side: two from a tablet, three on a wide screen. With no card around each, the space between them is what parts them. */
-const LISTS = "grid gap-x-10 gap-y-12 @3xl:grid-cols-2 @6xl:grid-cols-3";
+/* With no card around each list, the space between them is what parts them. */
+/** Two lists side by side from a tablet (your library's). */
+const PAIR = "grid gap-x-10 gap-y-12 @3xl:grid-cols-2";
+/** Three lists side by side from a laptop; stacked below that, as three across a tablet are too narrow for a lead. */
+const TRIO = "grid gap-x-10 gap-y-12 @5xl:grid-cols-3";
+/** The featured title with its own list beside it, from a laptop: two thirds and one. */
+const BAND = "grid gap-x-10 gap-y-12 @5xl:grid-cols-[minmax(0,2fr)_minmax(20rem,1fr)]";
 
 export function Discover({ kind, myHandle }: { kind: BrowseKind | null; myHandle: string | null }) {
   useCrumbs(kind === null ? [{ label: "Discover" }] : [{ label: "Discover", href: "/discover" }, { label: BROWSE_KIND_LABELS[kind] }]);
@@ -215,12 +222,31 @@ function Everything({ myHandle }: { myHandle: string | null }) {
       />
     );
 
-  const lead = rows?.[0];
+  const shared = rows ?? ALL_ROWS.map((key) => ({ key, title: "", subtitle: "", items: undefined as SearchResult[] | undefined }));
+  const [first, ...others] = shared;
+  const sharedList = (row: (typeof shared)[number], leadsTheBand = false) => (
+    <TitleList
+      key={row.key}
+      title={row.title}
+      subtitle={row.subtitle}
+      {...ROW_LOOK[row.key]}
+      // The first list's #1 is the featured title; beside it, the list goes on from #2, as rows only.
+      items={leadsTheBand ? row.items?.slice(1, BESIDE + 1) : row.items?.slice(0, TASTE)}
+      from={leadsTheBand ? 2 : 1}
+      leads={!leadsTheBand}
+      action={seeAll(browsePath(SEE_ALL[row.key]))}
+      inLibrary={library.has}
+      onAdd={library.add}
+    />
+  );
   return (
     <div className="grid gap-14">
-      {lead === undefined ? <FeaturedTitleSkeleton /> : lead.items[0] !== undefined && <FeaturedTitle item={lead.items[0]} eyebrow={`#1 · ${lead.title}`} inLibrary={library.has} onAdd={library.add} />}
+      <div className={BAND}>
+        {first?.items === undefined ? <FeaturedTitleSkeleton /> : first.items[0] !== undefined && <FeaturedTitle item={first.items[0]} eyebrow={`#1 · ${first.title}`} inLibrary={library.has} onAdd={library.add} />}
+        {first !== undefined && sharedList(first, true)}
+      </div>
       {forYou !== undefined && forYou.length > 0 && (
-        <div className={LISTS}>
+        <div className={PAIR}>
           {forYou.map((row) => (
             <TitleList
               key={`${row.because.kind}:${row.because.externalId}`}
@@ -229,29 +255,16 @@ function Everything({ myHandle }: { myHandle: string | null }) {
               icon={Sparkles}
               color="purple"
               items={row.items.slice(0, TASTE)}
+              // Recommendations have no order, so no #1 to draw large: rows only.
               numbered={false}
+              leads={false}
               inLibrary={library.has}
               onAdd={library.add}
             />
           ))}
         </div>
       )}
-      <div className={LISTS}>
-        {(rows ?? ALL_ROWS.map((key) => ({ key, title: "", subtitle: "", items: undefined as SearchResult[] | undefined }))).map((row, i) => (
-          <TitleList
-            key={row.key}
-            title={row.title}
-            subtitle={row.subtitle}
-            {...ROW_LOOK[row.key]}
-            // The first list's #1 is the featured title above; the list goes on from #2.
-            items={i === 0 ? row.items?.slice(1, TASTE + 1) : row.items?.slice(0, TASTE)}
-            from={i === 0 ? 2 : 1}
-            action={seeAll(browsePath(SEE_ALL[row.key]))}
-            inLibrary={library.has}
-            onAdd={library.add}
-          />
-        ))}
-      </div>
+      <div className={TRIO}>{others.map((row) => sharedList(row))}</div>
       <RecentReviews kind={null} myHandle={myHandle} />
     </div>
   );
@@ -317,9 +330,11 @@ function OneKind({ kind, myHandle }: { kind: BrowseKind; myHandle: string | null
   const lead = first.data?.[0];
   return (
     <div className="grid gap-14">
-      {first.data === undefined ? <FeaturedTitleSkeleton /> : lead !== undefined && <FeaturedTitle item={lead} eyebrow={`#1 · ${slices[0]!.title}`} inLibrary={library.has} onAdd={library.add} />}
-      <div className={LISTS}>
+      <div className={BAND}>
+        {first.data === undefined ? <FeaturedTitleSkeleton /> : lead !== undefined && <FeaturedTitle item={lead} eyebrow={`#1 · ${slices[0]!.title}`} inLibrary={library.has} onAdd={library.add} />}
         <SliceList {...slices[0]!} loaded={first} afterFeatured />
+      </div>
+      <div className={TRIO}>
         {slices.slice(1).map((s) => (
           <Slice key={s.title} {...s} />
         ))}
@@ -353,8 +368,10 @@ function SliceList({ title, subtitle, filters: f, look, coming = false, loaded, 
       title={title}
       subtitle={subtitle}
       {...look}
-      items={data?.slice(afterFeatured ? 1 : 0, (afterFeatured ? 1 : 0) + TASTE)}
+      items={afterFeatured ? data?.slice(1, BESIDE + 1) : data?.slice(0, TASTE)}
       from={afterFeatured ? 2 : 1}
+      // Beside the featured title, which is its lead already, it is rows only.
+      leads={!afterFeatured}
       action={seeAll(browsePath(f))}
       // Coming soon is ordered by date, so the date stands where the number would.
       marker={coming ? (item) => <CalendarDay date={item.firstAired} /> : undefined}
