@@ -46,6 +46,21 @@ export function LibraryPeek({ entry, onClose, onChanged }: { entry: LibraryEntry
   );
 }
 
+function Tags({ entry, className }: { entry: LibraryEntry; className: string }) {
+  const run = runOf(entry);
+  return (
+    <div className={`flex flex-wrap gap-1.5 ${className}`}>
+      <TitleLabel title={entry.title} />
+      <Badge color={run.color}>{run.name}</Badge>
+      {entry.title.genres.map((g) => (
+        <Badge key={g} color={genreColor(g)}>
+          {g}
+        </Badge>
+      ))}
+    </div>
+  );
+}
+
 function PeekBody({ entry, onChanged }: { entry: LibraryEntry; onChanged: () => void }) {
   const toast = useToast();
   const { kind, externalId, name } = entry.title;
@@ -54,7 +69,6 @@ function PeekBody({ entry, onChanged }: { entry: LibraryEntry; onChanged: () => 
   // The cast comes apart from the title, as on its page; a failure only leaves it out.
   const { data: extras, error: noExtras } = useResource((signal) => api.titleExtras(kind, externalId, signal), [kind, externalId]);
   const [rating, setRating] = useState(entry.review?.rating ?? null);
-  const run = runOf(entry);
   const facts = [yearOf(entry.title.releasedOn), kind === "tv" && entry.totalEpisodes > 0 && formatCount(entry.totalEpisodes, "episode"), lengthText(entry)].filter(Boolean);
 
   const rate = (next: number | null) => {
@@ -68,26 +82,31 @@ function PeekBody({ entry, onChanged }: { entry: LibraryEntry; onChanged: () => 
 
   return (
     <>
-      <SheetHeader>
-        <div className="flex gap-5 pr-8">
-          <Poster path={entry.title.posterPath} alt="" size="w342" className="w-32 shrink-0 sm:w-36" />
-          <div className="grid min-w-0 content-start gap-3">
+      <SheetHeader className="grid gap-4 pr-8">
+        <div className="flex gap-4 sm:gap-5">
+          {/* At the top, not stretched to the height of the words beside it. */}
+          <Poster path={entry.title.posterPath} alt="" size="w342" className="w-24 shrink-0 self-start sm:w-36" />
+          <div className="grid min-w-0 content-start gap-2 sm:gap-3">
             <div className="grid gap-1">
-              <SheetTitle className="text-2xl leading-tight font-semibold text-balance">{name}</SheetTitle>
-              {detail !== undefined && detail.originalName !== name && <SheetDescription className="text-base">{detail.originalName}</SheetDescription>}
+              <SheetTitle className="text-xl leading-tight font-semibold text-balance sm:text-2xl">{name}</SheetTitle>
+              {detail !== undefined && detail.originalName !== name && <SheetDescription className="text-sm sm:text-base">{detail.originalName}</SheetDescription>}
             </div>
-            {facts.length > 0 && <p className="text-base text-ink-secondary tabular-nums">{facts.join(" · ")}</p>}
-            <div className="flex flex-wrap gap-1.5">
-              <TitleLabel title={entry.title} />
-              <Badge color={run.color}>{run.name}</Badge>
-              {entry.title.genres.map((g) => (
-                <Badge key={g} color={genreColor(g)}>
-                  {g}
-                </Badge>
-              ))}
-            </div>
+            {/* Each fact kept whole, so a narrow screen breaks between them, not inside one. */}
+            {facts.length > 0 && (
+              <p className="flex flex-wrap gap-x-1.5 text-sm text-ink-secondary tabular-nums sm:text-base">
+                {facts.map((f, i) => (
+                  <span key={i} className="whitespace-nowrap">
+                    {i > 0 && "· "}
+                    {f}
+                  </span>
+                ))}
+              </p>
+            )}
+            <Tags entry={entry} className="max-sm:hidden" />
           </div>
         </div>
+        {/* On a phone the tags take the sheet's width under the poster, not a narrow column beside it. */}
+        <Tags entry={entry} className="sm:hidden" />
       </SheetHeader>
       <SheetBody className="@container grid content-start gap-8">
         {detail === undefined ? (

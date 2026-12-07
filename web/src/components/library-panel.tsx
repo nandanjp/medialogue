@@ -206,7 +206,8 @@ function EpisodeStepper({ title, current, onSave }: { title: TitleDetail; curren
         value={episode}
         min={0}
         max={max}
-        className="w-28"
+        // Room for three digits between the steppers, which are larger on a touch screen.
+        className="w-36"
         onChange={(e) => {
           setEpisode(e);
           save(season, e);
