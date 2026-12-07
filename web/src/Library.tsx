@@ -1,11 +1,14 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { LibraryBig } from "lucide-react";
 import { api } from "./api.ts";
-import { libraryPath, Link, navigate, titlePath, useCrumbs } from "./routing.ts";
+import { libraryPath, Link, navigate, useCrumbs } from "./routing.ts";
 import { STATUSES, STATUS_LABELS, formatProgress, type LibraryEntry, type Status } from "../../src/library/shared.ts";
 import { labelFor, tmdbImage } from "../../src/catalog/shared.ts";
 import { STATUS_COLOR } from "@/components/status-badge.tsx";
 import { LABEL_COLOURS } from "@/components/title-label.tsx";
+import { LibraryPeek } from "@/components/library-peek.tsx";
+import { LIBRARY_CHANGED } from "@/lib/library-events.ts";
+import { genreColor, RATINGS, RUNS, runOf } from "@/lib/library-facts.ts";
 import { useSavedViews } from "@/lib/saved-views.ts";
 import { Button, Database, EmptyState, Page, PageHeader, useToast } from "@kujoforall/paper-ui";
 import { useResource } from "@kujoforall/paper-ui/hooks/use-resource";
@@ -13,35 +16,40 @@ import { newView, type Property, type Row, type View } from "@kujoforall/paper-u
 import { errorMessage, formatCount } from "@/lib/format.ts";
 import { Failed } from "@/components/states.tsx";
 
-/* The library as the kit's database (ADR-0017): one table, grouped by status as
-   MyDramaList lists one, each row with its poster; its filter, sort and columns
-   arranged by the reader and kept in this browser (a new key: the old board and
-   posters views are gone). Everything about a title is TMDB's or the server's, so every
-   property is read-only but the status; changing that, in a cell or by dragging a
-   card to another column, saves it. A row opens the title's page, where progress
-   is kept. */
+/* The library as the kit's database (ADR-0017): a table for each status, as
+   MyDramaList lists a library, each row with its poster; its filter, sort and columns
+   arranged by the reader and kept in this browser. Every property is TMDB's or the
+   server's, so all are read-only but the status. A row opens a peek beside the list,
+   where status, episode and rating are changed without leaving it. */
 
 const LABELS = Object.keys(LABEL_COLOURS).concat("Series");
 
-const PROPERTIES: Property[] = [
-  { id: "poster", name: "Poster", type: "image", readOnly: true },
-  { id: "title", name: "Title", type: "title", readOnly: true },
-  { id: "status", name: "Status", type: "select", required: true, options: STATUSES.map((s) => ({ id: s, name: STATUS_LABELS[s], color: STATUS_COLOR[s] })) },
-  { id: "kind", name: "Kind", type: "select", readOnly: true, options: LABELS.map((l) => ({ id: l, name: l, color: LABEL_COLOURS[l] ?? "gray" })) },
-  { id: "progress", name: "Progress", type: "text", readOnly: true },
-  { id: "year", name: "Year", type: "text", readOnly: true },
-  { id: "started", name: "Started", type: "date", readOnly: true },
-  { id: "finished", name: "Finished", type: "date", readOnly: true },
-  { id: "updated", name: "Updated", type: "date", readOnly: true },
-];
+/** The genres in the library, each a coloured option, in alphabetical order. */
+function properties(genres: string[]): Property[] {
+  return [
+    { id: "poster", name: "Poster", type: "image", readOnly: true },
+    { id: "title", name: "Title", type: "title", readOnly: true },
+    { id: "status", name: "Status", type: "select", required: true, options: STATUSES.map((s) => ({ id: s, name: STATUS_LABELS[s], color: STATUS_COLOR[s] })) },
+    { id: "progress", name: "Progress", type: "text", readOnly: true },
+    { id: "rating", name: "Rating", type: "select", readOnly: true, options: RATINGS },
+    { id: "kind", name: "Kind", type: "select", readOnly: true, options: LABELS.map((l) => ({ id: l, name: l, color: LABEL_COLOURS[l] ?? "gray" })) },
+    { id: "genres", name: "Genres", type: "multiSelect", readOnly: true, options: genres.map((g) => ({ id: g, name: g, color: genreColor(g) })) },
+    { id: "run", name: "Airing", type: "select", readOnly: true, options: RUNS },
+    { id: "episodes", name: "Episodes", type: "number", readOnly: true },
+    { id: "year", name: "Year", type: "text", readOnly: true },
+    { id: "started", name: "Started", type: "date", readOnly: true },
+    { id: "finished", name: "Finished", type: "date", readOnly: true },
+    { id: "updated", name: "Updated", type: "date", readOnly: true },
+  ];
+}
 
 const keyOf = (e: LibraryEntry) => `${e.title.kind}:${e.title.externalId}`;
 
-/** How far along, in words: a film is watched or not; a show is where you are of how many. */
+/** How far along: where you are, how many of how many, and the share done. Blank for a film, which is watched or not. */
 function progressText(e: LibraryEntry): string {
-  if (e.title.kind === "movie") return e.status === "completed" ? "Watched" : "Film";
-  if (e.progress === null) return e.totalEpisodes > 0 ? `${e.totalEpisodes} episodes` : "";
-  return `${formatProgress(e.progress)} · ${e.watchedEpisodes} of ${e.totalEpisodes}`;
+  if (e.title.kind === "movie" || e.totalEpisodes === 0) return "";
+  const share = `${Math.round((e.watchedEpisodes / e.totalEpisodes) * 100)}%`;
+  return `${e.progress === null ? "Not started" : formatProgress(e.progress)} · ${e.watchedEpisodes}/${e.totalEpisodes} · ${share}`;
 }
 
 const toRow = (e: LibraryEntry): Row => ({
@@ -51,8 +59,12 @@ const toRow = (e: LibraryEntry): Row => ({
     poster: e.title.posterPath === null ? null : tmdbImage(e.title.posterPath, "w185"),
     title: e.title.name,
     status: e.status,
-    kind: labelFor(e.title),
     progress: progressText(e),
+    rating: e.review === null || e.review.rating === null ? null : String(e.review.rating),
+    kind: labelFor(e.title),
+    genres: e.title.genres,
+    run: runOf(e).id,
+    episodes: e.title.kind === "tv" && e.totalEpisodes > 0 ? e.totalEpisodes : null,
     year: e.title.releasedOn?.slice(0, 4) ?? null,
     started: e.startedAt?.slice(0, 10) ?? null,
     finished: e.finishedAt?.slice(0, 10) ?? null,
@@ -60,17 +72,25 @@ const toRow = (e: LibraryEntry): Row => ({
   },
 });
 
-/* A table for each status, as MyDramaList lists a library: each its own database,
-   with its own search, filter, sort and columns, kept per status in this browser. */
-const DEFAULT_VIEWS = (): View[] => [
+/* What each list is read for, shown first; the rest a press of the columns menu
+   away. The status is the list's heading, so its column starts hidden: a title is
+   moved from the peek. Each set comes to under 940px, so on a laptop the table fits
+   its page without scrolling sideways. */
+const SHOWN: Record<Status, Record<string, number>> = {
+  watching: { poster: 88, title: 220, progress: 200, run: 100, genres: 210, kind: 110 },
+  planned: { poster: 88, title: 220, genres: 210, kind: 110, run: 100, episodes: 100, year: 80 },
+  completed: { poster: 88, title: 220, rating: 90, genres: 210, kind: 110, finished: 120 },
+  on_hold: { poster: 88, title: 220, progress: 200, genres: 210, kind: 110, updated: 110 },
+  dropped: { poster: 88, title: 220, progress: 200, genres: 210, kind: 110, updated: 110 },
+};
+
+const defaultViews = (status: Status, props: Property[]) => (): View[] => [
   {
-    ...newView("table", PROPERTIES, "table", "All"),
-    sort: [{ property: "updated", direction: "desc" }],
-    // The table says the status; the cell stays, where a title is moved to another.
-    hidden: ["started", "finished"],
-    // The poster a thumbnail; the name wants the room; a status, a kind and a year are short.
-    // Together under 940px, so on a laptop the table fits its page without scrolling sideways; the title takes any room left.
-    widths: { poster: 88, title: 240, status: 130, kind: 120, progress: 160, year: 80, updated: 120 },
+    ...newView("table", props, "table", "All"),
+    sort: [{ property: status === "completed" ? "finished" : "updated", direction: "desc" }],
+    order: Object.keys(SHOWN[status]),
+    hidden: props.map((p) => p.id).filter((id) => !(id in SHOWN[status])),
+    widths: SHOWN[status],
   },
 ];
 
@@ -79,6 +99,13 @@ export function Library({ statuses }: { statuses: Status[] }) {
   const toast = useToast();
   const { data: entries, error, reload, setData: setEntries } = useResource((signal) => api.library(undefined, signal), []);
   const rows = useMemo(() => (entries ?? []).map(toRow), [entries]);
+  const props = useMemo(() => properties([...new Set((entries ?? []).flatMap((e) => e.title.genres))].sort()), [entries]);
+  // A change made in the peek (or anywhere else) shows in the rows.
+  useEffect(() => {
+    window.addEventListener(LIBRARY_CHANGED, reload);
+    return () => window.removeEventListener(LIBRARY_CHANGED, reload);
+  }, [reload]);
+  const [peek, setPeek] = useState<string | null>(null);
 
   /** The one edit a row takes: its status. Shown at once (the row moves to its new table), saved, and replaced by what the server keeps. */
   const onRowsChange = (next: Row[]) => {
@@ -97,9 +124,12 @@ export function Library({ statuses }: { statuses: Status[] }) {
       );
     }
   };
+  // Removed from the peek, the title stays open there, to be added back if that was a slip.
+  const [opened, setOpened] = useState<LibraryEntry | null>(null);
+  const peeked = peek === null ? null : (entries?.find((e) => keyOf(e) === peek) ?? opened);
   const open = (row: Row) => {
-    const entry = entries?.find((e) => keyOf(e) === row.id);
-    if (entry) navigate(titlePath(entry.title.kind, entry.title.externalId));
+    setOpened(entries?.find((e) => keyOf(e) === row.id) ?? null);
+    setPeek(row.id);
   };
 
   if (error !== null && entries === undefined) return <Failed title="Your library could not be loaded" error={error} retry={reload} />;
@@ -141,10 +171,11 @@ export function Library({ statuses }: { statuses: Status[] }) {
           <div className="grid gap-14">
             {shown.map((s) => (
               <section key={s} id={`list-${s}`} className="scroll-mt-16">
-                <StatusTable status={s} loading={entries === undefined} rows={rows.filter((r) => r.values.status === s)} onRowsChange={onRowsChange} onOpenRow={open} />
+                <StatusTable status={s} loading={entries === undefined} properties={props} rows={rows.filter((r) => r.values.status === s)} onRowsChange={onRowsChange} onOpenRow={open} />
               </section>
             ))}
           </div>
+          <LibraryPeek entry={peeked} onClose={() => setPeek(null)} onChanged={reload} />
         </>
       )}
     </Page>
@@ -152,13 +183,14 @@ export function Library({ statuses }: { statuses: Status[] }) {
 }
 
 /** One status's own database: its views kept apart from the other lists'. */
-function StatusTable({ status, loading, rows, onRowsChange, onOpenRow }: { status: Status; loading: boolean; rows: Row[]; onRowsChange: (rows: Row[]) => void; onOpenRow: (row: Row) => void }) {
-  const [views, setViews] = useSavedViews(`medialogue-library-table-${status}`, DEFAULT_VIEWS);
+function StatusTable({ status, loading, properties, rows, onRowsChange, onOpenRow }: { status: Status; loading: boolean; properties: Property[]; rows: Row[]; onRowsChange: (rows: Row[]) => void; onOpenRow: (row: Row) => void }) {
+  // A new key: the columns chosen for each list replace the ones every list shared.
+  const [views, setViews] = useSavedViews(`medialogue-library-columns-${status}`, defaultViews(status, properties));
   return (
     <Database
       title={STATUS_LABELS[status]}
       loading={loading}
-      properties={PROPERTIES}
+      properties={properties}
       rows={rows}
       views={views}
       onRowsChange={onRowsChange}
