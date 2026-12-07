@@ -90,7 +90,7 @@ work.
       recommendations for the library.
 - [x] **24 — Discover as the catalogue's front page.** Read down the page, not across.
       It opens on one title large (the first list's #1, its still, overview and + Plan to
-      watch), then sections as cards with a coloured icon (airing green, top rated
+      watch), then sections parted by space, each with a coloured icon (airing green, top rated
       yellow, popular orange, coming blue, for you purple): each leads with its first
       title large, then the kit's RankedList numbered on from 2, with See all into
       Browse; two or three side by side on a wide screen. What it covers is chosen in a sheet that slides in (from the bottom on
