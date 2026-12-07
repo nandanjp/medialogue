@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { BookOpen, Compass, House, LibraryBig, NotebookPen, Search as SearchIcon, Settings as SettingsIcon } from "lucide-react";
+import { useGlobalSearch } from "@/lib/global-search.tsx";
 import { api, SignedOut, type Account } from "./api.ts";
 import { Browse } from "./Browse.tsx";
 import { CommunityReviews } from "./CommunityReviews.tsx";
@@ -13,6 +14,8 @@ import { Search } from "./Search.tsx";
 import { PublicProfilePage, PublicReviewPage } from "./Public.tsx";
 import { Settings } from "./Settings.tsx";
 import { SignIn } from "./SignIn.tsx";
+import { Person } from "./Person.tsx";
+import { Season } from "./Season.tsx";
 import { Title } from "./Title.tsx";
 import { STATUS_LABELS, type LibraryEntry } from "../../src/library/shared.ts";
 import type { ReviewSummary } from "../../src/reviews/shared.ts";
@@ -85,13 +88,15 @@ export function App() {
   }, [path]);
 
   const confirm = useConfirm();
+  // ⌘K finds titles and people on TMDB too, with Add on titles not yet in the library.
+  const finder = useGlobalSearch(jumping);
   const jumpTo: SpotlightItem[] = useMemo(
     () => [
       { key: "/", label: "Home", icon: House, group: "Go to" },
       { key: "/discover", label: "Discover", icon: Compass, group: "Go to" },
       { key: "/library", label: "Library", icon: LibraryBig, group: "Go to" },
       { key: "/reviews", label: "Reviews", icon: NotebookPen, group: "Go to" },
-      { key: "/search", label: "Search shows and films", hint: "on TMDB", icon: SearchIcon, group: "Go to", keywords: ["find", "catalogue", "tmdb"] },
+      { key: "/catalogue", label: "Catalogue", hint: "browse or search everything", icon: SearchIcon, group: "Go to", keywords: ["find", "search", "browse", "tmdb"] },
       { key: "/settings", label: "Settings", icon: SettingsIcon, group: "Go to", keywords: ["account", "handle", "profile"] },
       ...library.map((e) => ({ key: titlePath(e.title.kind, e.title.externalId), label: e.title.name, hint: STATUS_LABELS[e.status], icon: LibraryBig, group: "Your library" })),
       ...reviews.map((r) => ({
@@ -161,15 +166,16 @@ export function App() {
         {/* Each screen brings its own kit layout (Page, DocumentLayout, CollectionLayout, SettingsLayout). */}
         <PageFrame framed={route.page === "not-found"} key={path}>
           <CrumbsContext value={setCrumbs}>
-            {route.page === "home" && <Home account={account} />}
+            {route.page === "home" && <Home account={account} onSearch={() => setJumping(true)} />}
             {route.page === "library" && <Library statuses={route.statuses} />}
-            {route.page === "search" && <Search query={route.query} />}
+            {route.page === "search" && <Search query={route.query} filters={route.filters} />}
             {route.page === "reviews" && <Reviews />}
-            {route.page === "discover" && <Discover myHandle={account.handle} />}
-            {route.page === "browse" && <Browse filters={route.filters} />}
-            {route.page === "community" && <CommunityReviews myHandle={account.handle} />}
+            {route.page === "discover" && <Discover kind={route.kind} myHandle={account.handle} />}
+            {route.page === "browse" && <Browse filters={route.filters} onSearch={() => setJumping(true)} />}
+            {route.page === "community" && <CommunityReviews key={route.kind ?? "all"} kind={route.kind} myHandle={account.handle} />}
             {route.page === "settings" && (
               <Settings
+                section={route.section}
                 account={account}
                 onProfile={(profile) => setSession({ state: "signed-in", account: { ...account, ...profile } })}
                 onSignedOut={() => {
@@ -180,6 +186,8 @@ export function App() {
             )}
             {route.page === "review" && <ReviewPage key={`${route.kind}:${route.id}:${route.season ?? ""}`} kind={route.kind} id={route.id} season={route.season} account={account} />}
             {route.page === "title" && <Title kind={route.kind} id={route.id} myHandle={account.handle} />}
+            {route.page === "season" && <Season id={route.id} season={route.season} />}
+            {route.page === "person" && <Person id={route.id} />}
             {route.page === "not-found" && (
                 <NotFound
                   description="That address isn't a page in medialogue."
@@ -198,13 +206,14 @@ export function App() {
         onOpenChange={setJumping}
         items={jumpTo}
         onPick={(item) => navigate(item.key)}
-        placeholder="Jump to a page, a title in your library or a review"
-        title="Jump to"
+        placeholder="Jump to a page, or find a show, film or person"
+        title="Jump to or find"
+        {...finder}
         empty={
           <span>
-            Nothing in your library or reviews by that name.{" "}
+            Nothing found by that name.{" "}
             <TextLink asChild>
-              <Link href="/search" onClick={() => setJumping(false)}>
+              <Link href="/catalogue" onClick={() => setJumping(false)}>
                 Search TMDB
               </Link>
             </TextLink>{" "}

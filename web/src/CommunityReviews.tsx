@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
 import { PenLine } from "lucide-react";
 import { api } from "./api.ts";
-import { navigate, useCrumbs } from "./routing.ts";
+import { discoverPath, navigate, useCrumbs } from "./routing.ts";
+import { BROWSE_KIND_LABELS, type BrowseKind } from "../../src/discover/shared.ts";
 import type { CommunityReview } from "../../src/public/shared.ts";
 import { ReviewCard } from "@/components/review-card.tsx";
 import { Button, EmptyState, ErrorState, LoadMore, Loading, Page, PageHeader, Skeleton } from "@kujoforall/paper-ui";
 import { errorMessage } from "@/lib/format.ts";
 
-/** Every published review on medialogue, newest first, a page at a time. */
-export function CommunityReviews({ myHandle }: { myHandle: string | null }) {
-  useCrumbs([{ label: "Discover", href: "/discover" }, { label: "Recent reviews" }]);
+/** Every published review on medialogue (or of one kind, from that kind's Discover), newest first, a page at a time. */
+export function CommunityReviews({ kind, myHandle }: { kind: BrowseKind | null; myHandle: string | null }) {
+  const heading = kind === null ? "Recent reviews" : `Reviews of ${BROWSE_KIND_LABELS[kind]}`;
+  useCrumbs(kind === null ? [{ label: "Discover", href: "/discover" }, { label: heading }] : [{ label: "Discover", href: "/discover" }, { label: BROWSE_KIND_LABELS[kind], href: discoverPath(kind) }, { label: "Reviews" }]);
   const [reviews, setReviews] = useState<CommunityReview[] | null>(null);
   const [next, setNext] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -19,19 +21,19 @@ export function CommunityReviews({ myHandle }: { myHandle: string | null }) {
     setLoading(true);
     setError(null);
     api
-      .recentReviews(after)
+      .recentReviews(after, undefined, kind)
       .then((page) => {
         setReviews((prev) => [...(after === null ? [] : (prev ?? [])), ...page.reviews]);
         setNext(page.next);
       })
       .catch((e: unknown) => setError(errorMessage(e)))
       .finally(() => setLoading(false));
-  }, []);
+  }, [kind]);
   useEffect(() => load(null), [load]);
 
   return (
     <Page>
-      <PageHeader title="Recent reviews" lead="What people on medialogue have published, newest first." />
+      <PageHeader title={heading} lead="What people on medialogue have published, newest first." />
       {error !== null && reviews === null ? (
         <ErrorState title="Reviews could not be loaded" detail={error} action={<Button onClick={() => load(null)}>Try again</Button>} />
       ) : reviews === null ? (

@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import { sql } from "drizzle-orm";
 import { getDb } from "../src/db/client.ts";
 import { discoverRows } from "../src/db/schema.ts";
-import type { DiscoverRow } from "../src/discover/shared.ts";
-import { get, migrate, needsDb, signedIn, type Person } from "./helpers.ts";
-import { tmdbReplies } from "./tmdb.ts";
+import type { TestContext } from "node:test";
+import type { DiscoverRow, ForYouRow } from "../src/discover/shared.ts";
+import { get, migrate, needsDb, send, signedIn, type Person } from "./helpers.ts";
+import { freshId, tmdbReplies, tvBody } from "./tmdb.ts";
 
 /** A list page as TMDB's discover and trending endpoints shape it. */
 const page = (n: number, extra: Record<string, unknown> = {}) => ({
@@ -101,7 +102,72 @@ describe("discover", needsDb, () => {
     tmdbReplies(t, () => ({ body: page(1) }));
     await get("/api/discover?rows=airing-kdrama,trending-tv", me.cookie);
     const keys = (await getDb().select({ key: discoverRows.key }).from(discoverRows)).map((r) => r.key).sort();
-    assert.match(keys[0]!, /^airing-kdrama:\d{4}-\d{2}-\d{2}$/);
-    assert.equal(keys[1], "trending-tv");
+    assert.match(keys[0]!, /^v2:airing-kdrama:\d{4}-\d{2}-\d{2}$/);
+    assert.equal(keys[1], "v2:trending-tv");
+  });
+
+  test("an item carries what a catalogue shows: when, the score, genres, overview and backdrop", async (t) => {
+    tmdbReplies(t, () => ({
+      body: page(2, { first_air_date: "2026-03-14", vote_average: 8.46, vote_count: 312, genre_ids: [18, 10749], overview: "Two rivals.", backdrop_path: "/b.jpg" }),
+    }));
+    const [row] = (await (await get("/api/discover?rows=trending-tv", me.cookie)).json()) as DiscoverRow[];
+    const item = row!.items[0]!;
+    assert.equal(item.firstAired, "2026-03-14");
+    assert.equal(item.score, 8.5, "to one decimal");
+    assert.equal(item.votes, 312);
+    assert.deepEqual(item.genreIds, [18, 10749]);
+    assert.equal(item.overview, "Two rivals.");
+    assert.equal(item.backdropPath, "/b.jpg");
+  });
+
+  test("no votes is no score, not a score of nought", async (t) => {
+    tmdbReplies(t, () => ({ body: page(1, { vote_average: 0, vote_count: 0 }) }));
+    const [row] = (await (await get("/api/discover?rows=trending-tv", me.cookie)).json()) as DiscoverRow[];
+    assert.equal(row!.items[0]!.score, null);
+  });
+});
+
+describe("for you", needsDb, () => {
+  before(migrate);
+
+  /** TMDB for a library of shows: each show's details, and `recommend` as each one's recommendations. */
+  function catalogue(t: TestContext, recommend: (id: number) => number[] | "unreachable") {
+    return tmdbReplies(t, (path) => {
+      const recs = path.match(/^\/tv\/(\d+)\/recommendations$/);
+      if (recs !== null) {
+        const ids = recommend(Number(recs[1]));
+        if (ids === "unreachable") return { status: 500 };
+        return { body: { page: 1, total_pages: 1, results: ids.map((id) => ({ id, name: `Rec ${id}`, poster_path: null, original_language: "ko" })) } };
+      }
+      const show = path.match(/^\/tv\/(\d+)$/);
+      return { body: tvBody(Number(show?.[1] ?? 0)) };
+    });
+  }
+  const put = (p: Person, id: number, status: string) => send("PUT", `/api/library/tv/${id}`, { cookie: p.cookie, body: { status } });
+  const range = (from: number, n: number) => Array.from({ length: n }, (_, i) => from + i);
+
+  test("a row for each title most recently watched or finished, leaving out what the library has and what an earlier row showed", async (t) => {
+    const p = await signedIn();
+    const [a, b, planned] = [freshId(), freshId(), freshId()];
+    catalogue(t, (id) => (id === a ? [planned, ...range(10, 6)] : range(14, 6)));
+    await put(p, planned, "planned");
+    await put(p, a, "completed");
+    await put(p, b, "watching");
+
+    const rows = (await (await get("/api/discover/for-you", p.cookie)).json()) as ForYouRow[];
+    assert.deepEqual(rows.map((r) => [r.because.externalId, r.because.watching]), [[b, true], [a, false]], "newest first, and whether it is still on the go");
+    const [first, second] = rows.map((r) => r.items.map((i) => i.externalId));
+    assert.deepEqual(first, range(14, 6));
+    assert.deepEqual(second, [10, 11, 12, 13], "no planned title, and nothing the first row showed");
+  });
+
+  test("a title TMDB cannot answer for, or with too little left, is no row; planned titles are not seeds", async (t) => {
+    const p = await signedIn();
+    const [down, thin, planned] = [freshId(), freshId(), freshId()];
+    catalogue(t, (id) => (id === down ? "unreachable" : id === thin ? range(30, 3) : range(40, 9)));
+    await put(p, planned, "planned");
+    await put(p, thin, "completed");
+    await put(p, down, "watching");
+    assert.deepEqual(await (await get("/api/discover/for-you", p.cookie)).json(), []);
   });
 });

@@ -3,6 +3,7 @@ import type { AppEnv } from "../http/security.ts";
 import { parseReviewSlug } from "../people/shared.ts";
 import { z } from "zod";
 import { publicProfile, publicReview, recentReviews, reviewsOfTitle } from "./store.ts";
+import { BROWSE_KINDS } from "../discover/shared.ts";
 
 const notFound = { error: "not found" };
 
@@ -23,7 +24,10 @@ export const publicRoutes = new Hono<AppEnv>()
   .get("/reviews", async (c) => {
     const after = cursor.safeParse(c.req.query("after"));
     if (!after.success) return c.json({ error: "after: the `next` the previous page gave" }, 400);
-    return c.json(await recentReviews(after.data === undefined ? null : { at: after.data.at, id: after.data.id }));
+    // ?kind= for a Discover kind's own reviews (K-dramas, anime…).
+    const kind = z.enum(BROWSE_KINDS).optional().safeParse(c.req.query("kind"));
+    if (!kind.success) return c.json({ error: `kind: one of ${BROWSE_KINDS.join(", ")}` }, 400);
+    return c.json(await recentReviews(after.data === undefined ? null : { at: after.data.at, id: after.data.id }, kind.data ?? null));
   })
   .get("/titles/:kind/:id/reviews", async (c) => {
     const params = titleParams.safeParse(c.req.param());

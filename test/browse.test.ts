@@ -2,11 +2,12 @@ import { before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import type { SearchPage } from "../src/catalog/shared.ts";
 import { browseParams } from "../src/discover/browse.ts";
+import { forgetThemes } from "../src/discover/themes.ts";
 import type { BrowseFilters, Genre } from "../src/discover/shared.ts";
 import { get, migrate, needsDb, signedIn, type Person } from "./helpers.ts";
 import { tmdbReplies } from "./tmdb.ts";
 
-const base: BrowseFilters = { kind: "kdrama", genres: [], from: null, to: null, airing: false, rating: null, sort: "popular" };
+const base: BrowseFilters = { kind: "kdrama", genres: [], themes: [], from: null, to: null, airing: false, rating: null, sort: "popular" };
 const today = new Date().toISOString().slice(0, 10);
 
 test("a kind becomes TMDB's filters, with a vote floor so unrated shows stay out", () => {
@@ -33,6 +34,20 @@ test("years, rating, still airing and newest map to the right dates", () => {
   assert.equal(film["primary_release_date.lte"], today, "newest does not lead with films years away");
 });
 
+test("every chosen theme is required, each by any of its keywords", () => {
+  assert.equal(browseParams(base, 1, [[9840], [9748, 1]]).with_keywords, "9840,9748|1", "each theme by any of its keywords, every theme");
+  assert.equal(browseParams(base, 1).with_keywords, undefined);
+});
+
+test("coming soon is soonest first from tomorrow, with no vote floor, and a later 'from' still counts", () => {
+  const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+  const p = browseParams({ ...base, sort: "upcoming" }, 1);
+  assert.deepEqual([p.sort_by, p["first_air_date.gte"], p["vote_count.gte"]], ["first_air_date.asc", tomorrow, "0"]);
+  assert.equal(browseParams({ ...base, kind: "film", sort: "upcoming" }, 1)["primary_release_date.gte"], tomorrow);
+  assert.equal(browseParams({ ...base, sort: "upcoming", from: 2099 }, 1)["first_air_date.gte"], "2099-01-01");
+  assert.equal(browseParams({ ...base, sort: "upcoming", from: 2001 }, 1)["first_air_date.gte"], tomorrow, "an earlier 'from' cannot reach into the past");
+});
+
 describe("browse", needsDb, () => {
   let me: Person;
   before(async () => {
@@ -46,7 +61,7 @@ describe("browse", needsDb, () => {
 
   test("filters that make no sense are refused before TMDB is asked", async (t) => {
     const calls = tmdbReplies(t, () => ({ body: { page: 1, total_pages: 1, results: [] } }));
-    for (const q of ["", "kind=books", "kind=kdrama&from=2020&to=2010", "kind=kdrama&rating=7.3", "kind=kdrama&genres=18;drop", "kind=kdrama&genres=a", "kind=kdrama&page=501", "kind=kdrama&sort=random", "kind=kdrama&airing=yes"]) {
+    for (const q of ["", "kind=books", "kind=kdrama&themes=pirates", "kind=kdrama&themes=romance,revenge,school,medical", "kind=kdrama&from=2020&to=2010", "kind=kdrama&rating=7.3", "kind=kdrama&genres=18;drop", "kind=kdrama&genres=a", "kind=kdrama&page=501", "kind=kdrama&sort=random", "kind=kdrama&airing=yes"]) {
       assert.equal((await get(`/api/discover/browse?${q}`, me.cookie)).status, 400, q);
     }
     assert.equal(calls.length, 0);
@@ -58,6 +73,24 @@ describe("browse", needsDb, () => {
     assert.equal(calls[0]!.url.pathname, "/3/discover/movie");
     assert.equal(calls[0]!.url.searchParams.get("with_genres"), "28,12");
     assert.deepEqual([res.page, res.totalPages, res.results[0]!.kind], [2, 500, "movie"]);
+  });
+
+  test("themes become TMDB's keywords, looked up by name once, and one TMDB has no keyword for narrows nothing", async (t) => {
+    forgetThemes();
+    const calls = tmdbReplies(t, (path) => {
+      if (path === "/search/keyword") return { body: { results: [{ id: 9840, name: "romance" }, { id: 1, name: "romance novel" }] } };
+      return { body: { page: 1, total_pages: 1, results: [] } };
+    });
+    await get("/api/discover/browse?kind=kdrama&themes=romance", me.cookie);
+    await get("/api/discover/browse?kind=kdrama&themes=romance&page=2", me.cookie);
+    const discovers = calls.filter((c) => c.url.pathname === "/3/discover/tv");
+    assert.equal(discovers[0]!.url.searchParams.get("with_keywords"), "9840", "the keyword named exactly, not one that only starts the same");
+    assert.equal(calls.filter((c) => c.url.pathname === "/3/search/keyword").length, 1, "looked up once, then remembered");
+
+    forgetThemes();
+    const unknown = tmdbReplies(t, (path) => (path === "/search/keyword" ? { body: { results: [] } } : { body: { page: 1, total_pages: 1, results: [] } }));
+    assert.equal((await get("/api/discover/browse?kind=kdrama&themes=revenge", me.cookie)).status, 200);
+    assert.equal(unknown.find((c) => c.url.pathname === "/3/discover/tv")!.url.searchParams.get("with_keywords"), null);
   });
 
   test("TMDB failing is a 502", async (t) => {

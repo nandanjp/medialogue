@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { LibraryBig } from "lucide-react";
 import { api } from "./api.ts";
-import { navigate, titlePath, useCrumbs } from "./routing.ts";
+import { libraryPath, Link, navigate, titlePath, useCrumbs } from "./routing.ts";
 import { STATUSES, STATUS_LABELS, formatProgress, type LibraryEntry, type Status } from "../../src/library/shared.ts";
 import { labelFor, tmdbImage } from "../../src/catalog/shared.ts";
 import { STATUS_COLOR } from "@/components/status-badge.tsx";
@@ -13,9 +13,10 @@ import { newView, type Property, type Row, type View } from "@kujoforall/paper-u
 import { errorMessage, formatCount } from "@/lib/format.ts";
 import { Failed } from "@/components/states.tsx";
 
-/* The library as the kit's database (ADR-0017): a table, a board by status and
-   posters, each with its own filter and sort, arranged by the reader and kept in
-   this browser. Everything about a title is TMDB's or the server's, so every
+/* The library as the kit's database (ADR-0017): one table, grouped by status as
+   MyDramaList lists one, each row with its poster; its filter, sort and columns
+   arranged by the reader and kept in this browser (a new key: the old board and
+   posters views are gone). Everything about a title is TMDB's or the server's, so every
    property is read-only but the status; changing that, in a cell or by dragging a
    card to another column, saves it. A row opens the title's page, where progress
    is kept. */
@@ -23,6 +24,7 @@ import { Failed } from "@/components/states.tsx";
 const LABELS = Object.keys(LABEL_COLOURS).concat("Series");
 
 const PROPERTIES: Property[] = [
+  { id: "poster", name: "Poster", type: "image", readOnly: true },
   { id: "title", name: "Title", type: "title", readOnly: true },
   { id: "status", name: "Status", type: "select", required: true, options: STATUSES.map((s) => ({ id: s, name: STATUS_LABELS[s], color: STATUS_COLOR[s] })) },
   { id: "kind", name: "Kind", type: "select", readOnly: true, options: LABELS.map((l) => ({ id: l, name: l, color: LABEL_COLOURS[l] ?? "gray" })) },
@@ -46,6 +48,7 @@ const toRow = (e: LibraryEntry): Row => ({
   id: keyOf(e),
   cover: e.title.posterPath === null ? null : tmdbImage(e.title.posterPath, "w342"),
   values: {
+    poster: e.title.posterPath === null ? null : tmdbImage(e.title.posterPath, "w185"),
     title: e.title.name,
     status: e.status,
     kind: labelFor(e.title),
@@ -57,26 +60,27 @@ const toRow = (e: LibraryEntry): Row => ({
   },
 });
 
+/* A table for each status, as MyDramaList lists a library: each its own database,
+   with its own search, filter, sort and columns, kept per status in this browser. */
 const DEFAULT_VIEWS = (): View[] => [
-  { ...newView("table", PROPERTIES, "table", "All"), sort: [{ property: "updated", direction: "desc" }], hidden: ["started", "finished"] },
-  { ...newView("board", PROPERTIES, "board", "By status"), groupBy: "status", hidden: ["started", "finished", "updated", "year", "status"] },
-  { ...newView("gallery", PROPERTIES, "posters", "Posters"), coverRatio: "portrait", hidden: ["started", "finished", "updated", "progress", "year", "status"] },
+  {
+    ...newView("table", PROPERTIES, "table", "All"),
+    sort: [{ property: "updated", direction: "desc" }],
+    // The table says the status; the cell stays, where a title is moved to another.
+    hidden: ["started", "finished"],
+    // The poster a thumbnail; the name wants the room; a status, a kind and a year are short.
+    // Together under 940px, so on a laptop the table fits its page without scrolling sideways; the title takes any room left.
+    widths: { poster: 88, title: 240, status: 130, kind: 120, progress: 160, year: 80, updated: 120 },
+  },
 ];
-
-/** A link to the library for some statuses (the sidebar's Watching) shows them, in every view, until the filter is changed. */
-const withStatuses = (views: View[], statuses: Status[]): View[] =>
-  statuses.length === 0 ? views : views.map((v) => ({ ...v, match: "any", filter: statuses.map((s) => ({ id: `status-${s}`, property: "status", op: "is", value: s })) }));
 
 export function Library({ statuses }: { statuses: Status[] }) {
   useCrumbs([{ label: "Library" }]);
   const toast = useToast();
   const { data: entries, error, reload, setData: setEntries } = useResource((signal) => api.library(undefined, signal), []);
-  const [saved, setSaved] = useSavedViews("medialogue-library-views", DEFAULT_VIEWS);
-  const views = useMemo(() => withStatuses(saved, statuses), [saved, statuses]);
-
   const rows = useMemo(() => (entries ?? []).map(toRow), [entries]);
 
-  /** The one edit a row takes: its status. Shown at once, saved, and replaced by what the server keeps (dates, progress). */
+  /** The one edit a row takes: its status. Shown at once (the row moves to its new table), saved, and replaced by what the server keeps. */
   const onRowsChange = (next: Row[]) => {
     for (const row of next) {
       const before = rows.find((r) => r.id === row.id);
@@ -93,41 +97,74 @@ export function Library({ statuses }: { statuses: Status[] }) {
       );
     }
   };
-
-  // Changing the views lets go of a status filter that came from the address.
-  const onViewsChange = (next: View[]) => {
-    setSaved(next);
-    if (statuses.length > 0) navigate("/library", { replace: true });
+  const open = (row: Row) => {
+    const entry = entries?.find((e) => keyOf(e) === row.id);
+    if (entry) navigate(titlePath(entry.title.kind, entry.title.externalId));
   };
 
   if (error !== null && entries === undefined) return <Failed title="Your library could not be loaded" error={error} retry={reload} />;
+  // The sidebar's Watching link asks for some; otherwise every status that has something.
+  const count = (s: Status) => rows.filter((r) => r.values.status === s).length;
+  const shown = (statuses.length > 0 ? STATUSES.filter((s) => statuses.includes(s)) : STATUSES).filter((s) => entries === undefined || count(s) > 0);
   return (
-    <Page>
-      <PageHeader title="Library" lead={entries === undefined ? undefined : `${formatCount(entries.length, "title")}: a table, a board by status, or posters.`} />
+    <Page width="wide">
+      <PageHeader title="Library" lead={entries === undefined ? undefined : `${formatCount(entries.length, "title")}, a list for each status.`} />
       {entries !== undefined && entries.length === 0 ? (
         <EmptyState
           icon={LibraryBig}
           title="Nothing in your library yet"
           description="Find a show or film and add it from its page. What you plan to watch, are watching and have finished all live here."
-          action={<Button onClick={() => navigate("/search")}>Find something to watch</Button>}
+          action={<Button onClick={() => navigate("/catalogue")}>Find something to watch</Button>}
         />
       ) : (
-        // Its own loading shape, the views' tabs and a table, until the library is in.
-        <Database
-          title="Your library"
-          loading={entries === undefined}
-          properties={PROPERTIES}
-          rows={rows}
-          views={views}
-          onRowsChange={onRowsChange}
-          onViewsChange={onViewsChange}
-          onOpenRow={(row) => {
-            const entry = entries?.find((e) => keyOf(e) === row.id);
-            if (entry) navigate(titlePath(entry.title.kind, entry.title.externalId));
-          }}
-          canAdd={false}
-        />
+        <>
+          {/* Each list a press away, with how many it holds; one with nothing is greyed. */}
+          <nav aria-label="Lists" className="mb-8 flex flex-wrap gap-1.5">
+            {STATUSES.map((s) => (
+              <a
+                key={s}
+                href={statuses.length > 0 && !statuses.includes(s) ? libraryPath([s]) : `#list-${s}`}
+                aria-disabled={entries !== undefined && count(s) === 0}
+                className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm text-ink-secondary shadow-edge transition-colors hover:bg-tint-hover hover:text-ink aria-disabled:pointer-events-none aria-disabled:opacity-50"
+              >
+                <span className="size-2 rounded-full" style={{ backgroundColor: `var(--tag-${STATUS_COLOR[s]}-ink)` }} />
+                {STATUS_LABELS[s]}
+                <span className="text-ink-tertiary tabular-nums">{entries === undefined ? "…" : count(s)}</span>
+              </a>
+            ))}
+            {statuses.length > 0 && (
+              <Link href="/library" className="px-2.5 py-1 text-sm text-accent-text hover:underline">
+                All lists
+              </Link>
+            )}
+          </nav>
+          <div className="grid gap-14">
+            {shown.map((s) => (
+              <section key={s} id={`list-${s}`} className="scroll-mt-16">
+                <StatusTable status={s} loading={entries === undefined} rows={rows.filter((r) => r.values.status === s)} onRowsChange={onRowsChange} onOpenRow={open} />
+              </section>
+            ))}
+          </div>
+        </>
       )}
     </Page>
+  );
+}
+
+/** One status's own database: its views kept apart from the other lists'. */
+function StatusTable({ status, loading, rows, onRowsChange, onOpenRow }: { status: Status; loading: boolean; rows: Row[]; onRowsChange: (rows: Row[]) => void; onOpenRow: (row: Row) => void }) {
+  const [views, setViews] = useSavedViews(`medialogue-library-table-${status}`, DEFAULT_VIEWS);
+  return (
+    <Database
+      title={STATUS_LABELS[status]}
+      loading={loading}
+      properties={PROPERTIES}
+      rows={rows}
+      views={views}
+      onRowsChange={onRowsChange}
+      onViewsChange={setViews}
+      onOpenRow={onOpenRow}
+      canAdd={false}
+    />
   );
 }

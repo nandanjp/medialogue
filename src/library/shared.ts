@@ -35,6 +35,8 @@ export type LibraryEntry = {
   progress: Progress | null;
   watchedEpisodes: number;
   totalEpisodes: number;
+  /** The episode "watched next" records, across a season's end; null when there is none (a film, or the last episode watched). */
+  next: Progress | null;
   startedAt: string | null;
   finishedAt: string | null;
   updatedAt: string;

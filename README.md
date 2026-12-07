@@ -83,6 +83,71 @@ work.
       goes, and Try again reloads. Not found and failed are one `Missing` and `Failed`;
       loading is the kit's shapes (`DocumentLayout`, `Database` and `ShelfSkeleton`);
       counts and errors are worded by the kit's `formatCount` and `errorMessage`.
+- [x] **22 — Home.** The continue-watching button names the episode it marks; Home asks
+      about finished titles with no review, and shows what is planned.
+- [x] **23 — Catalogue data.** A listed title carries its first-air date, TMDB score and
+      votes, genres, overview and backdrop; "Because you watched" rows come from TMDB's
+      recommendations for the library.
+- [x] **24 — Discover as the catalogue's front page.** Read down the page, not across.
+      It opens on one title large (the first list's #1, its still, overview and + Plan to
+      watch), then sections parted by space, each with a coloured icon (airing green, top rated
+      yellow, popular orange, coming blue, for you purple): each leads with its first
+      title large, then the kit's RankedList numbered on from 2, with See all into
+      Browse; two or three side by side on a wide screen. What it covers is chosen in a sheet that slides in (from the bottom on
+      a phone): a type as tiles, then a country or series or films. Coming soon is dated
+      by day; each kind ends with people's reviews of it. Browse sorts by Coming soon too.
+- [x] **25 — The catalogue.** Browse becomes the whole of one kind as a ranked list in
+      MyDramaList's manner (a still, the titles, label, year, country and score, genres and
+      a line of story, and the library status or + Add) or as posters. Filters: kind,
+      genres and themes (Romance, Historical, Revenge…, from TMDB's keywords), years,
+      airing, score; sorted by popularity, score, newest or coming soon. On a phone the
+      filters are a sheet behind one Filters button.
+- [x] **26 — Search with the catalogue's tools.** The titles found by name as the
+      catalogue's list or posters, narrowed by type, kind and years and ordered by match,
+      score or date (over what was found: TMDB's search takes a name only; narrowed to a
+      few, it fetches on by itself), and the people found apart, above them. Filters are a
+      sheet on a phone.
+- [x] **27 — ⌘K finds as well as jumps.** Typing in the picker searches TMDB too: titles
+      with their poster, kind and year (and status, if in the library), and people. Enter
+      opens one; Add, or ⌘↵, plans to watch it and leaves the picker open for the next.
+- [x] **28 — The title page, redesigned.** A hero over the title's still (poster, names,
+      facts, genres), then the library panel and story, seasons that open (each with its
+      episodes: still, date, length, score, story, the watched ones ticked), the cast,
+      each to their own page, who made it and its plain facts beside, and More like this.
+- [x] **29 — People.** An actor's or director's page from a cast, a search or ⌘K: their
+      photo, when and where they were born, their story, and their work as the
+      catalogue's rows, each with the part they played, best known first, by series or
+      films.
+- [x] **30 — Add several at once.** Select in the catalogue, search, a person's work or
+      More like this puts a tick box on every title not yet in the library; a bar counts
+      them; Add opens three steps: which list, a look over what is going in (any can be
+      taken out), and the adding, one after another, with what did not go in said.
+- [x] **31 — Home, in Discover's manner.** The show most likely picked up again, large
+      over its still with its next episode a press away; beside it the rest on the go,
+      each with +1; what is finished but unreviewed and what is planned side by side;
+      then Discover's airing lists. Vertical lists throughout.
+- [x] **32 — A long Watching list in the sidebar.** The five shows touched last, the count
+      beside the heading, the rest a press away (remembered), and past 25, the library.
+- [x] **33 — Sign-in on the kit's panel.** The kit's SignInPanel, with Google's own mark
+      and the reason a sign-in came back empty, in place of a hand-made button.
+- [x] **34 — The rest of the pass.** Library and Reviews lose a heading that repeated the
+      page's and give the words the room (a title in full, a verdict readable); the
+      review page and Settings checked at a phone's width and a desktop's.
+- [x] **35 — Settings worth opening.** You over a wall of your posters, your watching in
+      figures and by kind; a live preview of how a public review is signed; the theme
+      from drawings, every colour as a swatch beside a sample, how lists show at first.
+- [x] **36 — No dead space.** Home's lists fill their room; a season is a page like its
+      show's; a person stands over the still of their best known title.
+- [x] **37 — One catalogue.** Search folds into the catalogue (in the sidebar now): a
+      kind to browse, or a name typed in its field to find; emptying it browses again.
+      ⌘K ends its finds with See all results. `/search` and `/discover/browse` still work.
+- [x] **38 — Each season's own cast.** A season page lists its own cast, and a show of
+      several seasons can show any one season's in place of the whole show's, so a
+      season with a cast all its own (Nirvana in Fire's second) isn't buried.
+- [x] **39 — What to review next,** under a short list of reviews.
+- [x] **40 — The library by status.** A table of the kit's for each status, as
+      MyDramaList lists a library, each with its own search, filter, sort and columns,
+      and each title's poster; the board and posters views are gone.
 
 ## Configuration
 
@@ -120,8 +185,9 @@ work.
 | GET | `/api/catalog/{tv\|movie}/{tmdbId}` | A title and its seasons, through the Postgres cache |
 | GET | `/api/catalog/{tv\|movie}/{tmdbId}/backdrops` | The title's stills, for a review's cover |
 | GET | `/api/discover?rows=` | Discover rows, cached for everyone; all of them, or those named |
-| GET | `/api/discover/browse?kind=&genres=&from=&to=&airing=1&rating=&sort=&page=` | A page of one kind, filtered; 60 a minute per user |
+| GET | `/api/discover/browse?kind=&genres=&themes=&from=&to=&airing=1&rating=&sort=&page=` | A page of one kind, filtered; `themes` (up to 3: romance, historical, revenge…) are TMDB keywords looked up by name; 60 a minute per user |
 | GET | `/api/discover/genres?type=tv\|movie` | TMDB's genres for that type, less kids, news, reality and talk |
+| GET | `/api/discover/for-you` | "Because you watched" rows: TMDB's recommendations for the two titles most recently watched or finished, less what the library has |
 | POST | `/api/images` | Multipart `display`, `thumb` (JPEGs ≤ 1 MiB, ≤ 64 KiB), `width`, `height` |
 | GET | `/api/images/{id}[/thumb]` | A picture: to its owner, or to anyone when its review is public; 404 otherwise |
 | GET | `/api/library?status=` | Your entries, most recently changed first |

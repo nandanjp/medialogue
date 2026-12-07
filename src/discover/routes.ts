@@ -3,11 +3,12 @@ import { z } from "zod";
 import { TmdbUnavailable } from "../catalog/tmdb.ts";
 import { withinLimit } from "../http/rate-limit.ts";
 import { browse, genres } from "./browse.ts";
-import { BROWSE_KINDS, BROWSE_SORTS } from "./shared.ts";
+import { BROWSE_KINDS, BROWSE_SORTS, THEME_KEYS, type ThemeKey } from "./shared.ts";
 import type { AppEnv } from "../http/security.ts";
 import { ROW_KEYS } from "./rows.ts";
 import type { RowKey } from "./shared.ts";
 import { getRow } from "./store.ts";
+import { forYou } from "./for-you.ts";
 
 /** `?rows=a,b` for some (Home asks for two); every row when absent. */
 const thisYear = new Date().getFullYear();
@@ -19,6 +20,11 @@ const browseQuery = z
       .string()
       .regex(/^\d{1,6}(,\d{1,6}){0,9}$/)
       .transform((s) => s.split(",").map(Number))
+      .optional(),
+    themes: z
+      .string()
+      .transform((s) => s.split(","))
+      .pipe(z.array(z.enum(THEME_KEYS as [ThemeKey, ...ThemeKey[]])).max(3))
       .optional(),
     from: year.optional(),
     to: year.optional(),
@@ -38,9 +44,9 @@ export const discoverRoutes = new Hono<AppEnv>()
     const q = browseQuery.safeParse(c.req.query());
     if (!q.success) return c.json({ error: q.error.issues[0]?.message ?? "invalid filters" }, 400);
     if (!(await withinLimit(`browse:${c.get("user").id}`, BROWSES_PER_MINUTE, 60))) return c.json({ error: "Too many requests. Wait a moment and try again." }, 429);
-    const { page, genres: chosen, from, to, airing, rating, ...rest } = q.data;
+    const { page, genres: chosen, themes, from, to, airing, rating, ...rest } = q.data;
     try {
-      return c.json(await browse({ ...rest, genres: chosen ?? [], from: from ?? null, to: to ?? null, airing: airing === "1", rating: rating ?? null }, page));
+      return c.json(await browse({ ...rest, genres: chosen ?? [], themes: themes ?? [], from: from ?? null, to: to ?? null, airing: airing === "1", rating: rating ?? null }, page));
     } catch (e: unknown) {
       if (e instanceof TmdbUnavailable) {
         console.error(e.message);
@@ -48,6 +54,12 @@ export const discoverRoutes = new Hono<AppEnv>()
       }
       throw e;
     }
+  })
+
+  /** "Because you watched" rows from the person's own library; none for a library with nothing watched yet. */
+  .get("/for-you", async (c) => {
+    if (!(await withinLimit(`browse:${c.get("user").id}`, BROWSES_PER_MINUTE, 60))) return c.json({ error: "Too many requests. Wait a moment and try again." }, 429);
+    return c.json(await forYou(c.get("user").id));
   })
 
   .get("/genres", async (c) => {

@@ -1,9 +1,38 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { z } from "zod";
 import { withinLimit } from "../http/rate-limit.ts";
 import type { AppEnv } from "../http/security.ts";
 import { getTitle } from "./store.ts";
-import { backdrops, search, TmdbNotFound, TmdbUnavailable } from "./tmdb.ts";
+import { backdrops, extras, person, search, season, TmdbNotFound, TmdbUnavailable } from "./tmdb.ts";
+import { memo } from "./memo.ts";
+import type { PersonDetail, SeasonDetail, TitleExtras } from "./shared.ts";
+
+const HOUR_MS = 60 * 60 * 1000;
+const extrasKept = memo<TitleExtras>(12 * HOUR_MS);
+const seasonsKept = memo<SeasonDetail>(6 * HOUR_MS);
+const peopleKept = memo<PersonDetail>(24 * HOUR_MS);
+/** Forgets what TMDB answered (tests). */
+export const forgetCatalogExtras = (): void => {
+  extrasKept.clear();
+  seasonsKept.clear();
+  peopleKept.clear();
+};
+
+/** TMDB's answer, or the catalogue's not-found or unavailable. */
+async function fromTmdb<T>(c: Context<AppEnv>, load: () => Promise<T>) {
+  try {
+    return c.json(await load());
+  } catch (e: unknown) {
+    if (e instanceof TmdbNotFound) return c.json({ error: "not found" }, 404);
+    if (e instanceof TmdbUnavailable) {
+      console.error(e.message);
+      return c.json(unavailable, 502);
+    }
+    throw e;
+  }
+}
+const personParams = z.object({ id: z.coerce.number().int().positive() });
+const seasonParams = z.object({ id: z.coerce.number().int().positive(), n: z.coerce.number().int().min(0).max(500) });
 
 /**
  * Per user per minute. TMDB limits by address, and every user shares the
@@ -35,6 +64,27 @@ export const catalogRoutes = new Hono<AppEnv>()
       }
       throw e;
     }
+  })
+
+  // Before /:kind/:id, which would take "person" for a kind.
+  .get("/person/:id", async (c) => {
+    const parsed = personParams.safeParse(c.req.param());
+    if (!parsed.success) return c.json({ error: "not found" }, 404);
+    return fromTmdb(c, () => peopleKept(String(parsed.data.id), () => person(parsed.data.id)));
+  })
+
+  .get("/tv/:id/season/:n", async (c) => {
+    const parsed = seasonParams.safeParse(c.req.param());
+    if (!parsed.success) return c.json({ error: "not found" }, 404);
+    const { id, n } = parsed.data;
+    return fromTmdb(c, () => seasonsKept(`${id}:${n}`, () => season(id, n)));
+  })
+
+  .get("/:kind/:id/extras", async (c) => {
+    const parsed = titleParams.safeParse(c.req.param());
+    if (!parsed.success) return c.json({ error: "not found" }, 404);
+    const { kind, id } = parsed.data;
+    return fromTmdb(c, () => extrasKept(`${kind}:${id}`, () => extras(kind, id)));
   })
 
   .get("/:kind/:id/backdrops", async (c) => {

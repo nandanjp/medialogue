@@ -13,11 +13,48 @@ export type SearchResult = {
   originCountries: string[];
   originalLanguage: string;
   animation: boolean;
+  /** When it first aired or was released, `YYYY-MM-DD`: a catalogue says "Mar 2026", and "Coming" before it. */
+  firstAired: string | null;
+  /** TMDB's average out of 10, and how many votes make it: a score from a handful of votes means little. */
+  score: number | null;
+  votes: number;
+  /** TMDB's genre ids; the genre lists name them (GET /api/discover/genres). */
+  genreIds: number[];
+  overview: string;
+  backdropPath: string | null;
 };
 
-export type SearchPage = { results: SearchResult[]; page: number; totalPages: number };
+/** A person a search found: an actor or director, by their photo and what they are known for. */
+export type PersonResult = { id: number; name: string; profilePath: string | null; department: string; knownFor: string[] };
+
+/** `people` only from a search by name, and only on its first page. */
+export type SearchPage = { results: SearchResult[]; page: number; totalPages: number; people?: PersonResult[] };
 
 export type Season = { number: number; name: string; episodeCount: number; airDate: string | null; posterPath: string | null };
+
+/** Someone in a title's cast, by the part they played (and in a series, in how many episodes). */
+export type CastMember = { id: number; name: string; character: string; profilePath: string | null; episodes: number | null };
+/** Who made a title: its directors and writers (or a series' creators). */
+export type Maker = { id: number; name: string; job: string };
+/** What a title's page shows beyond its own facts, fetched apart so the cached title stays lean. */
+export type TitleExtras = { cast: CastMember[]; makers: Maker[]; similar: SearchResult[] };
+
+export type Episode = { number: number; name: string; overview: string; airDate: string | null; runtimeMinutes: number | null; stillPath: string | null; score: number | null };
+/** `cast` is this season's own: a show can change its whole cast between seasons. */
+export type SeasonDetail = { number: number; name: string; overview: string; airDate: string | null; posterPath: string | null; episodes: Episode[]; cast: CastMember[] };
+
+/** A person's page: who they are, and the titles they acted in or made, most known first. */
+export type PersonDetail = {
+  id: number;
+  name: string;
+  biography: string;
+  birthday: string | null;
+  placeOfBirth: string | null;
+  profilePath: string | null;
+  department: string;
+  /** Their parts: each title once, with the character (or job) beside it. */
+  credits: (SearchResult & { role: string })[];
+};
 
 export type TitleDetail = {
   kind: CatalogKind;

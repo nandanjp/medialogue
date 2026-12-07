@@ -75,6 +75,7 @@ async function toEntries(rows: { entry: Row; title: typeof titles.$inferSelect }
       progress,
       watchedEpisodes: watchedEpisodes(own, progress),
       totalEpisodes: totalEpisodes(own),
+      next: title.kind === "tv" ? nextEpisode(own, progress) : null,
       startedAt: entry.startedAt?.toISOString() ?? null,
       finishedAt: entry.finishedAt?.toISOString() ?? null,
       updatedAt: entry.updatedAt.toISOString(),
