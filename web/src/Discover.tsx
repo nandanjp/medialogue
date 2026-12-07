@@ -236,13 +236,15 @@ function Everything({ myHandle }: { myHandle: string | null }) {
         </div>
       )}
       <div className={LISTS}>
-        {(rows ?? ALL_ROWS.map((key) => ({ key, title: "", subtitle: "", items: undefined as SearchResult[] | undefined }))).map((row) => (
+        {(rows ?? ALL_ROWS.map((key) => ({ key, title: "", subtitle: "", items: undefined as SearchResult[] | undefined }))).map((row, i) => (
           <TitleList
             key={row.key}
             title={row.title}
             subtitle={row.subtitle}
             {...ROW_LOOK[row.key]}
-            items={row.items?.slice(0, TASTE)}
+            // The first list's #1 is the featured title above; the list goes on from #2.
+            items={i === 0 ? row.items?.slice(1, TASTE + 1) : row.items?.slice(0, TASTE)}
+            from={i === 0 ? 2 : 1}
             action={seeAll(browsePath(SEE_ALL[row.key]))}
             inLibrary={library.has}
             onAdd={library.add}
@@ -307,7 +309,7 @@ function OneKind({ kind }: { kind: BrowseKind }) {
     <div className="grid gap-10">
       {first.data === undefined ? <FeaturedTitleSkeleton /> : lead !== undefined && <FeaturedTitle item={lead} eyebrow={`#1 · ${slices[0]!.title}`} inLibrary={library.has} onAdd={library.add} />}
       <div className={LISTS}>
-        <SliceList {...slices[0]!} loaded={first} />
+        <SliceList {...slices[0]!} loaded={first} afterFeatured />
         {slices.slice(1).map((s) => (
           <Slice key={s.title} {...s} />
         ))}
@@ -319,7 +321,8 @@ function OneKind({ kind }: { kind: BrowseKind }) {
 function useSlice(f: BrowseFilters) {
   const href = browsePath(f);
   const query = href.slice(href.indexOf("?") + 1);
-  return useResource((signal) => api.browse(query, 1, signal).then((page) => page.results.slice(0, TASTE)), [query]);
+  // One more than a list shows, for the first list, whose #1 leads the page.
+  return useResource((signal) => api.browse(query, 1, signal).then((page) => page.results.slice(0, TASTE + 1)), [query]);
 }
 
 /** One slice of a kind: the first page of its full list, cut to a few. */
@@ -328,7 +331,7 @@ function Slice(spec: SliceSpec) {
 }
 
 /** A slice once asked for: its list, a failure with a retry, or nothing when it is empty. */
-function SliceList({ title, subtitle, filters: f, look, coming = false, loaded }: SliceSpec & { loaded: ReturnType<typeof useSlice> }) {
+function SliceList({ title, subtitle, filters: f, look, coming = false, loaded, afterFeatured = false }: SliceSpec & { loaded: ReturnType<typeof useSlice>; /** Its #1 is the featured title above: go on from #2. */ afterFeatured?: boolean }) {
   const library = useLibraryKeys();
   const { data, error, reload } = loaded;
   if (error !== null)
@@ -339,7 +342,8 @@ function SliceList({ title, subtitle, filters: f, look, coming = false, loaded }
       title={title}
       subtitle={subtitle}
       {...look}
-      items={data}
+      items={data?.slice(afterFeatured ? 1 : 0, (afterFeatured ? 1 : 0) + TASTE)}
+      from={afterFeatured ? 2 : 1}
       action={seeAll(browsePath(f))}
       // Coming soon is ordered by date, so the date stands where the number would.
       marker={coming ? (item) => <CalendarDay date={item.firstAired} /> : undefined}
