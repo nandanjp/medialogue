@@ -30,6 +30,7 @@ import {
 } from "@kujoforall/paper-ui";
 import { errorMessage } from "@/lib/format.ts";
 import { useResource } from "@kujoforall/paper-ui/hooks/use-resource";
+import { HeroStill } from "@/components/hero-still.tsx";
 
 /* Home (step 31), in Discover's manner: the show most likely to be picked up
    again, large, with its next episode a press away; beside it the rest on the go,
@@ -244,7 +245,7 @@ function UpNext({ entry, busy, onNext }: { entry: LibraryEntry; busy: boolean; o
           <Skeleton className="absolute inset-0 rounded-none" />
         </Loading>
       ) : (
-        picture !== null && <Image src={tmdbImage(picture, "w1280")} alt="" className="absolute inset-0 h-full w-full rounded-none [&_img]:h-full [&_img]:object-cover" />
+        <HeroStill path={picture} />
       )}
       <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/50 to-black/10" />
       <div className="relative grid min-h-72 content-end gap-3 p-5 sm:p-7 @5xl:min-h-[24rem]">

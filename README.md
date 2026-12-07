@@ -148,6 +148,10 @@ work.
 - [x] **40 — The library by status.** A table of the kit's for each status, as
       MyDramaList lists a library, each with its own search, filter, sort and columns,
       and each title's poster; the board and posters views are gone.
+- [x] **44 — A library worth reading.** A row opens a peek beside the list: status,
+      episode, dates and your rating changed there (ADR-0018). Each list shows what it
+      is read for: genres as coloured tags, airing or not, the share watched, your
+      rating from red to green.
 
 ## Configuration
 
@@ -190,7 +194,7 @@ work.
 | GET | `/api/discover/for-you` | "Because you watched" rows: TMDB's recommendations for the two titles most recently watched or finished, less what the library has |
 | POST | `/api/images` | Multipart `display`, `thumb` (JPEGs ≤ 1 MiB, ≤ 64 KiB), `width`, `height` |
 | GET | `/api/images/{id}[/thumb]` | A picture: to its owner, or to anyone when its review is public; 404 otherwise |
-| GET | `/api/library?status=` | Your entries, most recently changed first |
+| GET | `/api/library?status=` | Your entries, most recently changed first, each with its genres, runtime and your review's rating |
 | GET | `/api/library/{tv\|movie}/{tmdbId}` | `{ entry }`, null when not in your library |
 | PUT | `/api/library/{tv\|movie}/{tmdbId}` | `{ status, progress? }`: add, change status, set an episode |
 | POST | `/api/library/{tv\|movie}/{tmdbId}/next` | One more episode watched |

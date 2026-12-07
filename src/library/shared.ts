@@ -40,7 +40,10 @@ export type LibraryEntry = {
   startedAt: string | null;
   finishedAt: string | null;
   updatedAt: string;
-  title: TitleSummary;
+  /** Genres and length too, so the library can be read without opening each title. */
+  title: TitleSummary & { genres: string[]; runtimeMinutes: number | null };
+  /** Your review of the title as a whole, if written; its rating in stars (0.5–5), or null unrated. */
+  review: { rating: number | null } | null;
 };
 
 type SeasonCounts = Pick<Season, "number" | "episodeCount">[];

@@ -12,6 +12,7 @@ import { Badge, Button, IconTile, Image, Loading, Page, ProgressBar, RankedList,
 import { useResource } from "@kujoforall/paper-ui/hooks/use-resource";
 import { errorMessage, formatCount, yearOf } from "@/lib/format.ts";
 import { Failed, Missing } from "@/components/states.tsx";
+import { HeroStill } from "@/components/hero-still.tsx";
 
 /* One season of a series (step 28), in the title page's manner: a hero over the
    show's still with the season's poster and facts; its story and every episode
@@ -92,8 +93,10 @@ export function Season({ id, season }: { id: number; season: number }) {
 function Hero({ show, season: s, seen }: { show: TitleDetail; season: SeasonDetail; seen: number }) {
   return (
     <header className="dark relative isolate animate-rise-in overflow-hidden rounded-overlay bg-tint-hover shadow-edge">
-      {show.backdropPath !== null && <Image src={tmdbImage(show.backdropPath, "w1280")} alt="" className="absolute inset-0 h-full w-full rounded-none [&_img]:h-full [&_img]:object-cover" />}
+      <HeroStill path={show.backdropPath} />
       <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/60 to-black/15 @3xl:bg-gradient-to-r @3xl:from-black/90 @3xl:via-black/60 @3xl:to-black/5" />
+      {/* From a tablet, dark at the foot too: words that reach past the left's shade stay legible over a bright still. */}
+      <div aria-hidden className="absolute inset-0 hidden bg-gradient-to-t from-black/75 via-black/25 via-40% to-transparent @3xl:block" />
       <div className="relative flex flex-col gap-5 p-5 pt-24 sm:p-8 sm:pt-32 @3xl:flex-row @3xl:items-end @3xl:gap-8 @3xl:pt-28">
         <Poster path={s.posterPath ?? show.posterPath} alt="" size="w500" className="w-36 shrink-0 ring-1 ring-white/20 shadow-popover @3xl:w-52" />
         <div className="grid min-w-0 gap-2.5">

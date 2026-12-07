@@ -184,6 +184,29 @@ describe("library", needsDb, () => {
     assert.equal((await get("/api/library?status=binged", who.cookie)).status, 400);
   });
 
+  test("an entry carries its genres and its owner's own review of the whole title, nobody else's", async (t) => {
+    const id = show(t, { episode_run_time: [60] });
+    const a = await signedIn();
+    const b = await signedIn();
+    const review = (who: Person, query: string, body: unknown) => send("PATCH", `/api/reviews/tv/${id}/review${query}`, { cookie: who.cookie, body });
+    await put(a, `tv/${id}`, { status: "completed" });
+    await put(b, `tv/${id}`, { status: "completed" });
+
+    const entryOf = async (who: Person) => ((await (await get("/api/library", who.cookie)).json()) as LibraryEntry[])[0]!;
+    let mine = await entryOf(a);
+    assert.deepEqual([mine.title.genres, mine.title.runtimeMinutes, mine.review], [["Drama"], 60, null]);
+
+    // B's review, and A's of one season, are not A's review of the show.
+    assert.equal((await review(b, "", { rating: 5 })).status, 200);
+    assert.equal((await review(a, "?season=1", { rating: 2 })).status, 200);
+    assert.equal((await entryOf(a)).review, null);
+
+    assert.equal((await review(a, "", { rating: 4.5 })).status, 200);
+    mine = await entryOf(a);
+    assert.deepEqual(mine.review, { rating: 4.5 });
+    assert.deepEqual((await entryOf(b)).review, { rating: 5 });
+  });
+
   test("removing takes the title out of this library only", async (t) => {
     const id = show(t);
     await put(me, `tv/${id}`, { status: "planned" });

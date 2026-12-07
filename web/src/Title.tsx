@@ -16,6 +16,7 @@ import { Badge, IconTile, Loading, Skeleton, Image, Page, RankedList, RankedList
 import { useResource } from "@kujoforall/paper-ui/hooks/use-resource";
 import { formatCount, yearOf } from "@/lib/format.ts";
 import { Failed, Missing } from "@/components/states.tsx";
+import { HeroStill } from "@/components/hero-still.tsx";
 
 /* A title's page (step 28): a hero over its still (poster, names, facts and
    genres), then where it stands in the library and its story, its seasons (each
@@ -113,34 +114,45 @@ export function Title({ kind, id, myHandle }: { kind: CatalogKind; id: number; m
 function Hero({ title }: { title: TitleDetail }) {
   return (
     <header className="dark relative isolate animate-rise-in overflow-hidden rounded-overlay bg-tint-hover shadow-edge">
-      {title.backdropPath !== null && <Image src={tmdbImage(title.backdropPath, "w1280")} alt="" className="absolute inset-0 h-full w-full rounded-none [&_img]:h-full [&_img]:object-cover" />}
+      <HeroStill path={title.backdropPath} />
       {/* Dark at the foot (and from a tablet, the left), where the words are. */}
       <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/60 to-black/15 @3xl:bg-gradient-to-r @3xl:from-black/90 @3xl:via-black/60 @3xl:to-black/5" />
-      <div className="relative flex flex-col gap-5 p-5 pt-28 sm:p-8 sm:pt-36 @3xl:flex-row @3xl:items-end @3xl:gap-8 @3xl:pt-32">
-        {/* Large, and edged in light: on a darkened still its own dark edges otherwise melt into the picture. */}
-        <Poster path={title.posterPath} alt="" size="w500" className="w-36 shrink-0 ring-1 ring-white/20 shadow-popover @3xl:w-56" />
-        <div className="grid min-w-0 gap-2.5">
-          <h1 className="text-display text-on-media-ink [text-wrap:balance]">{title.name}</h1>
-          {title.originalName !== title.name && (
-            <p className="text-lead text-on-media-ink/75" lang={title.originalLanguage}>
-              {title.originalName}
-            </p>
-          )}
-          <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-sm text-on-media-ink/90">
-            <TitleLabel title={title} size="sm" />
-            {statusBadge(title)}
-            <span className="tabular-nums">{facts(title).join(" · ")}</span>
+      {/* From a tablet, dark at the foot too: words that reach past the left's shade stay legible over a bright still. */}
+      <div aria-hidden className="absolute inset-0 hidden bg-gradient-to-t from-black/75 via-black/25 via-40% to-transparent @3xl:block" />
+      {/* A phone has the poster small beside the names, the facts and genres across under both, so the
+          hero leaves room below it on the first screen; from a tablet the poster is large beside everything.
+          The first row takes any spare height, so the words sit at the foot, by the poster's. */}
+      <div className="relative grid grid-cols-[auto_minmax(0,1fr)] grid-rows-[1fr_auto_auto_auto_auto] items-end gap-x-4 gap-y-2 p-5 pt-28 sm:p-8 sm:pt-36 @3xl:gap-x-8 @3xl:gap-y-2.5 @3xl:pt-32">
+        {/* Edged in light: on a darkened still its own dark edges otherwise melt into the picture. */}
+        <Poster path={title.posterPath} alt="" size="w500" className="row-span-3 row-start-1 w-24 shrink-0 ring-1 ring-white/20 shadow-popover sm:w-32 @3xl:row-span-5 @3xl:w-56" />
+        <h1 className="col-start-2 row-start-2 text-2xl leading-tight sm:text-4xl font-bold tracking-tight text-on-media-ink [text-wrap:balance] @3xl:text-display">{title.name}</h1>
+        {title.originalName !== title.name && (
+          <p className="col-start-2 row-start-3 text-base text-on-media-ink/75 [text-wrap:balance] @3xl:text-lead" lang={title.originalLanguage}>
+            {title.originalName}
           </p>
-          {title.genres.length > 0 && (
-            <ul aria-label="Genres" className="flex flex-wrap gap-1.5 pt-1">
-              {title.genres.map((g) => (
-                <li key={g}>
-                  <Badge>{g}</Badge>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        )}
+        <p className="col-span-2 row-start-4 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 pt-1 text-sm text-on-media-ink/90 @3xl:col-span-1 @3xl:col-start-2 @3xl:pt-0">
+          <TitleLabel title={title} size="sm" />
+          {statusBadge(title)}
+          {/* Each fact kept whole, so a narrow hero breaks between them ("1,235 episodes", not "1,235 / episodes"). */}
+          <span className="flex flex-wrap gap-x-1.5 tabular-nums">
+            {facts(title).map((f, i) => (
+              <span key={i} className="whitespace-nowrap">
+                {i > 0 && "· "}
+                {f}
+              </span>
+            ))}
+          </span>
+        </p>
+        {title.genres.length > 0 && (
+          <ul aria-label="Genres" className="col-span-2 row-start-5 flex flex-wrap gap-1.5 @3xl:col-span-1 @3xl:col-start-2 @3xl:pt-1">
+            {title.genres.map((g) => (
+              <li key={g}>
+                <Badge>{g}</Badge>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </header>
   );
