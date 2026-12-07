@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Clock, ListTodo, PenLine, Play, Radio, Sparkles, Tv } from "lucide-react";
 import { api, type Account } from "./api.ts";
-import { libraryPath, Link, navigate, searchPath, titlePath, useCrumbs } from "./routing.ts";
+import { libraryPath, Link, navigate, titlePath, useCrumbs } from "./routing.ts";
 import { tmdbImage } from "../../src/catalog/shared.ts";
 import { formatProgress, type LibraryEntry } from "../../src/library/shared.ts";
 import { HOME_ROWS } from "../../src/discover/shared.ts";
@@ -21,7 +21,7 @@ import {
   ProgressBar,
   RankedList,
   RankedListSkeleton,
-  SearchField,
+  SpotlightTrigger,
   Section,
   Skeleton,
   TextLink,
@@ -47,10 +47,9 @@ const BAND = "grid gap-x-10 gap-y-12 @5xl:grid-cols-[minmax(0,2fr)_minmax(20rem,
 const PAIR = "grid gap-x-10 gap-y-12 @3xl:grid-cols-2";
 const ROW_LOOKS = { "airing-kdrama": { icon: Radio, color: "green" }, "airing-anime": { icon: Sparkles, color: "pink" } } as const;
 
-export function Home({ account }: { account: Account }) {
+export function Home({ account, onSearch }: { account: Account; onSearch: () => void }) {
   useCrumbs([{ label: "Home" }]);
   const toast = useToast();
-  const [text, setText] = useState("");
   // The whole library, split three ways below: what is on the go, what is planned, and what is finished but unreviewed.
   const { data: entries, error: libraryFailed, reload: loadLibrary, setData: setEntries } = useResource((signal) => api.library(undefined, signal), []);
   // Shows already under way first (the latest first), then those not yet started: the large one is the one most likely picked up again.
@@ -80,15 +79,8 @@ export function Home({ account }: { account: Account }) {
   return (
     <Page width="wide">
       <PageHeader title={`Hello, ${account.displayName.split(" ")[0]}`} lead={greeting(watching?.length ?? 0, planned.length)} />
-      <form
-        className="max-w-xl"
-        onSubmit={(e) => {
-          e.preventDefault();
-          navigate(searchPath(text.trim()));
-        }}
-      >
-        <SearchField value={text} onChange={setText} size="lg" placeholder="Search for a show, film or person" aria-label="Search for a show, film or person" />
-      </form>
+      {/* The app's one search, as in the sidebar: it opens ⌘K, where titles, people and pages are found. */}
+      <SpotlightTrigger onOpen={onSearch} size="lg" placeholder="Search shows, films and people" className="max-w-xl" />
 
       <div className="mt-12 grid gap-14">
         {libraryFailed !== null ? (

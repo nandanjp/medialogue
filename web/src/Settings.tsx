@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Check, Copy, Globe, LayoutGrid, List, Lock, MonitorSmartphone, Palette, Play, Star, Trash2, User, UserRound } from "lucide-react";
 import { api, type Account } from "./api.ts";
-import { Link, useCrumbs } from "./routing.ts";
+import { Link, navigate, settingsPath, useCrumbs, type SettingsSection as SettingsPart } from "./routing.ts";
 import { labelFor, tmdbImage } from "../../src/catalog/shared.ts";
 import { LABEL_COLOURS } from "@/components/title-label.tsx";
 import { useTitleView } from "@/components/title-rows.tsx";
@@ -18,7 +18,10 @@ import {
   IconTile,
   Input,
   ProgressBar,
-  SettingsLayout,
+  Page,
+  PageHeader,
+  TabNav,
+  type TabNavItem,
   SettingsSection,
   Skeleton,
   StatTile,
@@ -34,24 +37,28 @@ const PHRASE = "delete my account";
 
 type Profile = { handle: string | null; publicName: string | null };
 
-const SECTIONS = [
-  { id: "account", label: "Account", icon: User },
-  { id: "profile", label: "Public profile", icon: Globe },
-  { id: "appearance", label: "Appearance", icon: Palette },
-] as const;
-type SectionId = (typeof SECTIONS)[number]["id"];
+const SECTIONS: TabNavItem[] = [
+  { value: "account", label: "Account", href: settingsPath("account"), icon: User },
+  { value: "profile", label: "Public profile", href: settingsPath("profile"), icon: Globe },
+  { value: "appearance", label: "Appearance", href: settingsPath("appearance"), icon: Palette },
+];
 
-/* Settings as the kit's settings page: a menu of sections beside the open one,
-   which on a phone is the page itself, a section opening over it. */
-export function Settings({ account, onSignedOut, onProfile }: { account: Account; onSignedOut: () => void; onProfile: (profile: Profile) => void }) {
-  useCrumbs([{ label: "Settings" }]);
-  const [section, setSection] = useState<SectionId | null>("account");
+/* Settings as the app's other pages are: the kit's Page under its header, the
+   parts as the kit's TabNav, each part an address of its own (/settings,
+   /settings/profile, /settings/appearance), so Back and a shared link land on it. */
+export function Settings({ section, account, onSignedOut, onProfile }: { section: SettingsPart; account: Account; onSignedOut: () => void; onProfile: (profile: Profile) => void }) {
+  useCrumbs(section === "account" ? [{ label: "Settings" }] : [{ label: "Settings", href: settingsPath("account") }, { label: SECTIONS.find((s) => s.value === section)!.label as string }]);
   return (
-    <SettingsLayout sections={SECTIONS} current={section} onSelect={(id) => setSection(id as SectionId)} onBack={() => setSection(null)} width="wide" className="min-h-[calc(100dvh-2.75rem)]">
-      {section === "account" && <AccountSection account={account} onSignedOut={onSignedOut} toProfile={() => setSection("profile")} />}
-      {section === "profile" && <PublicProfile account={account} onSaved={onProfile} />}
-      {section === "appearance" && <Appearance />}
-    </SettingsLayout>
+    <Page width="wide">
+      <PageHeader title="Settings" lead="Your account, how you appear on public reviews, and how medialogue looks." />
+      <TabNav items={SECTIONS} current={section} label="Settings" link={Link} className="mb-8" />
+      {/* Keyed by the part, so a new one plays in. */}
+      <div key={section} className="animate-fade-in">
+        {section === "account" && <AccountSection account={account} onSignedOut={onSignedOut} toProfile={() => navigate(settingsPath("profile"))} />}
+        {section === "profile" && <PublicProfile account={account} onSaved={onProfile} />}
+        {section === "appearance" && <Appearance />}
+      </div>
+    </Page>
   );
 }
 

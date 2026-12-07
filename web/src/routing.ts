@@ -51,7 +51,7 @@ export type Route =
   | { page: "discover"; kind: BrowseKind | null }
   | { page: "community"; kind: BrowseKind | null }
   | { page: "browse"; filters: BrowseFilters }
-  | { page: "settings" }
+  | { page: "settings"; section: SettingsSection }
   | { page: "public-profile"; handle: string }
   | { page: "public-review"; handle: string; slug: string }
   | { page: "review"; kind: "tv" | "movie"; id: number; season: number | null }
@@ -83,7 +83,8 @@ export function parseRoute(path: string, search: string): Route {
   if (path === "/reviews") return { page: "reviews" };
   if (path === "/discover") return { page: "discover", kind: kindFrom(search) };
   if (path === "/discover/reviews") return { page: "community", kind: kindFrom(search) };
-  if (path === "/settings") return { page: "settings" };
+  const settings = /^\/settings(?:\/(profile|appearance))?$/.exec(path);
+  if (settings !== null) return { page: "settings", section: (settings[1] as SettingsSection | undefined) ?? "account" };
   const review = /^\/review\/(tv|movie)\/(\d+)$/.exec(path);
   if (review !== null) {
     const season = Number(new URLSearchParams(search).get("season"));
@@ -97,6 +98,10 @@ export function parseRoute(path: string, search: string): Route {
   if (title !== null) return { page: "title", kind: title[1] as "tv" | "movie", id: Number(title[2]) };
   return { page: "not-found" };
 }
+
+/** Settings' parts, each an address of its own (the kit's TabNav: links, not switches). */
+export type SettingsSection = "account" | "profile" | "appearance";
+export const settingsPath = (section: SettingsSection): string => (section === "account" ? "/settings" : `/settings/${section}`);
 
 export const libraryPath = (statuses: Status[] = []): string => (statuses.length === 0 ? "/library" : `/library?status=${statuses.join(",")}`);
 export const reviewPath = (kind: "tv" | "movie", id: number, season: number | null = null): string => `/review/${kind}/${id}${season === null ? "" : `?season=${season}`}`;

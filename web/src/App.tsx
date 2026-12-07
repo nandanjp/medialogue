@@ -166,15 +166,16 @@ export function App() {
         {/* Each screen brings its own kit layout (Page, DocumentLayout, CollectionLayout, SettingsLayout). */}
         <PageFrame framed={route.page === "not-found"} key={path}>
           <CrumbsContext value={setCrumbs}>
-            {route.page === "home" && <Home account={account} />}
+            {route.page === "home" && <Home account={account} onSearch={() => setJumping(true)} />}
             {route.page === "library" && <Library statuses={route.statuses} />}
             {route.page === "search" && <Search query={route.query} filters={route.filters} />}
             {route.page === "reviews" && <Reviews />}
             {route.page === "discover" && <Discover kind={route.kind} myHandle={account.handle} />}
-            {route.page === "browse" && <Browse filters={route.filters} />}
+            {route.page === "browse" && <Browse filters={route.filters} onSearch={() => setJumping(true)} />}
             {route.page === "community" && <CommunityReviews key={route.kind ?? "all"} kind={route.kind} myHandle={account.handle} />}
             {route.page === "settings" && (
               <Settings
+                section={route.section}
                 account={account}
                 onProfile={(profile) => setSession({ state: "signed-in", account: { ...account, ...profile } })}
                 onSignedOut={() => {
