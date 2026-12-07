@@ -74,15 +74,16 @@ export function TitleRows({
       items={items.map((item) => ({
         key: `${item.kind}:${item.externalId}`,
         href: titlePath(item.kind, item.externalId),
+        // The name whole; the original after it on the same line, cut short rather than wrapping.
         title: (
-          <>
-            {item.name}
+          <span className="flex min-w-0 items-baseline gap-1.5">
+            <span className="min-w-0 max-w-full shrink-0 truncate">{item.name}</span>
             {item.originalName !== item.name && (
-              <span className="ml-1.5 font-normal text-ink-tertiary" lang={item.originalLanguage}>
+              <span className="min-w-0 truncate font-normal text-ink-tertiary max-sm:hidden" lang={item.originalLanguage}>
                 {item.originalName}
               </span>
             )}
-          </>
+          </span>
         ),
         marker: marker?.(item),
         image: <Image src={still(item)} alt="" aspect={16 / 9} loading="lazy" className="rounded-none" />,
@@ -101,7 +102,7 @@ function Facts({ item, genreName }: { item: SearchResult; genreName: Map<number,
     <>
       <TitleLabel title={item} size="sm" />
       {item.year !== null && <span className="tabular-nums">{item.year}</span>}
-      {country !== undefined && <span>{new Intl.DisplayNames(["en"], { type: "region" }).of(country)}</span>}
+      {country !== undefined && <span className="max-sm:hidden">{new Intl.DisplayNames(["en"], { type: "region" }).of(country)}</span>}
       {item.score !== null && item.votes >= MIN_VOTES && (
         <span className="flex items-center gap-0.5 tabular-nums" aria-label={`Scored ${item.score} out of 10 on TMDB, from ${item.votes} votes`}>
           <Star className="size-3 fill-current text-tag-yellow-ink" aria-hidden />
@@ -109,7 +110,7 @@ function Facts({ item, genreName }: { item: SearchResult; genreName: Map<number,
           <span className="text-ink-tertiary max-sm:hidden">({item.votes.toLocaleString()})</span>
         </span>
       )}
-      {names.length > 0 && <span className="basis-full text-ink-tertiary">{names.join(" · ")}</span>}
+      {names.length > 0 && <span className="min-w-0 basis-full truncate text-ink-tertiary">{names.join(" · ")}</span>}
       {item.overview !== "" && <span className="mt-0.5 line-clamp-2 basis-full text-sm text-ink-secondary max-sm:hidden">{item.overview}</span>}
     </>
   );
