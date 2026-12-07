@@ -74,15 +74,16 @@ export function TitleRows({
       items={items.map((item) => ({
         key: `${item.kind}:${item.externalId}`,
         href: titlePath(item.kind, item.externalId),
+        // The name whole; the original after it on the same line, cut short rather than wrapping.
         title: (
-          <>
-            {item.name}
+          <span className="flex min-w-0 items-baseline gap-1.5">
+            <span className="min-w-0 max-w-full shrink-0 truncate">{item.name}</span>
             {item.originalName !== item.name && (
-              <span className="ml-1.5 font-normal text-ink-tertiary max-sm:hidden" lang={item.originalLanguage}>
+              <span className="min-w-0 truncate font-normal text-ink-tertiary max-sm:hidden" lang={item.originalLanguage}>
                 {item.originalName}
               </span>
             )}
-          </>
+          </span>
         ),
         marker: marker?.(item),
         image: <Image src={still(item)} alt="" aspect={16 / 9} loading="lazy" className="rounded-none" />,

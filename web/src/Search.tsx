@@ -2,11 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { LayoutGrid, List, SearchX, SlidersHorizontal, User, X } from "lucide-react";
 import { api } from "./api.ts";
 import { Link, navigate, NO_SEARCH_FILTERS, personPath, searchPath, useCrumbs, type SearchFilters } from "./routing.ts";
-import { labelFor, tmdbImage, type PersonResult, type SearchResult } from "../../src/catalog/shared.ts";
+import { labelFor, tmdbImage, type CatalogKind, type PersonResult, type SearchResult } from "../../src/catalog/shared.ts";
 import { TitleRows, useTitleView } from "@/components/title-rows.tsx";
 import { TmdbCredit } from "@/components/tmdb-credit.tsx";
 import { POSTER_GRID } from "@/components/poster-row.tsx";
-import { useMediaQuery } from "@kujoforall/paper-ui/hooks/use-media-query";
 import {
   Button,
   CollectionToolbar,
@@ -43,7 +42,7 @@ import {
   ToggleGroupItem,
   YearRangePicker,
 } from "@kujoforall/paper-ui";
-import { errorMessage } from "@/lib/format.ts";
+import { errorMessage, formatCount } from "@/lib/format.ts";
 
 /* Search (step 26), with the catalogue's tools: the titles TMDB finds by name, as the
    catalogue's list or posters, narrowed by type, kind and years and ordered by
@@ -61,6 +60,16 @@ const SORT_LABELS: Record<SearchFilters["sort"], string> = { relevance: "Best ma
 const TYPE_LABELS: Record<SearchFilters["type"], string> = { all: "Series and films", tv: "Series", movie: "Films" };
 
 type Results = { query: string; items: SearchResult[]; people: PersonResult[]; page: number; totalPages: number };
+
+/** A kind among what was found, and whether it is series, films or both (anime can be either). */
+type Kind = { label: string; of: Set<CatalogKind> };
+/** The kinds a type offers: a series type has no films' kinds. */
+const offered = (kinds: Kind[], type: SearchFilters["type"]) => kinds.filter((k) => type === "all" || k.of.has(type));
+/** A new type, dropping any chosen kind it does not offer, so the two cannot rule everything out. */
+const withType = (f: SearchFilters, type: SearchFilters["type"], kinds: Kind[]): SearchFilters => {
+  const keep = new Set(offered(kinds, type).map((k) => k.label));
+  return { ...f, type, labels: f.labels.filter((l) => keep.has(l)) };
+};
 
 const narrowed = (f: SearchFilters) => f.type !== "all" || f.labels.length > 0 || f.from !== null || f.to !== null;
 const narrowing = (f: SearchFilters) => (f.type !== "all" ? 1 : 0) + f.labels.length + (f.from !== null || f.to !== null ? 1 : 0);
@@ -81,7 +90,6 @@ function apply(items: SearchResult[], f: SearchFilters): SearchResult[] {
 
 export function Search({ query, filters }: { query: string; filters: SearchFilters }) {
   useCrumbs([{ label: "Search" }]);
-  const phone = useMediaQuery("(max-width: 39.99rem)");
   const [text, setText] = useState(query);
   const [results, setResults] = useState<Results | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -142,7 +150,11 @@ export function Search({ query, filters }: { query: string; filters: SearchFilte
     more();
   }, [results, loading, filters, shown.length]); // eslint-disable-line react-hooks/exhaustive-deps
   // The kinds among what was found: the kind filter offers only those.
-  const labels = useMemo(() => [...new Set((results?.items ?? []).map(labelFor))], [results]);
+  const labels = useMemo(() => {
+    const kinds = new Map<string, Set<CatalogKind>>();
+    for (const r of results?.items ?? []) kinds.set(labelFor(r), (kinds.get(labelFor(r)) ?? new Set()).add(r.kind));
+    return [...kinds].map(([label, of]) => ({ label, of }));
+  }, [results]);
 
   const viewSwitch = (
     <Segmented
@@ -190,15 +202,15 @@ export function Search({ query, filters }: { query: string; filters: SearchFilte
       />
       {results !== null && results.items.length > 0 && (
         <StickyBar top="top-11" className="-mx-2 mt-4 px-2 py-2">
-          {phone ? (
-            <div className="flex items-center gap-2">
+          {/* By the page's width, not the window's: beside the sidebar a tablet's page is a phone's. */}
+          <div className="flex items-center gap-2 @2xl:hidden">
               <FilterSheet filters={filters} labels={labels} onApply={set} />
               <span className="flex-1" />
               {sortChip}
               {viewSwitch}
             </div>
-          ) : (
             <CollectionToolbar
+              className="hidden @2xl:flex"
               filters={<FilterChips filters={filters} labels={labels} onChange={set} />}
               view={
                 <div className="flex items-center gap-2">
@@ -207,7 +219,6 @@ export function Search({ query, filters }: { query: string; filters: SearchFilte
                 </div>
               }
             />
-          )}
         </StickyBar>
       )}
       <div className="mt-6 grid gap-12">
@@ -232,7 +243,7 @@ export function Search({ query, filters }: { query: string; filters: SearchFilte
               <EmptyState compact icon={SearchX} title="Nothing found matches all of that" description="Try fewer filters, or other words." action={<Button onClick={() => set({ ...NO_SEARCH_FILTERS, sort: filters.sort })}>Clear filters</Button>} />
             ) : (
               shown.length > 0 && (
-                <Section title="Titles" icon={<IconTile icon={LayoutGrid} color="blue" />} description={narrowed(filters) ? `${shown.length} of ${results.items.length} found` : undefined}>
+                <Section title="Titles" icon={<IconTile icon={LayoutGrid} color="blue" />} description={narrowed(filters) ? `${formatCount(shown.length, "match", "matches")} among the first ${results.items.length} results${results.page < results.totalPages ? "; Show more looks further" : ""}` : undefined}>
                   <TitleRows label={`Titles called “${results.query}”`} items={shown} view={view} />
                 </Section>
               )
@@ -276,7 +287,7 @@ function People({ people }: { people: PersonResult[] }) {
 const yearsLabel = (f: SearchFilters) => (f.from === null && f.to === null ? "Any year" : f.from === f.to ? String(f.from) : `${f.from ?? "…"}–${f.to ?? "now"}`);
 
 /** On a wide screen: each filter a chip, applied as it is chosen. */
-function FilterChips({ filters, labels, onChange }: { filters: SearchFilters; labels: string[]; onChange: (f: SearchFilters) => void }) {
+function FilterChips({ filters, labels, onChange }: { filters: SearchFilters; labels: Kind[]; onChange: (f: SearchFilters) => void }) {
   return (
     <>
       <DropdownMenu>
@@ -284,7 +295,7 @@ function FilterChips({ filters, labels, onChange }: { filters: SearchFilters; la
           <FilterChip active={filters.type !== "all"}>{TYPE_LABELS[filters.type]}</FilterChip>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
-          <DropdownMenuRadioGroup value={filters.type} onValueChange={(v) => onChange({ ...filters, type: v as SearchFilters["type"] })}>
+          <DropdownMenuRadioGroup value={filters.type} onValueChange={(v) => onChange(withType(filters, v as SearchFilters["type"], labels))}>
             {(Object.keys(TYPE_LABELS) as SearchFilters["type"][]).map((t) => (
               <DropdownMenuRadioItem key={t} value={t}>
                 {TYPE_LABELS[t]}
@@ -298,7 +309,7 @@ function FilterChips({ filters, labels, onChange }: { filters: SearchFilters; la
           <FilterChip active={filters.labels.length > 0}>{filters.labels.length === 0 ? "Any kind" : filters.labels.length <= 2 ? filters.labels.join(", ") : `${filters.labels.length} kinds`}</FilterChip>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
-          {labels.map((l) => (
+          {offered(labels, filters.type).map(({ label: l }) => (
             <DropdownMenuCheckboxItem
               key={l}
               checked={filters.labels.includes(l)}
@@ -322,7 +333,7 @@ function FilterChips({ filters, labels, onChange }: { filters: SearchFilters; la
 }
 
 /** On a phone: one Filters button, opening the filters in a sheet; nothing changes until Show. */
-function FilterSheet({ filters, labels, onApply }: { filters: SearchFilters; labels: string[]; onApply: (f: SearchFilters) => void }) {
+function FilterSheet({ filters, labels, onApply }: { filters: SearchFilters; labels: Kind[]; onApply: (f: SearchFilters) => void }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(filters);
   const count = narrowing(filters);
@@ -351,7 +362,7 @@ function FilterSheet({ filters, labels, onApply }: { filters: SearchFilters; lab
             <Segmented
               label="Type"
               value={draft.type}
-              onChange={(type) => setDraft({ ...draft, type })}
+              onChange={(type) => setDraft(withType(draft, type, labels))}
               options={(Object.keys(TYPE_LABELS) as SearchFilters["type"][]).map((t) => ({ value: t, label: t === "all" ? "Both" : TYPE_LABELS[t] }))}
             />
           </div>
@@ -360,7 +371,7 @@ function FilterSheet({ filters, labels, onApply }: { filters: SearchFilters; lab
               Kind
             </Text>
             <ToggleGroup type="multiple" variant="secondary" value={draft.labels} onValueChange={(next) => setDraft({ ...draft, labels: next })} aria-label="Kind" className="flex flex-wrap justify-start gap-2">
-              {labels.map((l) => (
+              {offered(labels, draft.type).map(({ label: l }) => (
                 <ToggleGroupItem key={l} value={l} className="px-3">
                   {l}
                 </ToggleGroupItem>
