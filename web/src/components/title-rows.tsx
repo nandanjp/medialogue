@@ -8,7 +8,8 @@ import { POSTER_GRID, PosterCard } from "@/components/poster-row.tsx";
 import { StatusBadge } from "@/components/status-badge.tsx";
 import { TitleLabel } from "@/components/title-label.tsx";
 import { useLibraryKeys } from "@/lib/library-keys.ts";
-import { Button, Image, RankedList, Tooltip } from "@kujoforall/paper-ui";
+import { Button, Checkbox, Image, RankedList, Tooltip } from "@kujoforall/paper-ui";
+import type { Selection } from "@kujoforall/paper-ui/hooks/use-selection";
 
 /** Votes a TMDB score needs before it is shown: from fewer, it means little. */
 const MIN_VOTES = 10;
@@ -44,6 +45,7 @@ export function TitleRows({
   numbered = false,
   marker,
   role,
+  selection = null,
 }: {
   /** Names the list for a screen reader. */
   label: string;
@@ -54,10 +56,13 @@ export function TitleRows({
   marker?: (item: SearchResult) => ReactNode;
   /** A part or job beside each title, on a person's page, as said: "as Yoon Se-ri", "Director". */
   role?: (item: SearchResult) => string | null;
+  /** While picking several to add (useAddMany): a row is a tick box, not a link; those in the library are not offered. */
+  selection?: Selection | null;
 }) {
   const library = useLibraryKeys();
   const genreName = useGenreNames();
-  if (view === "grid")
+  // Picking is done in the list, where each row has room for its tick box.
+  if (view === "grid" && selection === null)
     return (
       <ul className={POSTER_GRID} aria-label={label}>
         {items.map((item) => (
@@ -74,11 +79,21 @@ export function TitleRows({
       imageShape="wide"
       imageSize="lg"
       link={Link}
-      items={items.map((item) => ({
-        key: `${item.kind}:${item.externalId}`,
-        href: titlePath(item.kind, item.externalId),
+      items={items.map((item) => {
+        const key = `${item.kind}:${item.externalId}`;
+        const status = library.status(item.kind, item.externalId);
+        const picking = selection !== null && status === null;
+        return {
+        key,
+        selected: picking && selection.ids.has(key),
+        href: picking ? undefined : titlePath(item.kind, item.externalId),
         // The name whole; the original after it on the same line, cut short rather than wrapping.
         title: (
+          <>
+          {picking && (
+            // The whole row picks: a button stretched over it, as the link would be. For a pointer only: the tick box is the control to the keyboard and to a screen reader.
+            <button type="button" tabIndex={-1} aria-hidden className="stretched-link float-left size-0 p-0" onClick={(e) => selection.toggle(key, e.shiftKey)} />
+          )}
           <span className="flex min-w-0 items-baseline gap-1.5">
             <span className="min-w-0 max-w-full shrink-0 truncate">{item.name}</span>
             {item.originalName !== item.name && (
@@ -87,12 +102,18 @@ export function TitleRows({
               </span>
             )}
           </span>
+          </>
         ),
         marker: marker?.(item),
         image: <Image src={still(item)} alt="" aspect={16 / 9} loading="lazy" className="rounded-none" />,
         meta: <Facts item={item} genreName={genreName} role={role?.(item) ?? null} />,
-        trailing: <Owned status={library.status(item.kind, item.externalId)} onAdd={() => library.add(item.kind, item.externalId)} name={item.name} />,
-      }))}
+        trailing: picking ? (
+          <Checkbox checked={selection.ids.has(key)} onCheckedChange={() => selection.toggle(key, false)} aria-label={`Pick ${item.name}`} />
+        ) : (
+          <Owned status={status} onAdd={() => library.add(item.kind, item.externalId)} name={item.name} />
+        ),
+      };
+      })}
     />
   );
 }

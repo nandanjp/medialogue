@@ -118,6 +118,10 @@ work.
       photo, when and where they were born, their story, and their work as the
       catalogue's rows, each with the part they played, best known first, by series or
       films.
+- [x] **30 — Add several at once.** Select in the catalogue, search, a person's work or
+      More like this puts a tick box on every title not yet in the library; a bar counts
+      them; Add opens three steps: which list, a look over what is going in (any can be
+      taken out), and the adding, one after another, with what did not go in said.
 
 ## Configuration
 

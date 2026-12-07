@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Layers, Sparkles, User, Users } from "lucide-react";
 import { api, NotFound } from "./api.ts";
 import { Link, personPath, seasonPath, searchPath, useCrumbs } from "./routing.ts";
@@ -8,6 +8,7 @@ import { Poster } from "@/components/poster.tsx";
 import { CommunityPanel } from "@/components/community-panel.tsx";
 import { ReviewsPanel } from "@/components/reviews-panel.tsx";
 import { TitleLabel } from "@/components/title-label.tsx";
+import { useAddMany } from "@/components/add-many.tsx";
 import { TitleRows } from "@/components/title-rows.tsx";
 import { TmdbCredit } from "@/components/tmdb-credit.tsx";
 import { Badge, Button, IconTile, Image, Loading, Page, RankedList, RankedListSkeleton, Section, Skeleton } from "@kujoforall/paper-ui";
@@ -51,6 +52,8 @@ export function Title({ kind, id, myHandle }: { kind: CatalogKind; id: number; m
   // Extras are their own request: the page stands without them, and they fill in as they come.
   const extras = useResource((signal) => api.titleExtras(kind, id, signal), [kind, id]);
   useCrumbs([{ label: "Search", href: searchPath("") }, { label: title?.name ?? "…" }]);
+  const similar = useMemo(() => extras.data?.similar.slice(0, SIMILAR_SHOWN) ?? [], [extras.data]);
+  const many = useAddMany(similar);
 
   if (error instanceof NotFound)
     return <Missing title="TMDB has no such title" description="It may have been removed, or the link is wrong." href="/search" action="Search for it" />;
@@ -95,12 +98,13 @@ export function Title({ kind, id, myHandle }: { kind: CatalogKind; id: number; m
           </aside>
         </div>
         {(extras.loading || (more !== undefined && more.similar.length > 0)) && (
-          <Section title="More like this" icon={<IconTile icon={Sparkles} color="purple" />} description="Recommended on TMDB for people who liked it">
-            {more === undefined ? <RankedListSkeleton count={4} imageShape="wide" imageSize="lg" /> : <TitleRows label="More like this" items={more.similar.slice(0, SIMILAR_SHOWN)} view="list" />}
+          <Section title="More like this" icon={<IconTile icon={Sparkles} color="purple" />} description="Recommended on TMDB for people who liked it" aside={similar.length > 1 ? many.button : undefined}>
+            {more === undefined ? <RankedListSkeleton count={4} imageShape="wide" imageSize="lg" /> : <TitleRows label="More like this" items={similar} view="list" selection={many.selection} />}
           </Section>
         )}
         <TmdbCredit />
       </div>
+      {many.bar}
     </Page>
   );
 }

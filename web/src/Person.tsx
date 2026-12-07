@@ -3,6 +3,7 @@ import { LayoutGrid, List, User } from "lucide-react";
 import { api, NotFound } from "./api.ts";
 import { searchPath, useCrumbs } from "./routing.ts";
 import { tmdbImage, type PersonDetail } from "../../src/catalog/shared.ts";
+import { useAddMany } from "@/components/add-many.tsx";
 import { TitleRows, useTitleView } from "@/components/title-rows.tsx";
 import { TmdbCredit } from "@/components/tmdb-credit.tsx";
 import { Button, IconTile, Loading, Page, RankedListSkeleton, Section, Segmented, Skeleton } from "@kujoforall/paper-ui";
@@ -34,6 +35,7 @@ export function Person({ id }: { id: number }) {
   const [whole, setWhole] = useState(false);
 
   const credits = useMemo(() => (person === undefined ? [] : person.credits.filter((c) => kind === "all" || c.kind === kind)), [person, kind]);
+  const many = useAddMany(credits);
   const has = useMemo(() => ({ tv: person?.credits.some((c) => c.kind === "tv") ?? false, movie: person?.credits.some((c) => c.kind === "movie") ?? false }), [person]);
 
   if (error instanceof NotFound) return <Missing title="TMDB has no such person" description="The link may be wrong." href="/search" action="Search for them" />;
@@ -80,7 +82,8 @@ export function Person({ id }: { id: number }) {
           icon={<IconTile icon={LayoutGrid} color="blue" />}
           description={kind === "all" ? undefined : formatCount(credits.length, kind === "tv" ? "series" : "film", kind === "tv" ? "series" : "films")}
           aside={
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {many.button}
               {has.tv && has.movie && (
                 <Segmented
                   label="Show"
@@ -112,6 +115,7 @@ export function Person({ id }: { id: number }) {
               label={`${person.name}'s titles`}
               items={credits}
               view={view}
+              selection={many.selection}
               role={(item) => {
                 const r = roles.get(`${item.kind}:${item.externalId}`);
                 return r === undefined || r === "" ? null : acting ? `as ${r}` : r;
@@ -121,6 +125,7 @@ export function Person({ id }: { id: number }) {
         </Section>
         <TmdbCredit />
       </div>
+      {many.bar}
     </Page>
   );
 }

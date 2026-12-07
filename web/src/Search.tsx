@@ -3,6 +3,7 @@ import { LayoutGrid, List, SearchX, SlidersHorizontal, User, X } from "lucide-re
 import { api } from "./api.ts";
 import { Link, navigate, NO_SEARCH_FILTERS, personPath, searchPath, useCrumbs, type SearchFilters } from "./routing.ts";
 import { labelFor, tmdbImage, type CatalogKind, type PersonResult, type SearchResult } from "../../src/catalog/shared.ts";
+import { useAddMany } from "@/components/add-many.tsx";
 import { TitleRows, useTitleView } from "@/components/title-rows.tsx";
 import { TmdbCredit } from "@/components/tmdb-credit.tsx";
 import { POSTER_GRID } from "@/components/poster-row.tsx";
@@ -144,6 +145,7 @@ export function Search({ query, filters }: { query: string; filters: SearchFilte
   };
 
   const shown = useMemo(() => (results === null ? [] : apply(results.items, filters)), [results, filters]);
+  const many = useAddMany(shown);
   // Narrowed to a few, it fetches on by itself, up to a few of TMDB's pages, so a filter is not
   // judged on the first twenty found alone. Further is Show more's.
   useEffect(() => {
@@ -211,6 +213,7 @@ export function Search({ query, filters }: { query: string; filters: SearchFilte
           <div className="flex items-center gap-2 @2xl:hidden">
               <FilterSheet filters={filters} labels={labels} onApply={set} />
               <span className="flex-1" />
+              {many.button}
               {sortChip}
               {viewSwitch}
             </div>
@@ -219,6 +222,7 @@ export function Search({ query, filters }: { query: string; filters: SearchFilte
               filters={<FilterChips filters={filters} labels={labels} onChange={set} />}
               view={
                 <div className="flex items-center gap-2">
+                  {many.button}
                   {sortChip}
                   {viewSwitch}
                 </div>
@@ -249,7 +253,7 @@ export function Search({ query, filters }: { query: string; filters: SearchFilte
             ) : (
               shown.length > 0 && (
                 <Section title="Titles" icon={<IconTile icon={LayoutGrid} color="blue" />} description={narrowed(filters) ? `${formatCount(shown.length, "match", "matches")} among the first ${results.items.length} results${results.page < results.totalPages ? "; Show more looks further" : ""}` : undefined}>
-                  <TitleRows label={`Titles called “${results.query}”`} items={shown} view={view} />
+                  <TitleRows label={`Titles called “${results.query}”`} items={shown} view={view} selection={many.selection} />
                 </Section>
               )
             )}
@@ -258,6 +262,7 @@ export function Search({ query, filters }: { query: string; filters: SearchFilte
           </>
         ) : null}
       </div>
+      {many.bar}
     </Page>
   );
 }

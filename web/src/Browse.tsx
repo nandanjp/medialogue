@@ -5,6 +5,7 @@ import { browsePath, discoverPath, navigate, useCrumbs } from "./routing.ts";
 import type { SearchResult } from "../../src/catalog/shared.ts";
 import { BROWSE_KIND_LABELS, BROWSE_SORTS, browseType, THEMES, type BrowseFilters, type BrowseSort, type Genre, type ThemeKey } from "../../src/discover/shared.ts";
 import { CalendarDay } from "@/components/calendar-day.tsx";
+import { useAddMany } from "@/components/add-many.tsx";
 import { TitleRows, useTitleView } from "@/components/title-rows.tsx";
 import { KIND_GROUPS, KindChoice, useKindDraft } from "@/components/kind-choice.tsx";
 import { POSTER_GRID } from "@/components/poster-row.tsx";
@@ -86,6 +87,7 @@ export function Browse({ filters }: { filters: BrowseFilters }) {
   }, [type, filters.kind]);
 
   const [results, setResults] = useState<{ query: string; items: SearchResult[]; page: number; totalPages: number } | null>(null);
+  const many = useAddMany(results?.items ?? []);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -154,6 +156,7 @@ export function Browse({ filters }: { filters: BrowseFilters }) {
     <div className="flex items-center gap-2 @3xl:hidden">
       <FilterSheet filters={filters} genres={genres} onApply={set} />
       <span className="flex-1" />
+      {many.button}
       {sortChip}
       {viewSwitch}
     </div>
@@ -162,6 +165,7 @@ export function Browse({ filters }: { filters: BrowseFilters }) {
       filters={<FilterChips filters={filters} genres={genres} patch={patch} clear={() => set(cleared(filters))} />}
       view={
         <div className="flex items-center gap-2">
+          {many.button}
           {sortChip}
           {viewSwitch}
         </div>
@@ -192,6 +196,7 @@ export function Browse({ filters }: { filters: BrowseFilters }) {
             <TitleRows
               label={label}
               items={results.items}
+              selection={many.selection}
               view={view}
               numbered={filters.sort === "popular" || filters.sort === "rating"}
               // Newest and coming soon are ordered by date, so the date stands where a rank would.
@@ -202,6 +207,7 @@ export function Browse({ filters }: { filters: BrowseFilters }) {
           <TmdbCredit />
         </>
       )}
+      {many.bar}
     </CollectionLayout>
   );
 }
