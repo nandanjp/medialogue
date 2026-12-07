@@ -1,6 +1,6 @@
 # ADR-0017 — The library and the reviews are the kit's databases
 
-**Status:** Accepted · 2026-12-05 · supersedes ADR-0011
+**Status:** Accepted · 2026-12-05 · supersedes ADR-0011 · a library row opens a peek since ADR-0018
 
 ## Context
 ADR-0011 made the library a hand-built table, grouped by status and filtered by
