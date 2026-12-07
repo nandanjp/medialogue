@@ -113,25 +113,30 @@ export function LibraryPanel({ title }: { title: TitleDetail }) {
 
       {(tracksEpisodes || offerNext) && (
         <Property icon={TrendingUp} label="Progress">
-          {tracksEpisodes && entry !== null && (
-            // On a narrow screen the words drop under the bar rather than break mid-count ("0 of" / "104").
-            <span className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1.5 text-sm">
-              <ProgressBar size="sm" value={entry.watchedEpisodes} max={entry.totalEpisodes} label="Episodes watched" className="w-24" />
-              <span className="whitespace-nowrap tabular-nums text-ink-secondary">
-                {entry.progress === null ? "Not started" : formatProgress(entry.progress)} · {next === null && title.airing ? "caught up, " : ""}
-                {entry.watchedEpisodes} of {entry.totalEpisodes}
+          {/* Where you are on one line, what to do about it on the next, each with room to press. */}
+          <div className="grid w-full gap-3 py-1">
+            {tracksEpisodes && entry !== null && (
+              // On a narrow screen the words drop under the bar rather than break mid-count ("0 of" / "104").
+              <span className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1.5 text-sm">
+                <ProgressBar size="sm" value={entry.watchedEpisodes} max={entry.totalEpisodes} label="Episodes watched" className="w-28" />
+                <span className="whitespace-nowrap tabular-nums text-ink-secondary">
+                  {entry.progress === null ? "Not started" : formatProgress(entry.progress)} · {next === null && title.airing ? "caught up, " : ""}
+                  {entry.watchedEpisodes} of {entry.totalEpisodes}
+                </span>
               </span>
-            </span>
-          )}
-          {offerNext && (
-            <Button size="sm" loading={busy} onClick={() => run(() => api.watchedNext(title.kind, title.externalId))}>
-              <SkipForward />
-              Watched {formatProgress(next!)}
-            </Button>
-          )}
-          {tracksEpisodes && entry !== null && (
-            <EpisodeStepper title={title} current={entry.progress} onSave={(progress) => run(() => api.setEntry(title.kind, title.externalId, entry.status, progress))} />
-          )}
+            )}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+              {offerNext && (
+                <Button size="sm" loading={busy} onClick={() => run(() => api.watchedNext(title.kind, title.externalId))}>
+                  <SkipForward />
+                  Watched {formatProgress(next!)}
+                </Button>
+              )}
+              {tracksEpisodes && entry !== null && (
+                <EpisodeStepper title={title} current={entry.progress} onSave={(progress) => run(() => api.setEntry(title.kind, title.externalId, entry.status, progress))} />
+              )}
+            </div>
+          </div>
         </Property>
       )}
 
@@ -170,7 +175,7 @@ function EpisodeStepper({ title, current, onSave }: { title: TitleDetail; curren
   };
   const max = seasons.find((s) => s.number === season)?.episodeCount ?? 1;
   return (
-    <span className="flex flex-wrap items-center gap-2 px-1.5 text-sm">
+    <span className="flex flex-wrap items-center gap-2 text-sm">
       {seasons.length > 1 && (
         <Select
           value={String(season)}

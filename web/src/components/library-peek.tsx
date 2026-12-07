@@ -6,6 +6,7 @@ import type { LibraryEntry } from "../../../src/library/shared.ts";
 import { LibraryPanel } from "@/components/library-panel.tsx";
 import { Poster } from "@/components/poster.tsx";
 import { TitleLabel } from "@/components/title-label.tsx";
+import { CastList } from "@/components/cast-list.tsx";
 import { genreColor, lengthText, runOf } from "@/lib/library-facts.ts";
 import { errorMessage, formatCount, yearOf } from "@/lib/format.ts";
 import {
@@ -39,7 +40,8 @@ export function LibraryPeek({ entry, onClose, onChanged }: { entry: LibraryEntry
   const shown = entry ?? last;
   return (
     <Sheet open={entry !== null} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent side="right">{shown !== null && <PeekBody key={`${shown.title.kind}:${shown.title.externalId}`} entry={shown} onChanged={onChanged} />}</SheetContent>
+      {/* Wider than the kit's sheet, so the cast sits two to a row. */}
+      <SheetContent side="right" className="w-[min(40rem,100vw)]">{shown !== null && <PeekBody key={`${shown.title.kind}:${shown.title.externalId}`} entry={shown} onChanged={onChanged} />}</SheetContent>
     </Sheet>
   );
 }
@@ -49,6 +51,8 @@ function PeekBody({ entry, onChanged }: { entry: LibraryEntry; onChanged: () => 
   const { kind, externalId, name } = entry.title;
   // The status and episode controls need the seasons, which only the full title has.
   const { data: detail, error, reload } = useResource((signal) => api.title(kind, externalId, signal), [kind, externalId]);
+  // The cast comes apart from the title, as on its page; a failure only leaves it out.
+  const { data: extras, error: noExtras } = useResource((signal) => api.titleExtras(kind, externalId, signal), [kind, externalId]);
   const [rating, setRating] = useState(entry.review?.rating ?? null);
   const run = runOf(entry);
   const facts = [yearOf(entry.title.releasedOn), kind === "tv" && entry.totalEpisodes > 0 && formatCount(entry.totalEpisodes, "episode"), lengthText(entry)].filter(Boolean);
@@ -65,14 +69,15 @@ function PeekBody({ entry, onChanged }: { entry: LibraryEntry; onChanged: () => 
   return (
     <>
       <SheetHeader>
-        <SheetTitle>{name}</SheetTitle>
-        {detail !== undefined && detail.originalName !== name && <SheetDescription>{detail.originalName}</SheetDescription>}
-      </SheetHeader>
-      <SheetBody className="grid content-start gap-6">
-        <div className="flex gap-4">
-          <Poster path={entry.title.posterPath} alt="" size="w185" className="w-24 shrink-0" />
-          <div className="grid content-start gap-2">
-            <div className="flex flex-wrap gap-1">
+        <div className="flex gap-5 pr-8">
+          <Poster path={entry.title.posterPath} alt="" size="w342" className="w-32 shrink-0 sm:w-36" />
+          <div className="grid min-w-0 content-start gap-3">
+            <div className="grid gap-1">
+              <SheetTitle className="text-2xl leading-tight font-semibold text-balance">{name}</SheetTitle>
+              {detail !== undefined && detail.originalName !== name && <SheetDescription className="text-base">{detail.originalName}</SheetDescription>}
+            </div>
+            {facts.length > 0 && <p className="text-base text-ink-secondary tabular-nums">{facts.join(" · ")}</p>}
+            <div className="flex flex-wrap gap-1.5">
               <TitleLabel title={entry.title} />
               <Badge color={run.color}>{run.name}</Badge>
               {entry.title.genres.map((g) => (
@@ -81,23 +86,23 @@ function PeekBody({ entry, onChanged }: { entry: LibraryEntry; onChanged: () => 
                 </Badge>
               ))}
             </div>
-            <p className="text-sm text-ink-secondary tabular-nums">{facts.join(" · ")}</p>
           </div>
         </div>
-
+      </SheetHeader>
+      <SheetBody className="@container grid content-start gap-8">
         {detail === undefined ? (
           error !== null ? (
             <ErrorState compact title="This title couldn't be loaded" detail={errorMessage(error)} action={<Button size="sm" onClick={reload}>Try again</Button>} />
           ) : (
-            <Loading label="Loading the title" className="grid gap-2">
-              <Skeleton className="h-7 w-64" />
-              <Skeleton className="h-7 w-72" />
-              <Skeleton className="h-16 w-full" />
+            <Loading label="Loading the title" className="grid gap-3">
+              <Skeleton className="h-8 w-64" />
+              <Skeleton className="h-16 w-80" />
+              <Skeleton className="h-20 w-full" />
             </Loading>
           )
         ) : (
           <>
-            <div className="grid gap-1">
+            <div className="grid gap-2">
               <LibraryPanel title={detail} />
               <PropertyList aria-label="Your review">
                 <Property icon={Star} label="Rating">
@@ -105,9 +110,10 @@ function PeekBody({ entry, onChanged }: { entry: LibraryEntry; onChanged: () => 
                 </Property>
               </PropertyList>
             </div>
-            {detail.overview !== "" && <p className="line-clamp-6 text-sm leading-relaxed text-ink-secondary">{detail.overview}</p>}
+            {detail.overview !== "" && <p className="text-base leading-relaxed text-ink-secondary">{detail.overview}</p>}
           </>
         )}
+        {noExtras === null && <CastList cast={extras?.cast} isSeries={kind === "tv"} />}
       </SheetBody>
       <SheetFooter>
         <Button variant="ghost" onClick={() => navigate(reviewPath(kind, externalId))}>
