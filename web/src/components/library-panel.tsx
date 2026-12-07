@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { CalendarDays, ChevronDown, CircleDot, Plus, SkipForward, TrendingUp, X } from "lucide-react";
 import { api } from "../api.ts";
 import type { TitleDetail } from "../../../src/catalog/shared.ts";
-import { STATUSES, formatProgress, nextEpisode, type LibraryEntry, type Progress, type Status } from "../../../src/library/shared.ts";
-import { StatusBadge } from "@/components/status-badge.tsx";
+import { STATUSES, STATUS_LABELS, formatProgress, nextEpisode, type LibraryEntry, type Progress, type Status } from "../../../src/library/shared.ts";
+import { STATUS_COLOR, StatusBadge } from "@/components/status-badge.tsx";
 import {
   Button,
   DropdownMenu,
@@ -17,7 +17,6 @@ import {
   Property,
   PropertyList,
   Select,
-  SelectMenu,
   SelectContent,
   SelectItem,
   SelectTrigger,
@@ -71,7 +70,8 @@ export function LibraryPanel({ title }: { title: TitleDetail }) {
   const offerNext = isShow && next !== null && (entry === null || entry.status === "planned");
 
   return (
-    <PropertyList aria-label="In your library">
+    // Full-size controls need more than the kit's 4px between rows to read as separate rows.
+    <PropertyList aria-label="In your library" className="gap-3">
       <Property icon={CircleDot} label="Status">
         {entry === null ? (
           <DropdownMenu>
@@ -92,7 +92,22 @@ export function LibraryPanel({ title }: { title: TitleDetail }) {
           </DropdownMenu>
         ) : (
           <>
-            <SelectMenu label="Status" value={entry.status} options={STATUSES} onChange={setStatus} render={(s) => <StatusBadge status={s} />} disabled={busy} />
+            {/* A full-size control, as tall and as legible as the episode stepper beside it. */}
+            <Select value={entry.status} onValueChange={(v) => setStatus(v as Status)} disabled={busy}>
+              <SelectTrigger size="sm" aria-label="Status" className="w-auto gap-2">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {STATUSES.map((s) => (
+                  <SelectItem key={s} value={s}>
+                    <span className="flex items-center gap-2">
+                      <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: `var(--tag-${STATUS_COLOR[s]}-ink)` }} />
+                      {STATUS_LABELS[s]}
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <Tooltip content="Remove from library">
               <Button
                 variant="ghost"
@@ -115,7 +130,7 @@ export function LibraryPanel({ title }: { title: TitleDetail }) {
         <Property icon={TrendingUp} label="Progress">
           {tracksEpisodes && entry !== null ? (
             // The stepper is where you are and how to move on (+ is the next episode), so nothing else repeats it.
-            <span className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-2 text-body sm:text-sm">
               <EpisodeStepper title={title} current={entry.progress} onSave={(progress) => run(() => api.setEntry(title.kind, title.externalId, entry.status, progress))} />
               <span className="flex items-center gap-2 whitespace-nowrap tabular-nums text-ink-secondary">
                 <ProgressBar size="sm" value={entry.watchedEpisodes} max={entry.totalEpisodes} label="Episodes watched" className="w-20" />
@@ -134,7 +149,7 @@ export function LibraryPanel({ title }: { title: TitleDetail }) {
 
       {entry !== null && (entry.startedAt !== null || entry.finishedAt !== null) && (
         <Property icon={CalendarDays} label="Watched">
-          <span className="px-1.5 text-sm text-ink-secondary">
+          <span className="px-1.5 text-body text-ink-secondary sm:text-sm">
             {[entry.startedAt !== null && `Started ${day(entry.startedAt)}`, entry.finishedAt !== null && `finished ${day(entry.finishedAt)}`].filter(Boolean).join(" · ")}
           </span>
         </Property>

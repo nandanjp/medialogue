@@ -121,11 +121,11 @@ function PeekBody({ entry, onChanged }: { entry: LibraryEntry; onChanged: () => 
           )
         ) : (
           <>
-            <div className="grid gap-2">
+            <div className="grid gap-3">
               <LibraryPanel title={detail} />
               <PropertyList aria-label="Your review">
                 <Property icon={Star} label="Rating">
-                  <Rating value={rating} step={0.5} className="px-1.5" label="Your rating" onChange={rate} />
+                  <Rating value={rating} step={0.5} size="lg" className="px-1.5" label="Your rating" onChange={rate} />
                 </Property>
               </PropertyList>
             </div>
