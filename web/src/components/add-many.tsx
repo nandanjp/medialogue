@@ -8,6 +8,7 @@ import { libraryChanged } from "@/lib/library-events.ts";
 import { useLibraryKeys } from "@/lib/library-keys.ts";
 import { Button, ChoiceTiles, ProgressBar, SelectionBar, StepDialog, type ChoiceTile } from "@kujoforall/paper-ui";
 import { useSelection, type Selection } from "@kujoforall/paper-ui/hooks/use-selection";
+import { useMediaQuery } from "@kujoforall/paper-ui/hooks/use-media-query";
 import { errorMessage } from "@/lib/format.ts";
 
 /* Adding several titles at once (step 30), anywhere titles are listed: Select
@@ -20,13 +21,21 @@ const keyOf = (r: Pick<SearchResult, "kind" | "externalId">) => `${r.kind}:${r.e
 const STEPS = ["List", "Review", "Add"] as const;
 /** Posters shown on the first step; past these, a count. */
 const POSTERS = 11;
+/** What each list means, beside it, so the choice is made knowing. */
+const MEANS: Record<Status, string> = {
+  planned: "For later; nothing tracked yet",
+  watching: "On the go, from the first episode",
+  completed: "Seen them through",
+  on_hold: "Started, set aside for now",
+  dropped: "Not for you after all",
+};
 
 const LISTS: ChoiceTile<Status>[] = [
-  { value: "planned", label: STATUS_LABELS.planned, icon: Clock, color: "gray" },
-  { value: "watching", label: STATUS_LABELS.watching, icon: CirclePlay, color: "blue" },
-  { value: "completed", label: STATUS_LABELS.completed, icon: CircleCheck, color: "green" },
-  { value: "on_hold", label: STATUS_LABELS.on_hold, icon: CirclePause, color: "yellow" },
-  { value: "dropped", label: STATUS_LABELS.dropped, icon: CircleX, color: "red" },
+  { value: "planned", label: STATUS_LABELS.planned, description: MEANS.planned, icon: Clock, color: "gray" },
+  { value: "watching", label: STATUS_LABELS.watching, description: MEANS.watching, icon: CirclePlay, color: "blue" },
+  { value: "completed", label: STATUS_LABELS.completed, description: MEANS.completed, icon: CircleCheck, color: "green" },
+  { value: "on_hold", label: STATUS_LABELS.on_hold, description: MEANS.on_hold, icon: CirclePause, color: "yellow" },
+  { value: "dropped", label: STATUS_LABELS.dropped, description: MEANS.dropped, icon: CircleX, color: "red" },
 ];
 
 export type AddMany = {
@@ -91,6 +100,7 @@ function AddDialog({
   finished: () => void;
 }) {
   const [step, setStep] = useState(0);
+  const phone = useMediaQuery("(max-width: 39.99rem)");
   const [list, setList] = useState<Status>("planned");
   const [done, setDone] = useState(0);
   const [failed, setFailed] = useState<{ name: string; why: string }[]>([]);
@@ -125,6 +135,8 @@ function AddDialog({
   const added = done - failed.length;
   return (
     <StepDialog
+      // Smaller than the kit's (made for a batch of files): a list choice and a wall of posters.
+      className="h-[min(36rem,90dvh)] max-w-3xl"
       open={open}
       onOpenChange={(next) => {
         if (adding) return;
@@ -173,24 +185,29 @@ function AddDialog({
       }
     >
       {step === 0 && (
-        <div className="grid gap-8">
-          {/* Five do not fit a phone's width in one row: three over two there. */}
-          <ChoiceTiles label="List" options={LISTS} value={list} onChange={setList} className="max-sm:grid-flow-row max-sm:grid-cols-3" />
-          <div className="grid gap-3">
-            <p className="text-caption font-medium uppercase tracking-wide text-ink-tertiary">Going in</p>
-            <ul className="flex flex-wrap gap-2">
+        // Lists down one side, each with its few words; on the other, the wall of what is going in.
+        <div className="grid gap-6 sm:grid-cols-[16rem_minmax(0,1fr)] sm:gap-8">
+          {/* On a phone, five described rows would push the posters out of sight: tiles there, three over two. */}
+          <ChoiceTiles label="List" layout={phone ? "tiles" : "list"} options={phone ? LISTS.map(({ description: _, ...o }) => o) : LISTS} value={list} onChange={setList} className={phone ? "grid-flow-row grid-cols-3" : undefined} />
+          <div className="grid content-start gap-3">
+            <p className="text-caption font-medium uppercase tracking-wide text-ink-tertiary">Going in · {total}</p>
+            <ul className="grid grid-cols-5 gap-2 sm:grid-cols-4">
               {picked.slice(0, POSTERS).map((r, i) => (
-                <li key={keyOf(r)} title={r.name} className="aspect-[2/3] w-16 animate-rise-in overflow-hidden rounded-small bg-tint-hover shadow-edge [animation-fill-mode:both]" style={{ animationDelay: `${i * 30}ms` }}>
-                  {r.posterPath !== null && <img src={tmdbImage(r.posterPath, "w185")} alt={r.name} className="size-full object-cover" />}
+                <li key={keyOf(r)} title={r.name} className="aspect-[2/3] animate-rise-in overflow-hidden rounded-small bg-tint-hover shadow-edge [animation-fill-mode:both]" style={{ animationDelay: `${i * 30}ms` }}>
+                  {r.posterPath !== null ? (
+                    <img src={tmdbImage(r.posterPath, "w185")} alt={r.name} className="size-full object-cover" />
+                  ) : (
+                    <span className="grid size-full place-items-center p-1 text-center text-micro text-ink-tertiary">{r.name}</span>
+                  )}
                 </li>
               ))}
-              {picked.length > POSTERS && <li className="grid aspect-[2/3] w-16 place-items-center rounded-small bg-tint-hover text-sm text-ink-secondary tabular-nums">+{picked.length - POSTERS}</li>}
+              {picked.length > POSTERS && <li className="grid aspect-[2/3] place-items-center rounded-small bg-tint-hover text-sm text-ink-secondary tabular-nums">+{picked.length - POSTERS}</li>}
             </ul>
           </div>
         </div>
       )}
       {step === 1 && (
-        <ul className="grid max-h-[min(24rem,50dvh)] gap-1 overflow-y-auto">
+        <ul className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
           {picked.map((r) => (
             <li key={keyOf(r)} className="flex items-center gap-3 rounded-control px-1 py-1.5">
               <span className="aspect-[2/3] w-9 shrink-0 overflow-hidden rounded-small bg-tint-hover">
