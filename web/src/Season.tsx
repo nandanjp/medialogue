@@ -4,6 +4,7 @@ import { api, NotFound } from "./api.ts";
 import { Link, navigate, reviewPath, seasonPath, titlePath, useCrumbs } from "./routing.ts";
 import { tmdbImage, type Episode, type SeasonDetail, type TitleDetail } from "../../src/catalog/shared.ts";
 import { formatProgress, type LibraryEntry, type Progress } from "../../src/library/shared.ts";
+import { CastList } from "@/components/cast-list.tsx";
 import { Poster } from "@/components/poster.tsx";
 import { TitleLabel } from "@/components/title-label.tsx";
 import { TmdbCredit } from "@/components/tmdb-credit.tsx";
@@ -71,6 +72,8 @@ export function Season({ id, season }: { id: number; season: number }) {
                 />
               )}
             </Section>
+            {/* This season's own: a show can change its whole cast between seasons. */}
+            {s.cast.length > 0 && <CastList cast={s.cast} isSeries />}
           </div>
           {/* Beside the episodes on a wide screen; above them otherwise, side by side, rather than after a season's worth of rows. */}
           <aside aria-label="About this season" className="order-first grid content-start gap-8 @xl:grid-cols-2 @5xl:order-none @5xl:sticky @5xl:top-16 @5xl:grid-cols-1 @5xl:self-start">

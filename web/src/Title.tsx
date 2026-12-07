@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Layers, Sparkles, User, Users } from "lucide-react";
+import { Layers, Sparkles } from "lucide-react";
 import { api, NotFound } from "./api.ts";
 import { Link, personPath, seasonPath, useCrumbs } from "./routing.ts";
 import { tmdbImage, type CatalogKind, type TitleDetail, type TitleExtras } from "../../src/catalog/shared.ts";
@@ -9,9 +9,10 @@ import { CommunityPanel } from "@/components/community-panel.tsx";
 import { ReviewsPanel } from "@/components/reviews-panel.tsx";
 import { TitleLabel } from "@/components/title-label.tsx";
 import { useAddMany } from "@/components/add-many.tsx";
+import { CastList } from "@/components/cast-list.tsx";
 import { TitleRows } from "@/components/title-rows.tsx";
 import { TmdbCredit } from "@/components/tmdb-credit.tsx";
-import { Badge, Button, IconTile, Image, Loading, Page, RankedList, RankedListSkeleton, Section, Skeleton } from "@kujoforall/paper-ui";
+import { Badge, IconTile, Loading, Skeleton, Image, Page, RankedList, RankedListSkeleton, Section, DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger, FilterChip } from "@kujoforall/paper-ui";
 import { useResource } from "@kujoforall/paper-ui/hooks/use-resource";
 import { formatCount, yearOf } from "@/lib/format.ts";
 import { Failed, Missing } from "@/components/states.tsx";
@@ -21,7 +22,6 @@ import { Failed, Missing } from "@/components/states.tsx";
    its own page, with episodes), its cast (each to their own page), reviews, who
    made it and its plain facts beside, and titles like it, to find the next thing. */
 
-const CAST_FIRST = 12;
 const SIMILAR_SHOWN = 12;
 const countryName = (code: string): string => new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code;
 
@@ -89,7 +89,7 @@ export function Title({ kind, id, myHandle }: { kind: CatalogKind; id: number; m
                 />
               </Section>
             )}
-            <Cast extras={more} loading={extras.loading} isSeries={title.kind === "tv"} />
+            <Cast title={title} extras={more} loading={extras.loading} />
             <ReviewsPanel title={title} />
             <CommunityPanel title={title} myHandle={myHandle} />
           </div>
@@ -186,60 +186,42 @@ function About({ title, extras }: { title: TitleDetail; extras: TitleExtras | un
   );
 }
 
-/** Who is in it: a dozen first, by billing, each to their own page; the rest on asking. */
-function Cast({ extras, loading, isSeries }: { extras: TitleExtras | undefined; loading: boolean; isSeries: boolean }) {
-  const [all, setAll] = useState(false);
+/**
+ * The cast: the whole show's, or for a show of several seasons, one season's own,
+ * chosen beside the heading: a season can have a cast all its own (Nirvana in
+ * Fire's second), which the whole show's list buries.
+ */
+function Cast({ title, extras, loading }: { title: TitleDetail; extras: TitleExtras | undefined; loading: boolean }) {
+  const seasons = title.seasons.filter((s) => s.number !== 0);
+  const [season, setSeason] = useState<number | null>(null);
+  const picked = useResource((signal) => (season === null ? Promise.resolve(undefined) : api.season(title.externalId, season, signal)), [title.externalId, season]);
   if (extras === undefined && !loading) return null;
-  if (extras !== undefined && extras.cast.length === 0) return null;
-  const shown = extras === undefined ? [] : all ? extras.cast : extras.cast.slice(0, CAST_FIRST);
-  return (
-    <Section title="Cast" icon={<IconTile icon={Users} color="orange" />}>
-      {extras === undefined ? (
-        <Loading label="Loading the cast" className="grid grid-cols-1 gap-4 @xl:grid-cols-2">
-          {Array.from({ length: 6 }, (_, i) => (
-            <div key={i} className="flex items-center gap-3">
-              <Skeleton className="size-12 rounded-full" />
-              <div className="grid flex-1 gap-1.5">
-                <Skeleton className="h-3.5 w-2/3" />
-                <Skeleton className="h-3 w-1/2" />
-              </div>
-            </div>
-          ))}
-        </Loading>
-      ) : (
-        <>
-          <ul className="grid grid-cols-1 gap-x-6 gap-y-1 @xl:grid-cols-2">
-            {shown.map((c, i) => (
-              <li key={c.id} className="min-w-0 animate-rise-in [animation-fill-mode:both]" style={{ animationDelay: `${Math.min(i, 12) * 25}ms` }}>
-                <Link href={personPath(c.id)} className="-mx-2 flex items-center gap-3 rounded-control px-2 py-2 transition-colors hover:bg-tint-hover">
-                  <span className="size-12 shrink-0 overflow-hidden rounded-full bg-tint-hover">
-                    {c.profilePath === null ? (
-                      <span className="grid size-full place-items-center text-ink-tertiary">
-                        <User className="size-5" aria-hidden />
-                      </span>
-                    ) : (
-                      <img src={tmdbImage(c.profilePath, "w185")} alt="" loading="lazy" className="size-full object-cover" />
-                    )}
-                  </span>
-                  <span className="grid min-w-0">
-                    <span className="truncate font-medium text-ink">{c.name}</span>
-                    <span className="truncate text-sm text-ink-tertiary">
-                      {c.character !== "" ? c.character : "—"}
-                      {isSeries && c.episodes !== null && c.episodes > 0 && ` · ${formatCount(c.episodes, "episode")}`}
-                    </span>
-                  </span>
-                </Link>
-              </li>
+  const cast = season === null ? extras?.cast : picked.data?.cast;
+  const choose =
+    seasons.length > 1 ? (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <FilterChip active={season !== null} aria-label={`Whose cast: ${season === null ? "all seasons" : (seasons.find((s) => s.number === season)?.name ?? `season ${season}`)}`}>
+            {season === null ? "All seasons" : (seasons.find((s) => s.number === season)?.name ?? `Season ${season}`)}
+          </FilterChip>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuRadioGroup value={season === null ? "all" : String(season)} onValueChange={(v) => setSeason(v === "all" ? null : Number(v))}>
+            <DropdownMenuRadioItem value="all">All seasons</DropdownMenuRadioItem>
+            {seasons.map((s) => (
+              <DropdownMenuRadioItem key={s.number} value={String(s.number)}>
+                {s.name}
+              </DropdownMenuRadioItem>
             ))}
-          </ul>
-          {!all && extras.cast.length > CAST_FIRST && (
-            <Button variant="ghost" className="mt-3 text-ink-secondary" onClick={() => setAll(true)}>
-              Show all {extras.cast.length}
-            </Button>
-          )}
-        </>
-      )}
-    </Section>
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    ) : undefined;
+  return (
+    // Keyed by the season, so a new cast plays in rather than swapping in place.
+    <div key={season ?? "all"} className="animate-fade-in">
+      <CastList cast={cast} isSeries={title.kind === "tv"} aside={choose} />
+    </div>
   );
 }
 

@@ -304,11 +304,12 @@ const seasonSchema = z.object({
     .array(z.object({ episode_number: z.number(), name: text, overview: text, air_date: date, runtime: z.number().nullish(), still_path: path, vote_average: z.number().nullish(), vote_count: z.number().nullish() }))
     .nullish()
     .transform((v) => v ?? []),
+  aggregate_credits: creditsSchema.nullish(),
 });
 
-/** One season of a series, with its episodes. */
+/** One season of a series, with its episodes and its own cast. */
 export async function season(externalId: number, number: number): Promise<SeasonDetail> {
-  const s = parse(seasonSchema, await tmdb(`/tv/${externalId}/season/${number}`), "season");
+  const s = parse(seasonSchema, await tmdb(`/tv/${externalId}/season/${number}`, { append_to_response: "aggregate_credits" }), "season");
   return {
     number: s.season_number,
     name: s.name,
@@ -323,6 +324,13 @@ export async function season(externalId: number, number: number): Promise<Season
       runtimeMinutes: e.runtime ?? null,
       stillPath: e.still_path,
       score: (e.vote_count ?? 0) > 0 && typeof e.vote_average === "number" ? Math.round(e.vote_average * 10) / 10 : null,
+    })),
+    cast: (s.aggregate_credits?.cast ?? []).slice(0, CAST_SHOWN).map((c) => ({
+      id: c.id,
+      name: c.name,
+      character: c.roles?.[0]?.character ?? c.character,
+      profilePath: c.profile_path,
+      episodes: c.total_episode_count ?? null,
     })),
   };
 }

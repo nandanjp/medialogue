@@ -141,6 +141,9 @@ work.
 - [x] **37 — One catalogue.** Search folds into the catalogue (in the sidebar now): a
       kind to browse, or a name typed in its field to find; emptying it browses again.
       ⌘K ends its finds with See all results. `/search` and `/discover/browse` still work.
+- [x] **38 — Each season's own cast.** A season page lists its own cast, and a show of
+      several seasons can show any one season's in place of the whole show's, so a
+      season with a cast all its own (Nirvana in Fire's second) isn't buried.
 
 ## Configuration
 

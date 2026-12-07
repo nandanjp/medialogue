@@ -40,7 +40,8 @@ export type Maker = { id: number; name: string; job: string };
 export type TitleExtras = { cast: CastMember[]; makers: Maker[]; similar: SearchResult[] };
 
 export type Episode = { number: number; name: string; overview: string; airDate: string | null; runtimeMinutes: number | null; stillPath: string | null; score: number | null };
-export type SeasonDetail = { number: number; name: string; overview: string; airDate: string | null; posterPath: string | null; episodes: Episode[] };
+/** `cast` is this season's own: a show can change its whole cast between seasons. */
+export type SeasonDetail = { number: number; name: string; overview: string; airDate: string | null; posterPath: string | null; episodes: Episode[]; cast: CastMember[] };
 
 /** A person's page: who they are, and the titles they acted in or made, most known first. */
 export type PersonDetail = {

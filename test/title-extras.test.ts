@@ -47,7 +47,7 @@ describe("a title's extras, a season and a person", needsDb, () => {
     assert.equal(calls.length, 3, "kept: the second visit asks TMDB nothing");
   });
 
-  test("a season with its episodes; one TMDB has not is not found", async (t) => {
+  test("a season with its episodes and its own cast; one TMDB has not is not found", async (t) => {
     forgetCatalogExtras();
     const id = freshId();
     tmdbReplies(t, (path) =>
@@ -61,6 +61,7 @@ describe("a title's extras, a season and a person", needsDb, () => {
                 { episode_number: 1, name: "Episode 1", air_date: "2019-12-14", runtime: 72, still_path: "/s.jpg", vote_average: 8.04, vote_count: 20 },
                 { episode_number: 2, name: "", air_date: "", vote_average: 0, vote_count: 0 },
               ],
+              aggregate_credits: { cast: [{ id: 5, name: "Hu Ge", profile_path: null, roles: [{ character: "Mei Changsu", episode_count: 54 }], total_episode_count: 54 }], crew: [] },
             },
           }
         : { status: 404 },
@@ -75,6 +76,7 @@ describe("a title's extras, a season and a person", needsDb, () => {
         [2, null, null, null],
       ],
     );
+    assert.deepEqual(season.cast, [{ id: 5, name: "Hu Ge", character: "Mei Changsu", profilePath: null, episodes: 54 }], "the season's own cast");
     assert.equal((await get(`/api/catalog/tv/${id}/season/9`, me.cookie)).status, 404);
   });
 
