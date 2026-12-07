@@ -68,11 +68,12 @@ export function AppSidebar({
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton tooltip="Search" onClick={onSearch} className="bg-surface text-ink-tertiary shadow-edge hover:text-ink group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:shadow-none">
+            <SidebarMenuButton tooltip="Search" onClick={onSearch} className="h-9 bg-surface pr-16 text-ink-tertiary shadow-edge hover:text-ink group-data-[collapsible=icon]:h-8 group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:pr-2 group-data-[collapsible=icon]:shadow-none">
               <Search />
               <span>Search…</span>
             </SidebarMenuButton>
-            <SidebarMenuBadge className="max-md:hidden">
+            {/* As tall as a field, the keys inset as they are in the page's search boxes. */}
+            <SidebarMenuBadge className="top-1/2 right-2 h-auto -translate-y-1/2 max-md:hidden">
               <Shortcut keys="mod+k" />
             </SidebarMenuBadge>
           </SidebarMenuItem>
