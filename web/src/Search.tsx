@@ -24,6 +24,7 @@ import {
   Loading,
   Page,
   PageHeader,
+  ProgressBar,
   RankedList,
   RankedListSkeleton,
   SearchField,
@@ -189,17 +190,21 @@ export function Search({ query, filters }: { query: string; filters: SearchFilte
   return (
     <Page>
       <PageHeader title="Search" lead="Find a show, film or person by name, in English or its own language." />
-      <SearchField
-        value={text}
-        onChange={setText}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") navigate(searchPath(text.trim(), filters), { replace: true });
-        }}
-        autoFocus
-        size="lg"
-        aria-label="Search shows, films and people"
-        placeholder="Crash Landing on You, Frieren, Song Kang…"
-      />
+      <div className="relative">
+        <SearchField
+          value={text}
+          onChange={setText}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") navigate(searchPath(text.trim(), filters), { replace: true });
+          }}
+          autoFocus
+          size="lg"
+          aria-label="Search shows, films and people"
+          placeholder="Crash Landing on You, Frieren, Song Kang…"
+        />
+        {/* A new search over results already shown: a band slides under the field, the old results stay until the new arrive. */}
+        {loading && results !== null && <ProgressBar label="Searching" size="sm" className="absolute inset-x-2 -bottom-2" />}
+      </div>
       {results !== null && results.items.length > 0 && (
         <StickyBar top="top-11" className="-mx-2 mt-4 px-2 py-2">
           {/* By the page's width, not the window's: beside the sidebar a tablet's page is a phone's. */}
