@@ -1,65 +1,77 @@
-import { Fragment } from "react";
-import { ChevronDown } from "lucide-react";
+import { useState } from "react";
+import { CalendarDays, Clapperboard, Drama, Flame, LayoutGrid, MessageSquareQuote, Radio, SlidersHorizontal, Sparkles, Trophy } from "lucide-react";
 import { api } from "./api.ts";
 import { browsePath, discoverPath, Link, navigate, useCrumbs } from "./routing.ts";
 import { BROWSE_KIND_LABELS, type BrowseFilters, type BrowseKind, type RowKey } from "../../src/discover/shared.ts";
 import type { SearchResult } from "../../src/catalog/shared.ts";
+import { FeaturedTitle, FeaturedTitleSkeleton } from "@/components/featured-title.tsx";
 import { ReviewCard } from "@/components/review-card.tsx";
 import { TitleList } from "@/components/title-list.tsx";
 import { TmdbCredit } from "@/components/tmdb-credit.tsx";
 import { useLibraryKeys } from "@/lib/library-keys.ts";
 import {
   Button,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
+  ChoiceTiles,
   ErrorState,
   Heading,
+  IconTile,
   Page,
   PageHeader,
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
   Text,
   TextLink,
+  ToggleGroup,
+  ToggleGroupItem,
+  type ChoiceTile,
 } from "@kujoforall/paper-ui";
+import { useMediaQuery } from "@kujoforall/paper-ui/hooks/use-media-query";
 import { errorMessage } from "@/lib/format.ts";
 import { useResource } from "@kujoforall/paper-ui/hooks/use-resource";
 
-/* Discover is the catalogue's front page (step 24), read down the page: each section
-   a ranked list of a few titles with See all into the whole list (Browse), two or
-   three side by side on a wide screen. What it covers is one menu beside the
-   heading: everything, or dramas by country, anime as series or films, or films. */
+/* Discover is the catalogue's front page (step 24), read down the page. It opens on
+   one title, large; then sections as cards, each a ranked list of a few titles with
+   See all into the whole list (Browse), two or three side by side on a wide screen.
+   What it covers is chosen in a sheet that slides in: a type, then a country (or
+   series or films). */
 
 /** Titles a list shows: enough to be worth reading, short enough to see several lists. */
 const TASTE = 8;
 const RECENT_REVIEWS = 3;
 
-/** The menu's groups: dramas by country, anime as series or films, then films. */
-const MENU: { label: string; kinds: { kind: BrowseKind; label: string }[] }[] = [
-  {
-    label: "Dramas",
-    kinds: [
-      { kind: "kdrama", label: "Korea" },
-      { kind: "cdrama", label: "China" },
-      { kind: "jdrama", label: "Japan" },
-      { kind: "thai", label: "Thailand" },
-    ],
-  },
-  {
-    label: "Anime",
-    kinds: [
-      { kind: "anime", label: "Series" },
-      { kind: "anime-film", label: "Films" },
-    ],
-  },
-  { label: "Films", kinds: [{ kind: "film", label: "Films" }] },
+type Type = "all" | "dramas" | "anime" | "films";
+const TYPES: ChoiceTile<Type>[] = [
+  { value: "all", label: "All", icon: LayoutGrid, color: "gray" },
+  { value: "dramas", label: "Dramas", icon: Drama, color: "blue" },
+  { value: "anime", label: "Anime", icon: Sparkles, color: "pink" },
+  { value: "films", label: "Films", icon: Clapperboard, color: "orange" },
 ];
+/** Each type's kinds, the first its default; a type of one needs no second choice. */
+const KINDS: Record<Exclude<Type, "all">, { kind: BrowseKind; label: string }[]> = {
+  dramas: [
+    { kind: "kdrama", label: "🇰🇷 Korea" },
+    { kind: "cdrama", label: "🇨🇳 China" },
+    { kind: "jdrama", label: "🇯🇵 Japan" },
+    { kind: "thai", label: "🇹🇭 Thailand" },
+  ],
+  anime: [
+    { kind: "anime", label: "Series" },
+    { kind: "anime-film", label: "Films" },
+  ],
+  films: [{ kind: "film", label: "Films" }],
+};
+const typeOf = (kind: BrowseKind | null): Type =>
+  kind === null || kind === "series" ? "all" : (Object.keys(KINDS) as Exclude<Type, "all">[]).find((t) => KINDS[t].some((k) => k.kind === kind))!;
+const showing = (kind: BrowseKind | null) => (kind === null ? "Everything" : BROWSE_KIND_LABELS[kind]);
 
 const filters = (kind: BrowseKind, over: Partial<BrowseFilters> = {}): BrowseFilters => ({ kind, genres: [], from: null, to: null, airing: false, rating: null, sort: "popular", ...over });
 
-/** All's shared lists, and where each continues in the full list. */
+/** All's shared lists: where each continues in the full list, and how its card looks. */
 const ALL_ROWS: RowKey[] = ["airing-kdrama", "airing-anime", "trending-tv", "trending-movie"];
 const SEE_ALL: Record<RowKey, BrowseFilters> = {
   "airing-kdrama": filters("kdrama", { airing: true }),
@@ -69,6 +81,14 @@ const SEE_ALL: Record<RowKey, BrowseFilters> = {
   "trending-movie": filters("film"),
   theatres: filters("film", { sort: "newest" }),
 };
+const ROW_LOOK: Record<RowKey, Pick<Parameters<typeof TitleList>[0], "icon" | "color">> = {
+  "airing-kdrama": { icon: Radio, color: "green" },
+  "airing-anime": { icon: Radio, color: "green" },
+  "airing-cdrama": { icon: Radio, color: "green" },
+  "trending-tv": { icon: Flame, color: "orange" },
+  "trending-movie": { icon: Flame, color: "orange" },
+  theatres: { icon: Clapperboard, color: "orange" },
+};
 
 const seeAll = (href: string) => (
   <TextLink variant="action" asChild>
@@ -77,17 +97,13 @@ const seeAll = (href: string) => (
 );
 
 /** Lists side by side: two from a tablet, three on a wide screen. */
-const LISTS = "grid gap-x-10 gap-y-12 @3xl:grid-cols-2 @6xl:grid-cols-3";
+const LISTS = "grid gap-x-6 gap-y-6 @3xl:grid-cols-2 @6xl:grid-cols-3";
 
 export function Discover({ kind, myHandle }: { kind: BrowseKind | null; myHandle: string | null }) {
   useCrumbs(kind === null ? [{ label: "Discover" }] : [{ label: "Discover", href: "/discover" }, { label: BROWSE_KIND_LABELS[kind] }]);
   return (
     <Page>
-      <PageHeader
-        title="Discover"
-        lead="What's airing, top rated and coming. See all opens the whole list."
-        actions={<KindMenu kind={kind} />}
-      />
+      <PageHeader title="Discover" lead="What's airing, top rated and coming. See all opens the whole list." actions={<KindSheet kind={kind} />} />
       {/* Keyed, so a choice's lists start from their own loading shapes, not the last one's. */}
       {kind === null ? <Everything key="all" myHandle={myHandle} /> : <OneKind key={kind} kind={kind} />}
       <TmdbCredit />
@@ -95,37 +111,78 @@ export function Discover({ kind, myHandle }: { kind: BrowseKind | null; myHandle
   );
 }
 
-/** What Discover covers, as one button showing the choice and a menu of the rest, grouped. */
-function KindMenu({ kind }: { kind: BrowseKind | null }) {
+/** What Discover covers, chosen in a sheet: from the bottom on a phone, the side on a wider screen. */
+function KindSheet({ kind }: { kind: BrowseKind | null }) {
+  const phone = useMediaQuery("(max-width: 39.99rem)");
+  const [open, setOpen] = useState(false);
+  // A draft, so trying a type does not reload the page underneath; Show applies it.
+  const [type, setType] = useState<Type>(typeOf(kind));
+  const [chosen, setChosen] = useState<BrowseKind | null>(kind);
+  const which = type === "all" ? [] : KINDS[type];
+  const pickType = (next: Type) => {
+    setType(next);
+    setChosen(next === "all" ? null : next === typeOf(kind) ? kind : KINDS[next][0]!.kind);
+  };
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button aria-label={`Showing ${kind === null ? "everything" : BROWSE_KIND_LABELS[kind]}. Choose what to show`}>
-          {kind === null ? "Everything" : BROWSE_KIND_LABELS[kind]}
-          <ChevronDown />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-48">
-        <DropdownMenuRadioGroup value={kind ?? "all"} onValueChange={(k) => navigate(discoverPath(k === "all" ? null : (k as BrowseKind)))}>
-          <DropdownMenuRadioItem value="all">Everything</DropdownMenuRadioItem>
-          {MENU.map((group) => (
-            <Fragment key={group.label}>
-              <DropdownMenuSeparator />
-              {group.kinds.length > 1 && <DropdownMenuLabel>{group.label}</DropdownMenuLabel>}
-              {group.kinds.map((k) => (
-                <DropdownMenuRadioItem key={k.kind} value={k.kind}>
-                  {k.label}
-                </DropdownMenuRadioItem>
-              ))}
-            </Fragment>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <Sheet
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) {
+          setType(typeOf(kind));
+          setChosen(kind);
+        }
+      }}
+    >
+      <Button onClick={() => setOpen(true)}>
+        <SlidersHorizontal />
+        {showing(kind)}
+      </Button>
+      <SheetContent side={phone ? "bottom" : "right"}>
+        <SheetHeader>
+          <SheetTitle>Show</SheetTitle>
+          <SheetDescription>What Discover's lists are drawn from.</SheetDescription>
+        </SheetHeader>
+        <SheetBody className="grid gap-6">
+          <div className="grid gap-2">
+            <Text size="sm" tone="secondary" className="font-medium">
+              Type
+            </Text>
+            <ChoiceTiles label="Type" options={TYPES} value={type} onChange={pickType} />
+          </div>
+          {which.length > 1 && chosen !== null && (
+            <div className="grid gap-2">
+              <Text size="sm" tone="secondary" className="font-medium">
+                {type === "dramas" ? "Country" : "Series or films"}
+              </Text>
+              <ToggleGroup type="single" variant="secondary" value={chosen} onValueChange={(k) => k !== "" && setChosen(k as BrowseKind)} aria-label={type === "dramas" ? "Country" : "Series or films"} className="flex flex-wrap justify-start gap-2">
+                {which.map((k) => (
+                  <ToggleGroupItem key={k.kind} value={k.kind} className="px-3">
+                    {k.label}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+            </div>
+          )}
+        </SheetBody>
+        <SheetFooter>
+          <Button
+            variant="primary"
+            className="w-full sm:w-auto"
+            onClick={() => {
+              setOpen(false);
+              if (chosen !== kind) navigate(discoverPath(chosen));
+            }}
+          >
+            Show {showing(chosen)}
+          </Button>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
   );
 }
 
-/** All: your library's lists first, then what everyone is watching, and people's reviews. */
+/** All: one title large, your library's lists, then what everyone is watching, and people's reviews. */
 function Everything({ myHandle }: { myHandle: string | null }) {
   const library = useLibraryKeys();
   const { data: rows, error, loading, reload } = useResource((signal) => api.discover(ALL_ROWS, signal), []);
@@ -143,8 +200,10 @@ function Everything({ myHandle }: { myHandle: string | null }) {
       />
     );
 
+  const lead = rows?.[0];
   return (
-    <div className="grid gap-14">
+    <div className="grid gap-10">
+      {lead === undefined ? <FeaturedTitleSkeleton /> : lead.items[0] !== undefined && <FeaturedTitle item={lead.items[0]} eyebrow={`#1 · ${lead.title}`} inLibrary={library.has} onAdd={library.add} />}
       {forYou !== undefined && forYou.length > 0 && (
         <div className={LISTS}>
           {forYou.map((row) => (
@@ -152,6 +211,8 @@ function Everything({ myHandle }: { myHandle: string | null }) {
               key={`${row.because.kind}:${row.because.externalId}`}
               title={`Because you${row.because.watching ? "'re watching" : " watched"} ${row.because.name}`}
               subtitle="Recommended on TMDB, less what's in your library"
+              icon={Sparkles}
+              color="purple"
               items={row.items.slice(0, TASTE)}
               numbered={false}
               inLibrary={library.has}
@@ -166,6 +227,7 @@ function Everything({ myHandle }: { myHandle: string | null }) {
             key={row.key}
             title={row.title}
             subtitle={row.subtitle}
+            {...ROW_LOOK[row.key]}
             items={row.items?.slice(0, TASTE)}
             action={seeAll(browsePath(SEE_ALL[row.key]))}
             inLibrary={library.has}
@@ -175,8 +237,9 @@ function Everything({ myHandle }: { myHandle: string | null }) {
       </div>
       {reviews !== undefined && reviews.length > 0 && (
         <section>
-          <div className="mb-3 flex items-start justify-between gap-4">
-            <div>
+          <div className="mb-3 flex items-start gap-3">
+            <IconTile icon={MessageSquareQuote} color="pink" />
+            <div className="min-w-0 flex-1">
               <Heading level={2} className="text-lead">
                 Recent reviews
               </Heading>
@@ -215,35 +278,54 @@ function CalendarDay({ date }: { date: string | null }) {
   );
 }
 
-/** One kind: four lists of it, each a slice of its full list. */
+type SliceSpec = { title: string; subtitle: string; filters: BrowseFilters; look: Pick<Parameters<typeof TitleList>[0], "icon" | "color">; coming?: boolean };
+
+/** One kind: its first list's top title large, then four lists of it, each a slice of its full list. */
 function OneKind({ kind }: { kind: BrowseKind }) {
+  const library = useLibraryKeys();
   const film = kind === "film" || kind === "anime-film";
-  const slices: { title: string; subtitle: string; filters: BrowseFilters; coming?: boolean }[] = [
+  const slices: SliceSpec[] = [
     kind === "anime"
       ? // Long-running shows (Doraemon) are always airing; a season is what started lately.
-        { title: "This season", subtitle: "Airing now, first aired since last year", filters: filters(kind, { airing: true, from: new Date().getFullYear() - 1 }) }
+        { title: "This season", subtitle: "Airing now, first aired since last year", filters: filters(kind, { airing: true, from: new Date().getFullYear() - 1 }), look: { icon: Radio, color: "green" } }
       : film
-        ? { title: "Newest", subtitle: "Released most recently", filters: filters(kind, { sort: "newest" }) }
-        : { title: "Airing now", subtitle: "An episode in the last or next two weeks", filters: filters(kind, { airing: true }) },
-    { title: "Top rated", subtitle: "By TMDB's score, from enough votes to mean it", filters: filters(kind, { sort: "rating" }) },
-    { title: "Most popular", subtitle: "Most watched on TMDB", filters: filters(kind) },
-    { title: "Coming soon", subtitle: "Soonest first", filters: filters(kind, { sort: "upcoming" }), coming: true },
+        ? { title: "Newest", subtitle: "Released most recently", filters: filters(kind, { sort: "newest" }), look: { icon: Sparkles, color: "green" } }
+        : { title: "Airing now", subtitle: "An episode in the last or next two weeks", filters: filters(kind, { airing: true }), look: { icon: Radio, color: "green" } },
+    { title: "Top rated", subtitle: "By TMDB's score, from enough votes to mean it", filters: filters(kind, { sort: "rating" }), look: { icon: Trophy, color: "yellow" } },
+    { title: "Most popular", subtitle: "Most watched on TMDB", filters: filters(kind), look: { icon: Flame, color: "orange" } },
+    { title: "Coming soon", subtitle: "Soonest first", filters: filters(kind, { sort: "upcoming" }), look: { icon: CalendarDays, color: "blue" }, coming: true },
   ];
+  // The first list is fetched here, so its top title can lead the page without asking twice.
+  const first = useSlice(slices[0]!.filters);
+  const lead = first.data?.[0];
   return (
-    <div className={LISTS}>
-      {slices.map((s) => (
-        <Slice key={s.title} {...s} />
-      ))}
+    <div className="grid gap-10">
+      {first.data === undefined ? <FeaturedTitleSkeleton /> : lead !== undefined && <FeaturedTitle item={lead} eyebrow={`#1 · ${slices[0]!.title}`} inLibrary={library.has} onAdd={library.add} />}
+      <div className={LISTS}>
+        <SliceList {...slices[0]!} loaded={first} />
+        {slices.slice(1).map((s) => (
+          <Slice key={s.title} {...s} />
+        ))}
+      </div>
     </div>
   );
 }
 
-/** One slice of a kind: the first page of its full list, cut to a few. Left out when it has nothing. */
-function Slice({ title, subtitle, filters: f, coming = false }: { title: string; subtitle: string; filters: BrowseFilters; coming?: boolean }) {
-  const library = useLibraryKeys();
+function useSlice(f: BrowseFilters) {
   const href = browsePath(f);
   const query = href.slice(href.indexOf("?") + 1);
-  const { data, error, reload } = useResource((signal) => api.browse(query, 1, signal).then((page) => page.results.slice(0, TASTE)), [query]);
+  return useResource((signal) => api.browse(query, 1, signal).then((page) => page.results.slice(0, TASTE)), [query]);
+}
+
+/** One slice of a kind: the first page of its full list, cut to a few. */
+function Slice(spec: SliceSpec) {
+  return <SliceList {...spec} loaded={useSlice(spec.filters)} />;
+}
+
+/** A slice once asked for: its list, a failure with a retry, or nothing when it is empty. */
+function SliceList({ title, subtitle, filters: f, look, coming = false, loaded }: SliceSpec & { loaded: ReturnType<typeof useSlice> }) {
+  const library = useLibraryKeys();
+  const { data, error, reload } = loaded;
   if (error !== null)
     return <ErrorState compact title={`${title} couldn't be loaded`} detail={errorMessage(error)} action={<Button size="sm" onClick={reload}>Try again</Button>} />;
   if (data !== undefined && data.length === 0) return null;
@@ -251,8 +333,9 @@ function Slice({ title, subtitle, filters: f, coming = false }: { title: string;
     <TitleList
       title={title}
       subtitle={subtitle}
+      {...look}
       items={data}
-      action={seeAll(href)}
+      action={seeAll(browsePath(f))}
       // Coming soon is ordered by date, so the date stands where the number would.
       marker={coming ? (item) => <CalendarDay date={item.firstAired} /> : undefined}
       inLibrary={library.has}

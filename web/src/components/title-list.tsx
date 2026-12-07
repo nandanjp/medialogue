@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from "react";
-import { Check, Clapperboard, Plus, Star } from "lucide-react";
+import { Check, Clapperboard, Plus, Star, type LucideIcon } from "lucide-react";
 import { tmdbImage, type CatalogKind, type SearchResult } from "../../../src/catalog/shared.ts";
 import { Link, titlePath } from "../routing.ts";
 import { TitleLabel } from "@/components/title-label.tsx";
-import { Button, Heading, Image, RankedList, RankedListSkeleton, Text, Tooltip } from "@kujoforall/paper-ui";
+import { Button, Heading, IconTile, Image, RankedList, RankedListSkeleton, Text, Tooltip, type TagColor } from "@kujoforall/paper-ui";
 
 /** Votes a TMDB score needs before it is shown: from fewer, it means little. */
 const MIN_VOTES = 10;
@@ -14,6 +14,8 @@ const MIN_VOTES = 10;
 export function TitleList({
   title,
   subtitle,
+  icon,
+  color,
   action,
   items,
   numbered = true,
@@ -23,6 +25,9 @@ export function TitleList({
 }: {
   title: string;
   subtitle?: string;
+  /** The section's icon and tag colour: its heading's tile, and the tint across the card's top. */
+  icon: LucideIcon;
+  color: TagColor;
   action?: ReactNode;
   /** Undefined while loading: the list's own shape stands in. */
   items: SearchResult[] | undefined;
@@ -32,9 +37,11 @@ export function TitleList({
   onAdd: (kind: CatalogKind, id: number) => Promise<void>;
 }) {
   return (
-    <section className="min-w-0">
-      <div className="mb-2 flex items-start justify-between gap-4">
-        <div className="min-w-0">
+    // A card, its top tinted in the section's colour, so lists side by side read as separate things.
+    <section className="min-w-0 overflow-hidden rounded-overlay bg-surface shadow-edge">
+      <div className="flex items-start gap-3 px-3 pt-4 pb-3 sm:px-4" style={{ background: `linear-gradient(to bottom, var(--tag-${color}-bg), transparent)` }}>
+        <IconTile icon={icon} color={color} />
+        <div className="min-w-0 flex-1">
           <Heading level={2} className="text-lead">
             {title}
           </Heading>
@@ -46,6 +53,7 @@ export function TitleList({
         </div>
         {action !== undefined && <div className="shrink-0 pt-1">{action}</div>}
       </div>
+      <div className="px-3 pb-3 sm:px-4">
       {items === undefined ? (
         <RankedListSkeleton label={`Loading ${title}`} imageShape="wide" />
       ) : (
@@ -86,6 +94,7 @@ export function TitleList({
           }))}
         />
       )}
+      </div>
     </section>
   );
 }

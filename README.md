@@ -88,14 +88,14 @@ work.
 - [x] **23 — Catalogue data.** A listed title carries its first-air date, TMDB score and
       votes, genres, overview and backdrop; "Because you watched" rows come from TMDB's
       recommendations for the library.
-- [x] **24 — Discover as the catalogue's front page.** Read down the page, not across:
-      each section is the kit's RankedList of eight (a still, the title, its label, year
-      and score, + Add), two or three side by side on a wide screen, with See all into
-      Browse. What it covers is one menu beside the heading: everything, dramas by
-      country, anime as series or films, or films. All: Because you watched lists,
-      what is airing and trending, people's reviews. A kind: airing (this season, for
-      anime), top rated, most popular, and coming soon dated by day. Browse sorts by
-      Coming soon too.
+- [x] **24 — Discover as the catalogue's front page.** Read down the page, not across.
+      It opens on one title large (the first list's #1, its still, overview and + Plan to
+      watch), then sections as cards tinted in their own colour with an icon (airing
+      green, top rated yellow, popular orange, coming blue, for you purple): each the
+      kit's RankedList of eight with See all into Browse, two or three side by side on a
+      wide screen. What it covers is chosen in a sheet that slides in (from the bottom on
+      a phone): a type as tiles, then a country or series or films. Coming soon is dated
+      by day. Browse sorts by Coming soon too.
 
 ## Configuration
 
