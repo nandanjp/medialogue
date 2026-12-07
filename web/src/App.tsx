@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { BookOpen, Compass, House, LibraryBig, NotebookPen, Search as SearchIcon, Settings as SettingsIcon } from "lucide-react";
-import { useGlobalSearch } from "@/lib/global-search.ts";
+import { useGlobalSearch } from "@/lib/global-search.tsx";
 import { api, SignedOut, type Account } from "./api.ts";
 import { Browse } from "./Browse.tsx";
 import { CommunityReviews } from "./CommunityReviews.tsx";
