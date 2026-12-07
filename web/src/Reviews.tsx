@@ -7,8 +7,9 @@ import { labelFor, tmdbImage } from "../../src/catalog/shared.ts";
 import { coverSrc } from "@/components/cover-picker.tsx";
 import { LABEL_COLOURS } from "@/components/title-label.tsx";
 import { useSavedViews } from "@/lib/saved-views.ts";
-import { Button, Database, EmptyState, Page, PageHeader, useToast } from "@kujoforall/paper-ui";
+import { Button, Database, EmptyState, IconTile, Page, PageHeader, Section, useToast } from "@kujoforall/paper-ui";
 import { useResource } from "@kujoforall/paper-ui/hooks/use-resource";
+import { ReviewNudge } from "@/components/review-nudge.tsx";
 import { newView, type Property, type Row, type Value, type View } from "@kujoforall/paper-ui/lib/database";
 import { errorMessage, formatCount } from "@/lib/format.ts";
 import { Failed } from "@/components/states.tsx";
@@ -33,6 +34,8 @@ const PROPERTIES: Property[] = [
   { id: "updated", name: "Updated", type: "date", readOnly: true },
 ];
 
+/** Finished titles suggested for a review under the list. */
+const NEXT = 6;
 const keyOf = (r: ReviewSummary) => `${r.title.kind}:${r.title.externalId}:${r.season ?? ""}`;
 
 const toRow = (r: ReviewSummary): Row => ({
@@ -73,6 +76,12 @@ export function Reviews() {
   useCrumbs([{ label: "Reviews" }]);
   const toast = useToast();
   const { data: reviews, error, reload, setData: setReviews } = useResource((signal) => api.reviews(signal), []);
+  const { data: library } = useResource((signal) => api.library(undefined, signal), []);
+  // Finished but not written about (as a whole), the latest first.
+  const unreviewed = useMemo(() => {
+    const written = new Set((reviews ?? []).filter((r) => r.season === null).map((r) => `${r.title.kind}:${r.title.externalId}`));
+    return (library ?? []).filter((e) => e.status === "completed" && !written.has(`${e.title.kind}:${e.title.externalId}`)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }, [reviews, library]);
   const [views, setViews] = useSavedViews("medialogue-review-views", DEFAULT_VIEWS);
 
   const rows = useMemo(() => (reviews ?? []).map(toRow), [reviews]);
@@ -132,6 +141,18 @@ export function Reviews() {
           }}
           canAdd={false}
         />
+      )}
+      {/* What to write about next, so a short list of reviews is not a page of nothing. */}
+      {unreviewed.length > 0 && (
+        <Section className="mt-14" title="Write about these next" description="Finished, and not reviewed yet" icon={<IconTile icon={PenLine} color="purple" />}>
+          <ul className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))]">
+            {unreviewed.slice(0, NEXT).map((e, i) => (
+              <li key={`${e.title.kind}:${e.title.externalId}`} className="animate-rise-in [animation-fill-mode:both]" style={{ animationDelay: `${i * 40}ms` }}>
+                <ReviewNudge entry={e} />
+              </li>
+            ))}
+          </ul>
+        </Section>
       )}
     </Page>
   );
