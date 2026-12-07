@@ -14,6 +14,7 @@ import { Search } from "./Search.tsx";
 import { PublicProfilePage, PublicReviewPage } from "./Public.tsx";
 import { Settings } from "./Settings.tsx";
 import { SignIn } from "./SignIn.tsx";
+import { Season } from "./Season.tsx";
 import { Title } from "./Title.tsx";
 import { STATUS_LABELS, type LibraryEntry } from "../../src/library/shared.ts";
 import type { ReviewSummary } from "../../src/reviews/shared.ts";
@@ -183,6 +184,7 @@ export function App() {
             )}
             {route.page === "review" && <ReviewPage key={`${route.kind}:${route.id}:${route.season ?? ""}`} kind={route.kind} id={route.id} season={route.season} account={account} />}
             {route.page === "title" && <Title kind={route.kind} id={route.id} myHandle={account.handle} />}
+            {route.page === "season" && <Season id={route.id} season={route.season} />}
             {route.page === "not-found" && (
                 <NotFound
                   description="That address isn't a page in medialogue."

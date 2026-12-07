@@ -45,6 +45,8 @@ export type Route =
   | { page: "search"; query: string; filters: SearchFilters }
   | { page: "library"; statuses: Status[] }
   | { page: "title"; kind: "tv" | "movie"; id: number }
+  | { page: "season"; id: number; season: number }
+  | { page: "person"; id: number }
   | { page: "reviews" }
   | { page: "discover"; kind: BrowseKind | null }
   | { page: "community"; kind: BrowseKind | null }
@@ -84,6 +86,10 @@ export function parseRoute(path: string, search: string): Route {
     const season = Number(new URLSearchParams(search).get("season"));
     return { page: "review", kind: review[1] as "tv" | "movie", id: Number(review[2]), season: Number.isInteger(season) && season > 0 ? season : null };
   }
+  const season = /^\/title\/tv\/(\d+)\/season\/(\d+)$/.exec(path);
+  if (season !== null) return { page: "season", id: Number(season[1]), season: Number(season[2]) };
+  const person = /^\/person\/(\d+)$/.exec(path);
+  if (person !== null) return { page: "person", id: Number(person[1]) };
   const title = /^\/title\/(tv|movie)\/(\d+)$/.exec(path);
   if (title !== null) return { page: "title", kind: title[1] as "tv" | "movie", id: Number(title[2]) };
   return { page: "not-found" };
@@ -92,6 +98,8 @@ export function parseRoute(path: string, search: string): Route {
 export const libraryPath = (statuses: Status[] = []): string => (statuses.length === 0 ? "/library" : `/library?status=${statuses.join(",")}`);
 export const reviewPath = (kind: "tv" | "movie", id: number, season: number | null = null): string => `/review/${kind}/${id}${season === null ? "" : `?season=${season}`}`;
 export const titlePath = (kind: "tv" | "movie", id: number): string => `/title/${kind}/${id}`;
+/** One season of a series, with its episodes. */
+export const seasonPath = (id: number, season: number): string => `/title/tv/${id}/season/${season}`;
 /** A person's page: an actor's or director's work. */
 export const personPath = (id: number): string => `/person/${id}`;
 /** How search results are narrowed and ordered: all on the client, over what TMDB found (its search takes a name only). */

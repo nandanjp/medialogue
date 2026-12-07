@@ -110,6 +110,10 @@ work.
 - [x] **27 — ⌘K finds as well as jumps.** Typing in the picker searches TMDB too: titles
       with their poster, kind and year (and status, if in the library), and people. Enter
       opens one; Add, or ⌘↵, plans to watch it and leaves the picker open for the next.
+- [x] **28 — The title page, redesigned.** A hero over the title's still (poster, names,
+      facts, genres), then the library panel and story, seasons that open (each with its
+      episodes: still, date, length, score, story, the watched ones ticked), the cast,
+      each to their own page, who made it and its plain facts beside, and More like this.
 
 ## Configuration
 
