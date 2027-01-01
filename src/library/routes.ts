@@ -8,7 +8,7 @@ import { findEntry, LibraryRuleError, listEntries, removeEntry, setEntry, watche
 const titleParams = z.object({ kind: z.enum(["tv", "movie"]), id: z.coerce.number().int().positive() });
 const listQuery = z.object({ status: z.enum(STATUSES).optional() });
 const progress = z.object({ season: z.number().int().min(1), episode: z.number().int().min(1) });
-const setBody = z.object({ status: z.enum(STATUSES), progress: progress.nullable().optional() });
+const setBody = z.object({ status: z.enum(STATUSES), progress: progress.nullable().optional(), finishedAt: z.iso.datetime({ offset: true }).optional() });
 
 /** The failures a library change can meet, as answers. Anything else is a bug and propagates. */
 function failure(c: Context, e: unknown) {
@@ -38,9 +38,10 @@ export const libraryRoutes = new Hono<AppEnv>()
     const params = titleParams.safeParse(c.req.param());
     if (!params.success) return c.json({ error: "not found" }, 404);
     const body = setBody.safeParse(await c.req.json().catch(() => null));
-    if (!body.success) return c.json({ error: "a status, and optionally a season and episode, are required" }, 400);
+    if (!body.success) return c.json({ error: "a status, and optionally a season and episode or a finish time, are required" }, 400);
     try {
-      return c.json(await setEntry(c.get("user").id, params.data.kind, params.data.id, body.data.status, body.data.progress));
+      const { status, progress, finishedAt } = body.data;
+      return c.json(await setEntry(c.get("user").id, params.data.kind, params.data.id, status, progress, finishedAt === undefined ? undefined : new Date(finishedAt)));
     } catch (e: unknown) {
       return failure(c, e);
     }

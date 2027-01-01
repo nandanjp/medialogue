@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { CalendarDays, ChevronDown, CircleDot, Plus, SkipForward, TrendingUp, X } from "lucide-react";
 import { api } from "../api.ts";
 import type { TitleDetail } from "../../../src/catalog/shared.ts";
-import { STATUSES, STATUS_LABELS, formatProgress, nextEpisode, type LibraryEntry, type Progress, type Status } from "../../../src/library/shared.ts";
+import { STATUSES, STATUS_LABELS, finishOn, formatProgress, nextEpisode, type LibraryEntry, type Progress, type Status } from "../../../src/library/shared.ts";
 import { STATUS_COLOR, StatusBadge } from "@/components/status-badge.tsx";
 import {
   Button,
+  DatePicker,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -26,16 +27,17 @@ import {
   useConfirm,
   useToast,
 } from "@kujoforall/paper-ui";
-import { errorMessage } from "@/lib/format.ts";
+import { day, errorMessage, localDay } from "@/lib/format.ts";
 import { useResource } from "@kujoforall/paper-ui/hooks/use-resource";
+import { today } from "@kujoforall/paper-ui/lib/dates";
 
 /** Long enough to step through a few episodes as one change. */
 const SAVE_AFTER_MS = 600;
-const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
 /* A title's place in the library, as the kit's property rows: its status (or a way
    to add it), and for a show how far through it is, with the next episode a press
-   away and any episode set from a popover. The dates are kept by the server. */
+   away and any episode set from a popover. The server keeps the dates; the finish can
+   be corrected, for what was watched before it was added here. */
 export function LibraryPanel({ title }: { title: TitleDetail }) {
   const toast = useToast();
   const confirm = useConfirm();
@@ -147,10 +149,28 @@ export function LibraryPanel({ title }: { title: TitleDetail }) {
         </Property>
       )}
 
-      {entry !== null && (entry.startedAt !== null || entry.finishedAt !== null) && (
+      {entry !== null && (entry.startedAt !== null || entry.status === "completed") && (
         <Property icon={CalendarDays} label="Watched">
-          <span className="px-1.5 text-body text-ink-secondary sm:text-sm">
-            {[entry.startedAt !== null && `Started ${day(entry.startedAt)}`, entry.finishedAt !== null && `finished ${day(entry.finishedAt)}`].filter(Boolean).join(" · ")}
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-2 px-1.5 text-body text-ink-secondary sm:text-sm">
+            {entry.startedAt !== null && <span className="whitespace-nowrap">Started {day(entry.startedAt)}{entry.status === "completed" && " ·"}</span>}
+            {entry.status === "completed" && (
+              <span className="flex items-center gap-2">
+                {entry.startedAt === null ? "Finished" : "finished"}
+                <DatePicker
+                  aria-label="Finished on"
+                  size="sm"
+                  className="w-48"
+                  clearable={false}
+                  max={today()}
+                  disabled={busy}
+                  value={entry.finishedAt === null ? null : localDay(entry.finishedAt)}
+                  onChange={(picked) => {
+                    if (picked === null || (entry.finishedAt !== null && picked === localDay(entry.finishedAt))) return;
+                    run(() => api.setFinished(title.kind, title.externalId, finishOn(picked, entry.startedAt)));
+                  }}
+                />
+              </span>
+            )}
           </span>
         </Property>
       )}

@@ -63,6 +63,8 @@ export const api = {
   entry: (kind: CatalogKind, id: number, signal?: AbortSignal) => request<{ entry: LibraryEntry | null }>("GET", `/api/library/${kind}/${id}`, signal).then((r) => r.entry),
   setEntry: (kind: CatalogKind, id: number, status: Status, progress?: Progress | null) =>
     request<LibraryEntry>("PUT", `/api/library/${kind}/${id}`, undefined, progress === undefined ? { status } : { status, progress }).then(changed),
+  setFinished: (kind: CatalogKind, id: number, finishedAt: string) =>
+    request<LibraryEntry>("PUT", `/api/library/${kind}/${id}`, undefined, { status: "completed", finishedAt }).then(changed),
   watchedNext: (kind: CatalogKind, id: number) => request<LibraryEntry>("POST", `/api/library/${kind}/${id}/next`).then(changed),
   removeEntry: (kind: CatalogKind, id: number) => request<void>("DELETE", `/api/library/${kind}/${id}`).then(changed),
   reviews: (signal?: AbortSignal) => request<ReviewSummary[]>("GET", "/api/reviews", signal),

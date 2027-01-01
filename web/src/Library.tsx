@@ -13,7 +13,7 @@ import { useSavedViews } from "@/lib/saved-views.ts";
 import { Button, Database, EmptyState, Page, PageHeader, useToast } from "@kujoforall/paper-ui";
 import { useResource } from "@kujoforall/paper-ui/hooks/use-resource";
 import { newView, shownProperties, type Property, type Row, type View } from "@kujoforall/paper-ui/lib/database";
-import { errorMessage, formatCount } from "@/lib/format.ts";
+import { errorMessage, formatCount, localDay } from "@/lib/format.ts";
 import { Failed } from "@/components/states.tsx";
 
 /* The library as the kit's database (ADR-0017): a table for each status, as
@@ -72,9 +72,9 @@ const toRow = (e: LibraryEntry): Row => ({
     run: runOf(e).id,
     episodes: e.title.kind === "tv" && e.totalEpisodes > 0 ? e.totalEpisodes : null,
     year: e.title.releasedOn?.slice(0, 4) ?? null,
-    started: e.startedAt?.slice(0, 10) ?? null,
-    finished: e.finishedAt?.slice(0, 10) ?? null,
-    updated: e.updatedAt.slice(0, 10),
+    started: e.startedAt === null ? null : localDay(e.startedAt),
+    finished: e.finishedAt === null ? null : localDay(e.finishedAt),
+    updated: localDay(e.updatedAt),
   },
 });
 

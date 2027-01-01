@@ -1,6 +1,6 @@
 import { before, describe, test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { isValidProgress, nextEpisode, totalEpisodes, watchedEpisodes, type LibraryEntry } from "../src/library/shared.ts";
+import { finishOn, isValidProgress, nextEpisode, totalEpisodes, watchedEpisodes, type LibraryEntry } from "../src/library/shared.ts";
 import { get, migrate, needsDb, send, signedIn, type Person } from "./helpers.ts";
 import { freshId, movieBody, season, tmdbReplies, tvBody } from "./tmdb.ts";
 
@@ -29,6 +29,14 @@ test("specials and positions past a season's end are not progress", () => {
   assert.equal(isValidProgress(S, { season: 1, episode: 17 }), false);
   assert.equal(isValidProgress(S, { season: 3, episode: 1 }), false);
   assert.equal(isValidProgress(S, { season: 2, episode: 8 }), true);
+});
+
+test("a finish day is noon there, or the start when that was later the same day", () => {
+  const noon = new Date(2023, 4, 7, 12).toISOString();
+  assert.equal(finishOn("2023-05-07", null), noon);
+  assert.equal(finishOn("2023-05-07", new Date(2023, 4, 1, 20).toISOString()), noon);
+  const evening = new Date(2023, 4, 7, 20).toISOString();
+  assert.equal(finishOn("2023-05-07", evening), evening);
 });
 
 describe("library", needsDb, () => {
@@ -102,6 +110,45 @@ describe("library", needsDb, () => {
 
     const back = await json(await put(me, `tv/${id}`, { status: "planned" }));
     assert.deepEqual([back.startedAt, back.finishedAt, back.progress], [null, null, null]);
+  });
+
+  test("a completed title's finish can be given, and a start after it is dropped", async (t) => {
+    const id = show(t);
+    const past = "2023-05-07T12:00:00.000Z";
+    const added = await json(await put(me, `tv/${id}`, { status: "completed", finishedAt: past }));
+    assert.deepEqual([added.startedAt, added.finishedAt], [null, past]);
+    assert.deepEqual(added.progress, { season: 2, episode: 8 });
+
+    const again = await json(await put(me, `tv/${id}`, { status: "completed" }));
+    assert.deepEqual([again.startedAt, again.finishedAt], [null, past], "re-saying completed keeps both");
+
+    // A start before the finish stays.
+    t.mock.restoreAll();
+    const other = show(t);
+    const begun = await json(await put(me, `tv/${other}`, { status: "watching" }));
+    const now = new Date().toISOString();
+    const done = await json(await put(me, `tv/${other}`, { status: "completed", finishedAt: now }));
+    assert.deepEqual([done.startedAt, done.finishedAt], [begun.startedAt, now]);
+  });
+
+  test("a finish later today is now; one in the future, or on a title not completed, is refused", async (t) => {
+    const id = show(t);
+    const hours = (n: number) => new Date(Date.now() + n * 3_600_000).toISOString();
+    const today = await json(await put(me, `tv/${id}`, { status: "completed", finishedAt: hours(3) }));
+    assert.ok(new Date(today.finishedAt!) <= new Date());
+    assert.equal((await put(me, `tv/${id}`, { status: "completed", finishedAt: hours(48) })).status, 422);
+    assert.equal((await put(me, `tv/${id}`, { status: "watching", finishedAt: hours(-48) })).status, 422);
+    assert.equal((await put(me, `tv/${id}`, { status: "completed", finishedAt: "2023-05-07" })).status, 400, "a day alone names no instant");
+  });
+
+  test("giving a finish changes only your own entry", async (t) => {
+    const id = show(t);
+    const a = await signedIn();
+    const b = await signedIn();
+    const theirs = await json(await put(a, `tv/${id}`, { status: "completed" }));
+    await put(b, `tv/${id}`, { status: "completed", finishedAt: "2023-05-07T12:00:00.000Z" });
+    const after = ((await (await get(`/api/library/tv/${id}`, a.cookie)).json()) as { entry: LibraryEntry }).entry;
+    assert.equal(after.finishedAt, theirs.finishedAt);
   });
 
   test("watched next starts a show, crosses seasons, and completes it at the end", async (t) => {
