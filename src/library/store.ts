@@ -17,6 +17,8 @@ import {
 /** A request the rules refuse; the message is shown to the person. */
 export class LibraryRuleError extends Error {}
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 type Row = typeof libraryEntries.$inferSelect;
 type Fields = Pick<Row, "status" | "progressSeason" | "progressEpisode" | "startedAt" | "finishedAt">;
 
@@ -30,13 +32,17 @@ const same = (a: Progress | null, b: Progress | null) => a !== null && b !== nul
  * status: starting stamps `startedAt` once, completing stamps `finishedAt`,
  * going back to "plan to watch" forgets both, and watching a completed show
  * again starts it over. A show whose progress reaches its last episode while
- * not airing completes itself.
+ * not airing completes itself. A completed title's finish can also be given, for
+ * one watched before it was added here.
  */
-export function transition(current: Fields | null, status: Status, progress: Progress | null | undefined, title: TitleDetail, now: Date): Fields {
+export function transition(current: Fields | null, status: Status, progress: Progress | null | undefined, title: TitleDetail, now: Date, finishedAt?: Date): Fields {
   if (title.kind === "movie" && progress !== undefined && progress !== null) throw new LibraryRuleError("A film has no episodes to track.");
   if (progress !== undefined && progress !== null && !isValidProgress(title.seasons, progress)) {
     throw new LibraryRuleError("That episode isn't in this show.");
   }
+  if (finishedAt !== undefined && status !== "completed") throw new LibraryRuleError("Only a completed title has a finish date.");
+  // A day's grace, because "today" picked in the morning means noon, which is still to come.
+  if (finishedAt !== undefined && finishedAt.getTime() > now.getTime() + DAY_MS) throw new LibraryRuleError("That finish date is in the future.");
 
   // Watching a completed show again is a rewatch, from the beginning.
   const rewatch = current?.status === "completed" && status === "watching";
@@ -51,13 +57,13 @@ export function transition(current: Fields | null, status: Status, progress: Pro
   switch (effective) {
     case "planned":
       return { status: effective, ...pair(null), startedAt: null, finishedAt: null };
-    case "completed":
-      return {
-        status: effective,
-        ...pair(last),
-        startedAt: current?.startedAt ?? now,
-        finishedAt: current?.status === "completed" ? current.finishedAt : now,
-      };
+    case "completed": {
+      const already = current?.status === "completed";
+      const started = already ? current.startedAt : (current?.startedAt ?? now);
+      const ended = finishedAt !== undefined ? (finishedAt < now ? finishedAt : now) : already ? current.finishedAt : now;
+      // A start after the finish was only the day it was added here, so it is dropped rather than shown.
+      return { status: effective, ...pair(last), startedAt: started !== null && ended !== null && started > ended ? null : started, finishedAt: ended };
+    }
     default:
       return { status: effective, ...pair(kept), startedAt: current?.startedAt ?? now, finishedAt: null };
   }
@@ -156,8 +162,8 @@ async function change(userId: string, kind: CatalogKind, externalId: number, dec
   return (await findEntry(userId, kind, externalId))!;
 }
 
-export const setEntry = (userId: string, kind: CatalogKind, externalId: number, status: Status, progress: Progress | null | undefined) =>
-  change(userId, kind, externalId, (current, title, now) => transition(current, status, progress, title, now));
+export const setEntry = (userId: string, kind: CatalogKind, externalId: number, status: Status, progress: Progress | null | undefined, finishedAt?: Date) =>
+  change(userId, kind, externalId, (current, title, now) => transition(current, status, progress, title, now, finishedAt));
 
 /** One more episode watched. Starts a show that was planned, on hold or not yet added. */
 export const watchedNext = (userId: string, kind: CatalogKind, externalId: number) =>

@@ -152,6 +152,8 @@ work.
       episode, dates and your rating changed there (ADR-0018). Each list shows what it
       is read for: genres as coloured tags, airing or not, the share watched, your
       rating from red to green.
+- [x] **45 — Finish dates you can set.** A completed title's finish is picked from a
+      calendar, for what was watched before it was added here.
 
 ## Configuration
 
@@ -196,7 +198,7 @@ work.
 | GET | `/api/images/{id}[/thumb]` | A picture: to its owner, or to anyone when its review is public; 404 otherwise |
 | GET | `/api/library?status=` | Your entries, most recently changed first, each with its genres, runtime and your review's rating |
 | GET | `/api/library/{tv\|movie}/{tmdbId}` | `{ entry }`, null when not in your library |
-| PUT | `/api/library/{tv\|movie}/{tmdbId}` | `{ status, progress? }`: add, change status, set an episode |
+| PUT | `/api/library/{tv\|movie}/{tmdbId}` | `{ status, progress?, finishedAt? }`: add, change status, set an episode, or give a completed title's finish (ISO 8601 with an offset) |
 | POST | `/api/library/{tv\|movie}/{tmdbId}/next` | One more episode watched |
 | DELETE | `/api/library/{tv\|movie}/{tmdbId}` | Remove from your library |
 | GET | `/api/reviews` | Your reviews, newest first |
