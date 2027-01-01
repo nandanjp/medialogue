@@ -31,12 +31,23 @@ test("specials and positions past a season's end are not progress", () => {
   assert.equal(isValidProgress(S, { season: 2, episode: 8 }), true);
 });
 
-test("a finish day is noon there, or the start when that was later the same day", () => {
-  const noon = new Date(2023, 4, 7, 12).toISOString();
-  assert.equal(finishOn("2023-05-07", null), noon);
-  assert.equal(finishOn("2023-05-07", new Date(2023, 4, 1, 20).toISOString()), noon);
-  const evening = new Date(2023, 4, 7, 20).toISOString();
-  assert.equal(finishOn("2023-05-07", evening), evening);
+test("a finish day keeps its day across timezones, and is never before the start that day", (t) => {
+  const zone = process.env.TZ;
+  t.after(() => {
+    if (zone === undefined) delete process.env.TZ;
+    else process.env.TZ = zone;
+  });
+  for (const tz of ["Pacific/Honolulu", "America/New_York", "UTC", "Asia/Seoul"]) {
+    process.env.TZ = tz;
+    assert.equal(finishOn("2023-05-07", null), "2023-05-07T12:00:00.000Z", tz);
+    assert.equal(finishOn("2023-05-07", new Date(2023, 4, 1, 20).toISOString()), "2023-05-07T12:00:00.000Z", tz);
+  }
+  process.env.TZ = "Asia/Seoul";
+  const late = new Date(2023, 4, 7, 23).toISOString();
+  assert.equal(finishOn("2023-05-07", late), late);
+  // Noon UTC is already the 8th in Auckland.
+  process.env.TZ = "Pacific/Auckland";
+  assert.equal(finishOn("2023-05-07", null), new Date(2023, 4, 7, 12).toISOString());
 });
 
 describe("library", needsDb, () => {

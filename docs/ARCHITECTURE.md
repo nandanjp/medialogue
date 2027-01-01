@@ -101,8 +101,8 @@ Durable state is Postgres plus the image volume. The rest of the pod is disposab
 - `library_entries` — one per user per title: status (watching, planned, completed,
   on hold, dropped) and progress as "watched up to (season, episode)", both enforced
   by check constraints. `started_at` and `finished_at` are instants, not dates, so
-  they show in the reader's timezone; a finish day you pick is kept as noon that day
-  in yours. The rules — dates follow the status unless a finish is given, a rewatch
+  they show in the reader's timezone; a finish day you pick is kept as noon UTC, so
+  it stays that day when you travel. The rules — dates follow the status unless a finish is given, a rewatch
   starts over, a show completes itself on its last episode unless still airing —
   are `transition()` in `src/library/store.ts`. Episode counts come from the cached
   seasons, so a show that gains episodes shows them once its row refreshes.

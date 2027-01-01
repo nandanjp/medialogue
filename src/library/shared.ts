@@ -83,14 +83,18 @@ export function lastEpisode(seasons: SeasonCounts): Progress | null {
 
 /**
  * The instant kept for a finish day (`YYYY-MM-DD`) picked in the reader's own
- * timezone. Noon, so it still reads as that day from most other timezones; or the
- * start, when that was later the same day.
+ * timezone. Noon UTC, which reads as that day from Honolulu to Seoul, so it holds
+ * when the reader travels; local noon in the few zones too far east for that; or
+ * the start, when that was later the same day.
  */
 export function finishOn(day: string, startedAt: string | null): string {
   const [y, m, d] = day.split("-").map(Number) as [number, number, number];
-  const noon = new Date(y, m - 1, d, 12);
+  const here = new Date(y, m - 1, d, 12);
+  const sameDay = (at: Date) => at.toDateString() === here.toDateString();
+  const utc = new Date(Date.UTC(y, m - 1, d, 12));
+  const noon = sameDay(utc) ? utc : here;
   const start = startedAt === null ? null : new Date(startedAt);
-  return (start !== null && start > noon && start.toDateString() === noon.toDateString() ? start : noon).toISOString();
+  return (start !== null && start > noon && sameDay(start) ? start : noon).toISOString();
 }
 
 export const formatProgress = (p: Progress): string => `S${p.season} · E${p.episode}`;
