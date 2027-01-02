@@ -3,7 +3,8 @@ import type { CommunityReview } from "../../../src/public/shared.ts";
 import { Link } from "../routing.ts";
 import { coverSrc } from "@/components/cover-picker.tsx";
 import { Poster } from "@/components/poster.tsx";
-import { Avatar, Card, Image, Rating } from "@kujoforall/paper-ui";
+import { RatingTag } from "@/components/rating.tsx";
+import { Avatar, Card, Image } from "@kujoforall/paper-ui";
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
@@ -31,7 +32,7 @@ export function ReviewCard({ review, showTitle = true, mine = false }: { review:
               </p>
             )}
             {!showTitle && review.seasonName !== null && <p className="text-caption font-medium text-ink-secondary">{review.seasonName}</p>}
-            {review.rating !== null && <Rating value={review.rating} step={0.5} readOnly size="sm" label={`${review.rating} out of 5 stars`} />}
+            {review.rating !== null && <span className="flex"><RatingTag rating={review.rating} size="sm" /></span>}
             {review.verdict !== "" && <p className="mt-1 font-medium text-ink">{review.verdict}</p>}
             {review.excerpt !== "" && <p className="line-clamp-3 text-sm text-ink-secondary">{review.excerpt}</p>}
             <p className="mt-auto flex items-center gap-1.5 pt-3 text-caption text-ink-tertiary">

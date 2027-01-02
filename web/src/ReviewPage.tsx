@@ -8,9 +8,10 @@ import { reviewSlug } from "../../src/people/shared.ts";
 import type { Account } from "./api.ts";
 import { Cover, CoverPicker } from "@/components/cover-picker.tsx";
 import { ReviewEditor } from "@/components/review-editor.tsx";
+import { RatingStepper } from "@/components/rating.tsx";
 import { Poster } from "@/components/poster.tsx";
 import { TitleLabel } from "@/components/title-label.tsx";
-import { Button, DocumentLayout, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Property, PropertyList, Rating, ShareLink, TextLink, Textarea, useConfirm, useToast } from "@kujoforall/paper-ui";
+import { Button, DocumentLayout, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Property, PropertyList, ShareLink, TextLink, Textarea, useConfirm, useToast } from "@kujoforall/paper-ui";
 import { errorMessage } from "@/lib/format.ts";
 import { useResource } from "@kujoforall/paper-ui/hooks/use-resource";
 import { Failed, Missing, PosterSkeleton } from "@/components/states.tsx";
@@ -163,11 +164,9 @@ function Details({
     <>
       <PropertyList aria-label="About this review">
         <Property icon={Star} label="Rating">
-          <Rating
+          <RatingStepper
+            settle
             value={rating}
-            step={0.5}
-            className="px-1.5"
-            label="Your rating"
             onChange={(next) => {
               setRating(next);
               void save({ rating: next });

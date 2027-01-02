@@ -1,7 +1,8 @@
 import { api } from "../api.ts";
 import type { TitleDetail } from "../../../src/catalog/shared.ts";
 import { ReviewCard } from "@/components/review-card.tsx";
-import { Button, ErrorState, Rating, Section } from "@kujoforall/paper-ui";
+import { RatingTag } from "@/components/rating.tsx";
+import { Button, ErrorState, Section } from "@kujoforall/paper-ui";
 import { errorMessage, formatCount } from "@/lib/format.ts";
 import { useResource } from "@kujoforall/paper-ui/hooks/use-resource";
 
@@ -24,7 +25,7 @@ export function CommunityPanel({ title, myHandle }: { title: TitleDetail; myHand
       aside={
         average !== null && (
           <span className="flex items-center gap-1.5 text-sm text-ink-secondary">
-            <Rating value={average} step={0.5} readOnly size="sm" label={`${average} out of 5 stars`} />
+            <RatingTag rating={average} size="sm" />
             average of {formatCount(rated.length, "rating")} on medialogue
           </span>
         )
