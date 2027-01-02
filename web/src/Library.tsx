@@ -6,21 +6,26 @@ import { STATUSES, STATUS_LABELS, formatProgress, type LibraryEntry, type Status
 import { labelFor, tmdbImage } from "../../src/catalog/shared.ts";
 import { STATUS_COLOR } from "@/components/status-badge.tsx";
 import { LABEL_COLOURS } from "@/components/title-label.tsx";
+import { Poster } from "@/components/poster.tsx";
+import { RatingTag } from "@/components/rating.tsx";
+import { TitleLabel } from "@/components/title-label.tsx";
 import { LibraryPeek } from "@/components/library-peek.tsx";
 import { LIBRARY_CHANGED } from "@/lib/library-events.ts";
-import { genreColor, RATINGS, RUNS, runOf } from "@/lib/library-facts.ts";
+import { genreColor, lengthText, RATINGS, RUNS, runOf } from "@/lib/library-facts.ts";
 import { useSavedViews } from "@/lib/saved-views.ts";
-import { Button, Database, EmptyState, Page, PageHeader, useToast } from "@kujoforall/paper-ui";
+import { Badge, Button, Database, EmptyState, Loading, Page, PageHeader, SearchField, Skeleton, useToast } from "@kujoforall/paper-ui";
+import { useIsPhone } from "@kujoforall/paper-ui/hooks/use-media-query";
 import { useResource } from "@kujoforall/paper-ui/hooks/use-resource";
 import { newView, shownProperties, type Property, type Row, type View } from "@kujoforall/paper-ui/lib/database";
-import { errorMessage, formatCount, localDay } from "@/lib/format.ts";
+import { day, errorMessage, formatCount, localDay, yearOf } from "@/lib/format.ts";
 import { Failed } from "@/components/states.tsx";
 
 /* The library as the kit's database (ADR-0017): a table for each status, as
    MyDramaList lists a library, each row with its poster; its filter, sort and columns
    arranged by the reader and kept in this browser. Every property is TMDB's or the
    server's, so all are read-only but the status. A row opens a peek beside the list,
-   where status, episode and rating are changed without leaving it. */
+   where status, episode and rating are changed without leaving it. On a phone a table
+   scrolls both ways, so there it is one list at a time, a line for each title (ADR-0020). */
 
 const LABELS = Object.keys(LABEL_COLOURS).concat("Series");
 
@@ -112,6 +117,10 @@ export function Library({ statuses }: { statuses: Status[] }) {
     return () => window.removeEventListener(LIBRARY_CHANGED, reload);
   }, [reload]);
   const [peek, setPeek] = useState<string | null>(null);
+  const phone = useIsPhone();
+  // The list a phone shows, once chosen; until then the first asked for, or the first with anything in it.
+  const [picked, setPicked] = useState<Status | null>(null);
+  useEffect(() => setPicked(null), [statuses.join()]);
 
   /** The one edit a row takes: its status. Shown at once (the row moves to its new table), saved, and replaced by what the server keeps. */
   const onRowsChange = (next: Row[]) => {
@@ -142,6 +151,7 @@ export function Library({ statuses }: { statuses: Status[] }) {
   // The sidebar's Watching link asks for some; otherwise every status that has something.
   const count = (s: Status) => rows.filter((r) => r.values.status === s).length;
   const shown = (statuses.length > 0 ? STATUSES.filter((s) => statuses.includes(s)) : STATUSES).filter((s) => entries === undefined || count(s) > 0);
+  const one = picked !== null && count(picked) > 0 ? picked : (shown[0] ?? STATUSES.find((s) => count(s) > 0) ?? "watching");
   return (
     <Page width="wide">
       <PageHeader title="Library" lead={entries === undefined ? undefined : `${formatCount(entries.length, "title")}, a list for each status.`} />
@@ -154,33 +164,54 @@ export function Library({ statuses }: { statuses: Status[] }) {
         />
       ) : (
         <>
-          {/* Each list a press away, with how many it holds; one with nothing is greyed. */}
+          {/* Each list a press away, with how many it holds; one with nothing is greyed. On a phone a press shows that list in place of the one open. */}
           <nav aria-label="Lists" className="mb-8 flex flex-wrap gap-1.5">
             {STATUSES.map((s) => (
               <a
                 key={s}
                 href={statuses.length > 0 && !statuses.includes(s) ? libraryPath([s]) : `#list-${s}`}
                 aria-disabled={entries !== undefined && count(s) === 0}
-                className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm text-ink-secondary shadow-edge transition-colors hover:bg-tint-hover hover:text-ink aria-disabled:pointer-events-none aria-disabled:opacity-50"
+                aria-current={phone && entries !== undefined && s === one ? "true" : undefined}
+                onClick={
+                  phone
+                    ? (e) => {
+                        e.preventDefault();
+                        setPicked(s);
+                      }
+                    : undefined
+                }
+                className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm text-ink-secondary shadow-edge transition-colors hover:bg-tint-hover hover:text-ink aria-disabled:pointer-events-none aria-disabled:opacity-50 aria-[current]:bg-tint-active aria-[current]:font-medium aria-[current]:text-ink"
               >
                 <span className="size-2 rounded-full" style={{ backgroundColor: `var(--tag-${STATUS_COLOR[s]}-ink)` }} />
                 {STATUS_LABELS[s]}
                 <span className="text-ink-tertiary tabular-nums">{entries === undefined ? "…" : count(s)}</span>
               </a>
             ))}
-            {statuses.length > 0 && (
+            {statuses.length > 0 && !phone && (
               <Link href="/library" className="px-2.5 py-1 text-sm text-accent-text hover:underline">
                 All lists
               </Link>
             )}
           </nav>
-          <div className="grid gap-14">
-            {shown.map((s) => (
-              <section key={s} id={`list-${s}`} className="scroll-mt-16">
-                <StatusTable status={s} loading={entries === undefined} properties={props} rows={rows.filter((r) => r.values.status === s)} onRowsChange={onRowsChange} onOpenRow={open} />
-              </section>
-            ))}
-          </div>
+          {phone ? (
+            entries === undefined ? (
+              <Loading label="Loading your library" className="grid gap-3">
+                {[0, 1, 2, 3].map((i) => (
+                  <Skeleton key={i} className="h-[4.5rem]" />
+                ))}
+              </Loading>
+            ) : (
+              <PhoneList key={one} status={one} entries={entries.filter((e) => e.status === one)} onOpen={(e) => open(toRow(e))} />
+            )
+          ) : (
+            <div className="grid gap-14">
+              {shown.map((s) => (
+                <section key={s} id={`list-${s}`} className="scroll-mt-16">
+                  <StatusTable status={s} loading={entries === undefined} properties={props} rows={rows.filter((r) => r.values.status === s)} onRowsChange={onRowsChange} onOpenRow={open} />
+                </section>
+              ))}
+            </div>
+          )}
           <LibraryPeek entry={peeked} onClose={() => setPeek(null)} onChanged={reload} />
         </>
       )}
@@ -188,7 +219,65 @@ export function Library({ statuses }: { statuses: Status[] }) {
   );
 }
 
-/** One status's own database: its views kept apart from the other lists'. */
+/** What a phone's line says under the name: what that list is read for, as its table's columns are. */
+function lineFacts(e: LibraryEntry): string {
+  const episodes = e.title.kind === "tv" && e.totalEpisodes > 0 ? formatCount(e.totalEpisodes, "episode") : null;
+  if (e.status === "completed") return [e.finishedAt === null ? null : `Finished ${day(e.finishedAt)}`, episodes].filter(Boolean).join(" · ");
+  if (e.status === "planned" || progressText(e) === "") return [yearOf(e.title.releasedOn), episodes, lengthText(e)].filter(Boolean).join(" · ");
+  return progressText(e);
+}
+
+/**
+ * One status's list on a phone: a line for each title, with its poster, its name and
+ * what the list is read for, nothing off the side of the screen. A press opens the
+ * peek, which has the rest. Newest first, as the tables start; a completed list by
+ * its finish. A search over names and genres stands in for the table's tools.
+ */
+function PhoneList({ status, entries, onOpen }: { status: Status; entries: LibraryEntry[]; onOpen: (entry: LibraryEntry) => void }) {
+  const [query, setQuery] = useState("");
+  const sorted = status === "completed" ? [...entries].sort((a, b) => (b.finishedAt ?? "").localeCompare(a.finishedAt ?? "")) : entries;
+  const q = query.trim().toLocaleLowerCase();
+  const found = q === "" ? sorted : sorted.filter((e) => [e.title.name, labelFor(e.title), ...e.title.genres].some((w) => w.toLocaleLowerCase().includes(q)));
+  return (
+    <div className="grid gap-2">
+      <SearchField value={query} onChange={setQuery} placeholder={`Search ${STATUS_LABELS[status].toLocaleLowerCase()}`} aria-label={`Search ${STATUS_LABELS[status]}`} />
+      {found.length === 0 && <p className="py-6 text-center text-sm text-ink-secondary">Nothing here matches “{query.trim()}”.</p>}
+      <ul aria-label={STATUS_LABELS[status]}>
+        {found.map((e) => {
+          const run = runOf(e);
+          const facts = lineFacts(e);
+          return (
+            <li key={keyOf(e)} className="border-b border-hairline last:border-b-0">
+              <button type="button" onClick={() => onOpen(e)} className="flex w-full items-center gap-3 rounded-control py-2.5 text-left active:bg-tint-hover">
+                <Poster path={e.title.posterPath} alt="" size="w185" className="w-12 shrink-0" />
+                <span className="grid min-w-0 flex-1 gap-1">
+                  <span className="line-clamp-2 leading-snug font-medium text-ink">{e.title.name}</span>
+                  {facts !== "" && <span className="truncate text-sm text-ink-secondary tabular-nums">{facts}</span>}
+                  {/* One row of tags, cut at the screen's edge rather than wrapped: the peek lists them all. */}
+                  <span className="flex gap-1.5 overflow-hidden">
+                    {e.review !== null && e.review.rating !== null && <RatingTag rating={e.review.rating} size="sm" />}
+                    {run.id === "airing" && (
+                      <Badge size="sm" color={run.color}>
+                        {run.name}
+                      </Badge>
+                    )}
+                    <TitleLabel title={e.title} size="sm" />
+                    {twoGenres(e.title.genres).map((g) => (
+                      <Badge key={g} size="sm" color={genreColor(g)}>
+                        {g}
+                      </Badge>
+                    ))}
+                  </span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 /** The kit's width for a column the view has no width for. */
 const widthOf = (view: View, p: Property) => view.widths?.[p.id] ?? (p.type === "title" ? 260 : 180);
 
@@ -222,6 +311,7 @@ function useWidth() {
   return [ref, width] as const;
 }
 
+/** One status's own database: its views kept apart from the other lists'. */
 function StatusTable({ status, loading, properties, rows, onRowsChange, onOpenRow }: { status: Status; loading: boolean; properties: Property[]; rows: Row[]; onRowsChange: (rows: Row[]) => void; onOpenRow: (row: Row) => void }) {
   // A new key: the columns chosen for each list replace the ones every list shared.
   const [views, setViews] = useSavedViews(`medialogue-library-columns-${status}`, defaultViews(status, properties));

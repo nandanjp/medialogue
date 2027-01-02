@@ -158,6 +158,8 @@ work.
       the title and takes the finish date, a rating and a note (ADR-0019). Ratings are
       given on a − / + stepper and shown as a tag, not stars; the status is one menu,
       ending in Remove from library.
+- [x] **47 — The library on a phone.** One list at a time, a line a title, nothing off
+      the side of the screen (ADR-0020).
 
 ## Configuration
 
