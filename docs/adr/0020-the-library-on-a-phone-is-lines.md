@@ -1,6 +1,6 @@
 # ADR-0020 — The library on a phone is one list of lines
 
-**Status:** Accepted · 2027-01-02 · amends ADR-0017 · sort and filter added in step 48
+**Status:** Accepted · 2027-01-02 · amends ADR-0017 · sort and filter added in step 48, remade in ADR-0022
 
 ## Context
 The library is a table for each status (ADR-0017). On a phone a table shows its poster
@@ -11,7 +11,7 @@ list meant scrolling past the tools of the other four.
 
 ## Decision
 - **Under the kit's phone width (48rem) the tables are not drawn.** One status is shown
-  at a time, and the status chips, which jump to a table on a wide screen, switch lists.
+  at a time, and a row of the statuses above it switches lists.
   The first list with anything in it is open, or the one the address asks for.
 - **A title is a line:** its poster, its name, then what that list is read for (where
   you are for Watching, On hold and Dropped; year, episodes and length for Plan to

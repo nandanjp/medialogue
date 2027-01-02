@@ -164,6 +164,9 @@ work.
       filter, over the same properties, and say how many of the list they leave.
 - [x] **49 — Ratings out of ten.** In halves, as MyDramaList's and TMDB's scores are,
       given on a slider beside the score in its colour (ADR-0021).
+- [x] **50 — A button for each filter.** The library's filters, sort and columns are the
+      kit's new controls, after tablecn's; the status pills are one joined row with counts
+      (ADR-0022).
 
 ## Configuration
 

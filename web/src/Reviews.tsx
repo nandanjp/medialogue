@@ -4,6 +4,7 @@ import { api } from "./api.ts";
 import { navigate, reviewPath, useCrumbs } from "./routing.ts";
 import { MAX_RATING, MAX_VERDICT, type ReviewSummary, type Visibility } from "../../src/reviews/shared.ts";
 import { labelFor, tmdbImage } from "../../src/catalog/shared.ts";
+import { RATING_PROPERTY } from "@/lib/library-facts.ts";
 import { coverSrc } from "@/components/cover-picker.tsx";
 import { LABEL_COLOURS } from "@/components/title-label.tsx";
 import { useSavedViews } from "@/lib/saved-views.ts";
@@ -23,7 +24,7 @@ const LABELS = Object.keys(LABEL_COLOURS).concat("Series");
 
 const PROPERTIES: Property[] = [
   { id: "title", name: "Review", type: "title", readOnly: true },
-  { id: "rating", name: "Rating", type: "number" },
+  RATING_PROPERTY,
   { id: "verdict", name: "Verdict", type: "text" },
   { id: "visibility", name: "Who can read it", type: "select", options: [
     { id: "private", name: "Only you", color: "gray" },
@@ -57,7 +58,7 @@ const DEFAULT_VIEWS = (): View[] => [
     ...newView("table", PROPERTIES, "table", "All"),
     sort: [{ property: "updated", direction: "desc" }],
     hidden: ["written"],
-    // The verdict is the line worth reading; a rating is a number.
+    // The verdict is the line worth reading; a rating is a tag.
     widths: { title: 260, rating: 90, verdict: 380, visibility: 140, kind: 120, updated: 130 },
   },
   { ...newView("gallery", PROPERTIES, "covers", "Covers"), hidden: ["written", "updated", "kind", "visibility"] },

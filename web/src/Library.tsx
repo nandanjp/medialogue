@@ -1,19 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LibraryBig } from "lucide-react";
 import { api } from "./api.ts";
-import { libraryPath, Link, navigate, useCrumbs } from "./routing.ts";
+import { libraryPath, navigate, useCrumbs } from "./routing.ts";
 import { STATUSES, STATUS_LABELS, formatProgress, type LibraryEntry, type Status } from "../../src/library/shared.ts";
 import { labelFor, tmdbImage } from "../../src/catalog/shared.ts";
-import { STATUS_COLOR } from "@/components/status-badge.tsx";
+import { STATUS_OPTIONS, StatusMark } from "@/components/status-badge.tsx";
 import { LABEL_COLOURS } from "@/components/title-label.tsx";
 import { Poster } from "@/components/poster.tsx";
 import { RatingTag } from "@/components/rating.tsx";
 import { TitleLabel } from "@/components/title-label.tsx";
 import { LibraryPeek } from "@/components/library-peek.tsx";
 import { LIBRARY_CHANGED } from "@/lib/library-events.ts";
-import { genreColor, lengthText, RATINGS, RUNS, runOf } from "@/lib/library-facts.ts";
+import { genreColor, lengthText, RATING_PROPERTY, RUNS, runOf } from "@/lib/library-facts.ts";
 import { useSavedViews } from "@/lib/saved-views.ts";
-import { Badge, Button, Database, EmptyState, FilterButton, Loading, Page, PageHeader, SearchField, Skeleton, SortButton, useToast } from "@kujoforall/paper-ui";
+import { Badge, Button, Database, EmptyState, FilterBar, Loading, Page, PageHeader, SearchField, Segmented, Skeleton, SortButton, useToast } from "@kujoforall/paper-ui";
 import { useIsPhone } from "@kujoforall/paper-ui/hooks/use-media-query";
 import { useResource } from "@kujoforall/paper-ui/hooks/use-resource";
 import { applyView, newView, shownProperties, type Property, type Row, type View } from "@kujoforall/paper-ui/lib/database";
@@ -35,14 +35,14 @@ function properties(genres: string[]): Property[] {
   return [
     { id: "poster", name: "Poster", type: "image", readOnly: true },
     { id: "title", name: "Title", type: "title", readOnly: true },
-    { id: "status", name: "Status", type: "select", required: true, options: STATUSES.map((s) => ({ id: s, name: STATUS_LABELS[s], color: STATUS_COLOR[s] })) },
+    { id: "status", name: "Status", type: "select", required: true, options: STATUS_OPTIONS },
     { id: "progress", name: "Progress", type: "text", readOnly: true },
-    { id: "rating", name: "Rating", type: "select", readOnly: true, options: RATINGS },
+    { ...RATING_PROPERTY, readOnly: true },
     { id: "kind", name: "Kind", type: "select", readOnly: true, options: LABELS.map((l) => ({ id: l, name: l, color: LABEL_COLOURS[l] ?? "gray" })) },
     { id: "genres", name: "Genres", type: "multiSelect", readOnly: true, options: genres.map((g) => ({ id: g, name: g, color: genreColor(g) })) },
     { id: "run", name: "Airing", type: "select", readOnly: true, options: RUNS },
     { id: "episodes", name: "Episodes", type: "number", readOnly: true },
-    { id: "year", name: "Year", type: "text", readOnly: true },
+    { id: "year", name: "Year", type: "number", readOnly: true, format: (year) => ({ text: String(year) }) },
     { id: "started", name: "Started", type: "date", readOnly: true },
     { id: "finished", name: "Finished", type: "date", readOnly: true },
     { id: "updated", name: "Updated", type: "date", readOnly: true },
@@ -72,12 +72,12 @@ const toRow = (e: LibraryEntry): Row => ({
     title: e.title.name,
     status: e.status,
     progress: progressText(e),
-    rating: e.review === null || e.review.rating === null ? null : String(e.review.rating),
+    rating: e.review?.rating ?? null,
     kind: labelFor(e.title),
     genres: twoGenres(e.title.genres),
     run: runOf(e).id,
     episodes: e.title.kind === "tv" && e.totalEpisodes > 0 ? e.totalEpisodes : null,
-    year: e.title.releasedOn?.slice(0, 4) ?? null,
+    year: e.title.releasedOn === null ? null : Number(e.title.releasedOn.slice(0, 4)),
     started: e.startedAt === null ? null : localDay(e.startedAt),
     finished: e.finishedAt === null ? null : localDay(e.finishedAt),
     updated: localDay(e.updatedAt),
@@ -155,6 +155,8 @@ export function Library({ statuses }: { statuses: Status[] }) {
   // The sidebar's Watching link asks for some; otherwise every status that has something.
   const count = (s: Status) => rows.filter((r) => r.values.status === s).length;
   const shown = (statuses.length > 0 ? STATUSES.filter((s) => statuses.includes(s)) : STATUSES).filter((s) => entries === undefined || count(s) > 0);
+  /** The lists to choose between, with how many each holds; one with nothing can't be chosen. */
+  const lists = STATUSES.map((s) => ({ value: s, label: STATUS_LABELS[s], icon: <StatusMark status={s} />, count: entries === undefined ? undefined : count(s), disabled: entries !== undefined && count(s) === 0 }));
   const one = picked !== null && count(picked) > 0 ? picked : (shown[0] ?? STATUSES.find((s) => count(s) > 0) ?? "watching");
   return (
     <Page width="wide">
@@ -168,35 +170,20 @@ export function Library({ statuses }: { statuses: Status[] }) {
         />
       ) : (
         <>
-          {/* Each list a press away, with how many it holds; one with nothing is greyed. On a phone a press shows that list in place of the one open. */}
-          <nav aria-label="Lists" className="mb-8 flex flex-wrap gap-1.5">
-            {STATUSES.map((s) => (
-              <a
-                key={s}
-                href={statuses.length > 0 && !statuses.includes(s) ? libraryPath([s]) : `#list-${s}`}
-                aria-disabled={entries !== undefined && count(s) === 0}
-                aria-current={phone && entries !== undefined && s === one ? "true" : undefined}
-                onClick={
-                  phone
-                    ? (e) => {
-                        e.preventDefault();
-                        setPicked(s);
-                      }
-                    : undefined
-                }
-                className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm text-ink-secondary shadow-edge transition-colors hover:bg-tint-hover hover:text-ink aria-disabled:pointer-events-none aria-disabled:opacity-50 aria-[current]:bg-tint-active aria-[current]:font-medium aria-[current]:text-ink"
-              >
-                <span className="size-2 rounded-full" style={{ backgroundColor: `var(--tag-${STATUS_COLOR[s]}-ink)` }} />
-                {STATUS_LABELS[s]}
-                <span className="text-ink-tertiary tabular-nums">{entries === undefined ? "…" : count(s)}</span>
-              </a>
-            ))}
-            {statuses.length > 0 && !phone && (
-              <Link href="/library" className="px-2.5 py-1 text-sm text-accent-text hover:underline">
-                All lists
-              </Link>
-            )}
-          </nav>
+          {phone ? (
+            // One list at a time: the one open has its name, the others their icon and count.
+            <Segmented label="List" variant="joined" size="md" collapse className="mb-4" options={lists} value={entries === undefined ? (statuses[0] ?? "") : one} onChange={(s) => setPicked(s as Status)} />
+          ) : (
+            <Segmented
+              label="Lists"
+              variant="joined"
+              size="md"
+              className="mb-8"
+              options={[{ value: "all", label: "All", count: entries?.length }, ...lists]}
+              value={statuses.length === 0 ? "all" : statuses.length === 1 ? statuses[0]! : ""}
+              onChange={(s) => navigate(libraryPath(s === "all" ? [] : [s as Status]))}
+            />
+          )}
           {phone ? (
             entries === undefined ? (
               <Loading label="Loading your library" className="grid gap-3">
@@ -210,7 +197,7 @@ export function Library({ statuses }: { statuses: Status[] }) {
           ) : (
             <div className="grid gap-14">
               {shown.map((s) => (
-                <section key={s} id={`list-${s}`} className="scroll-mt-16">
+                <section key={s}>
                   <StatusTable status={s} loading={entries === undefined} properties={props} rows={rows.filter((r) => r.values.status === s)} onRowsChange={onRowsChange} onOpenRow={open} />
                 </section>
               ))}
@@ -252,10 +239,18 @@ function PhoneList({ status, properties, entries, onOpen }: { status: Status; pr
   return (
     <div className="grid gap-2">
       <SearchField value={query} onChange={setQuery} placeholder={`Search ${STATUS_LABELS[status].toLocaleLowerCase()}`} aria-label={`Search ${STATUS_LABELS[status]}`} />
-      <div className="-mx-2 flex items-center gap-1">
+      <FilterBar
+        properties={arranged}
+        rows={entries.map(toRow)}
+        filters={view.filter}
+        onChange={(filter) => arrange({ filter })}
+        match={view.match ?? "all"}
+        onMatchChange={(match) => arrange({ match })}
+        facets={Object.keys(SHOWN[status]).filter((id) => !["title", "progress"].includes(id))}
+      />
+      <div className="flex items-center gap-2">
         <SortButton properties={arranged} sorts={view.sort} onChange={(sort) => arrange({ sort })} />
-        <FilterButton properties={arranged} filters={view.filter} onChange={(filter) => arrange({ filter })} match={view.match ?? "all"} onMatchChange={(match) => arrange({ match })} />
-        <span className="ml-auto px-2 text-sm text-ink-tertiary tabular-nums" aria-live="polite">
+        <span className="ml-auto text-sm text-ink-tertiary tabular-nums" aria-live="polite">
           {found.length < entries.length ? `${found.length} of ${entries.length}` : formatCount(entries.length, "title")}
         </span>
       </div>
