@@ -4,7 +4,7 @@ import { api } from "../api.ts";
 import type { TitleDetail } from "../../../src/catalog/shared.ts";
 import { STATUSES, STATUS_LABELS, finishOn, formatProgress, nextEpisode, type LibraryEntry, type Progress, type Status } from "../../../src/library/shared.ts";
 import { CompleteDialog } from "@/components/complete-dialog.tsx";
-import { STATUS_COLOR, StatusBadge } from "@/components/status-badge.tsx";
+import { StatusMark } from "@/components/status-badge.tsx";
 import {
   Button,
   DatePicker,
@@ -67,7 +67,6 @@ export function LibraryPanel({ title }: { title: TitleDetail }) {
     if (status === "completed") setCompleting(true);
     else run(() => api.setEntry(title.kind, title.externalId, status));
   };
-  const dot = (s: Status) => <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: `var(--tag-${STATUS_COLOR[s]}-ink)` }} />;
 
   if (failed !== null) return <ErrorState compact title="Your library couldn't be checked" detail={errorMessage(failed)} action={<Button size="sm" onClick={load}>Try again</Button>} />;
   // Until the entry is known, its rows' shape: a button that changes its mind is worse than a pause.
@@ -100,7 +99,8 @@ export function LibraryPanel({ title }: { title: TitleDetail }) {
             <DropdownMenuContent align="start">
               {STATUSES.map((s) => (
                 <DropdownMenuItem key={s} onSelect={() => setStatus(s)}>
-                  <StatusBadge status={s} />
+                  <StatusMark status={s} />
+                  {STATUS_LABELS[s]}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>
@@ -110,7 +110,7 @@ export function LibraryPanel({ title }: { title: TitleDetail }) {
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button size="sm" loading={busy} aria-label={`Status: ${STATUS_LABELS[entry.status]}`}>
-                {dot(entry.status)}
+                <StatusMark status={entry.status} />
                 {STATUS_LABELS[entry.status]}
                 <ChevronDown className="opacity-70" />
               </Button>
@@ -120,7 +120,7 @@ export function LibraryPanel({ title }: { title: TitleDetail }) {
                 {STATUSES.map((s) => (
                   <DropdownMenuRadioItem key={s} value={s}>
                     <span className="flex items-center gap-2">
-                      {dot(s)}
+                      <StatusMark status={s} />
                       {STATUS_LABELS[s]}
                     </span>
                   </DropdownMenuRadioItem>
