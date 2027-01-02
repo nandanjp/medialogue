@@ -107,8 +107,8 @@ Durable state is Postgres plus the image volume. The rest of the pod is disposab
   are `transition()` in `src/library/store.ts`. Episode counts come from the cached
   seasons, so a show that gains episodes shows them once its row refreshes.
 - `reviews` — one per user per title, plus at most one per user per season
-  (`UNIQUE NULLS NOT DISTINCT`, so the whole-title review is unique too): rating in
-  half stars stored as 1–10, verdict, the body as `jsonb` blocks with a `revision`
+  (`UNIQUE NULLS NOT DISTINCT`, so the whole-title review is unique too): rating out
+  of ten in halves, stored as 1–20 (ADR-0021), verdict, the body as `jsonb` blocks with a `revision`
   for conflict detection (ADR-0008), a cover (below), and `visibility` with
   `published_at` (ADR-0013).
 - `users.handle` and `users.public_name` — the public side of an account; the

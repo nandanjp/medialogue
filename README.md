@@ -162,6 +162,8 @@ work.
       the side of the screen (ADR-0020).
 - [x] **48 — Sort and filter on a phone.** The library's lines take the tables' sort and
       filter, over the same properties, and say how many of the list they leave.
+- [x] **49 — Ratings out of ten.** In halves, as MyDramaList's and TMDB's scores are,
+      given on a slider beside the score in its colour (ADR-0021).
 
 ## Configuration
 
@@ -212,7 +214,7 @@ work.
 | GET | `/api/reviews` | Your reviews, newest first |
 | GET | `/api/reviews/{tv\|movie}/{tmdbId}` | Your reviews of one title: the whole, then seasons |
 | GET | `/api/reviews/{tv\|movie}/{tmdbId}/review?season=` | `{ review }`, null if not written |
-| PATCH | `/api/reviews/{tv\|movie}/{tmdbId}/review?season=` | `{ rating?, verdict?, header?, visibility? }`; a header is `{ imageId }`, `{ backdropPath }` or null; publishing needs a handle |
+| PATCH | `/api/reviews/{tv\|movie}/{tmdbId}/review?season=` | `{ rating?, verdict?, header?, visibility? }`; a rating is 0.5 to 10 in halves, or null; a header is `{ imageId }`, `{ backdropPath }` or null; publishing needs a handle |
 | PUT | `/api/reviews/{tv\|movie}/{tmdbId}/review/body?season=` | `{ blocks, revision }`; 409 with the stored review if `revision` is stale |
 | DELETE | `/api/reviews/{tv\|movie}/{tmdbId}/review?season=` | Delete that review |
 

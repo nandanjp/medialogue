@@ -6,7 +6,7 @@ export type ReviewSummary = {
   title: TitleSummary;
   /** Null for the title as a whole. */
   season: number | null;
-  /** 0.5–5 in halves, or null when unrated. */
+  /** Out of ten, 0.5–10 in halves, or null when unrated. */
   rating: number | null;
   verdict: string;
   /** The opening words, never from inside a spoiler. */
@@ -25,3 +25,5 @@ export type Visibility = "private" | "public";
 export type Review = ReviewSummary & { blocks: Block[]; revision: number };
 
 export const MAX_VERDICT = 200;
+/** Ratings are out of this, in halves, as MyDramaList's and TMDB's scores are (ADR-0021). */
+export const MAX_RATING = 10;

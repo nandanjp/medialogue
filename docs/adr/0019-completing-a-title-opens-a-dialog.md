@@ -1,6 +1,6 @@
 # ADR-0019 — Completing a title opens a dialog
 
-**Status:** Accepted · 2027-01-02 · amends ADR-0018
+**Status:** Accepted · 2027-01-02 · amends ADR-0018 · the stepper gave way to ADR-0021's slider
 
 ## Context
 Marking a title completed saved at once, and its finish date, rating and a word about

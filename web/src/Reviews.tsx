@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { PenLine } from "lucide-react";
 import { api } from "./api.ts";
 import { navigate, reviewPath, useCrumbs } from "./routing.ts";
-import { MAX_VERDICT, type ReviewSummary, type Visibility } from "../../src/reviews/shared.ts";
+import { MAX_RATING, MAX_VERDICT, type ReviewSummary, type Visibility } from "../../src/reviews/shared.ts";
 import { labelFor, tmdbImage } from "../../src/catalog/shared.ts";
 import { coverSrc } from "@/components/cover-picker.tsx";
 import { LABEL_COLOURS } from "@/components/title-label.tsx";
@@ -64,11 +64,11 @@ const DEFAULT_VIEWS = (): View[] => [
   { ...newView("list", PROPERTIES, "list", "List"), hidden: ["written", "kind"] },
 ];
 
-/** A rating as the server keeps it: half stars from 0.5 to 5, or none. Anything else is put back. */
+/** A rating as the server keeps it: 0.5 to 10 in halves, or none. Anything else is put back. */
 function ratingOf(value: Value): number | null | undefined {
   if (value === null || value === "") return null;
   const n = Number(value);
-  if (!Number.isFinite(n) || n < 0.5 || n > 5) return undefined;
+  if (!Number.isFinite(n) || n < 0.5 || n > MAX_RATING) return undefined;
   return Math.round(n * 2) / 2;
 }
 
@@ -96,7 +96,7 @@ export function Reviews() {
       if (row.values.rating !== before.values.rating) {
         const rating = ratingOf(row.values.rating ?? null);
         if (rating === undefined) {
-          toast({ tone: "error", message: "A rating is from 0.5 to 5, in halves." });
+          toast({ tone: "error", message: `A rating is from 0.5 to ${MAX_RATING}, in halves.` });
           continue;
         }
         change.rating = rating;

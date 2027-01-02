@@ -144,7 +144,7 @@ export const reviews = pgTable(
       .references(() => titles.id, { onDelete: "restrict" }),
     /** Null for the title as a whole. */
     season: integer("season"),
-    /** Half-stars as whole numbers, 1–10, so 3.5 stars is 7. Null when unrated. */
+    /** Half points out of ten as whole numbers, 1–20, so 8.5 is 17. Null when unrated. */
     rating: smallint("rating"),
     verdict: text("verdict").notNull().default(""),
     body: jsonb("body").$type<Block[]>().notNull().default([]),
@@ -162,7 +162,7 @@ export const reviews = pgTable(
     // NULLS NOT DISTINCT: without it every whole-title review (season null) would count as different.
     unique("reviews_user_title_season").on(t.userId, t.titleId, t.season).nullsNotDistinct(),
     index("reviews_user_updated_idx").on(t.userId, t.updatedAt),
-    check("reviews_rating", sql`${t.rating} between 1 and 10`),
+    check("reviews_rating", sql`${t.rating} between 1 and 20`),
     check("reviews_season", sql`${t.season} > 0`),
     check("reviews_one_header", sql`${t.headerImageId} is null or ${t.headerBackdrop} is null`),
     check("reviews_visibility", sql`${t.visibility} in ('private', 'public')`),

@@ -8,7 +8,7 @@ import { reviewSlug } from "../../src/people/shared.ts";
 import type { Account } from "./api.ts";
 import { Cover, CoverPicker } from "@/components/cover-picker.tsx";
 import { ReviewEditor } from "@/components/review-editor.tsx";
-import { RatingStepper } from "@/components/rating.tsx";
+import { RatingSlider } from "@/components/rating.tsx";
 import { Poster } from "@/components/poster.tsx";
 import { TitleLabel } from "@/components/title-label.tsx";
 import { Button, DocumentLayout, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Property, PropertyList, ShareLink, TextLink, Textarea, useConfirm, useToast } from "@kujoforall/paper-ui";
@@ -164,7 +164,7 @@ function Details({
     <>
       <PropertyList aria-label="About this review">
         <Property icon={Star} label="Rating">
-          <RatingStepper
+          <RatingSlider
             settle
             value={rating}
             onChange={(next) => {

@@ -115,9 +115,10 @@ describe("reviews", needsDb, () => {
     assert.equal((await details(me, `movie/${film}/review`, { rating: 3 })).status, 200);
   });
 
-  test("ratings are half stars from 0.5 to 5; a verdict is one line", async (t) => {
+  test("ratings are out of ten in halves; a verdict is one line", async (t) => {
     const id = show(t);
-    for (const rating of [0, 0.7, 5.5, -1]) assert.equal((await details(me, `tv/${id}/review`, { rating })).status, 400, `rating ${rating}`);
+    for (const rating of [0, 0.7, 8.25, 10.5, -1]) assert.equal((await details(me, `tv/${id}/review`, { rating })).status, 400, `rating ${rating}`);
+    for (const rating of [0.5, 8.5, 10]) assert.equal(((await (await details(me, `tv/${id}/review`, { rating })).json()) as Review).rating, rating);
     assert.equal((await details(me, `tv/${id}/review`, { verdict: "x".repeat(201) })).status, 400);
     assert.equal((await details(me, `tv/${id}/review`, {})).status, 400);
     const cleared = (await (await details(me, `tv/${id}/review`, { rating: null, verdict: "  Trimmed  " })).json()) as Review;

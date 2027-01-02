@@ -37,7 +37,7 @@ describe("public reviews", needsDb, () => {
     const who = await signedIn();
     const handle = `h${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
     await send("PATCH", "/api/profile", { cookie: who.cookie, body: { handle, publicName: "A Reviewer" } });
-    await send("PATCH", `/api/reviews/tv/${id}/review`, { cookie: who.cookie, body: { rating: 4.5, verdict } });
+    await send("PATCH", `/api/reviews/tv/${id}/review`, { cookie: who.cookie, body: { rating: 8.5, verdict } });
     await send("PUT", `/api/reviews/tv/${id}/review/body`, { cookie: who.cookie, body: { blocks: [{ id: 1, type: "paragraph", text: [{ text: "Opening words." }] }], revision: 0 } });
     assert.equal((await send("PATCH", `/api/reviews/tv/${id}/review`, { cookie: who.cookie, body: { visibility: "public" } })).status, 200);
     return { who, handle, id, slug: reviewSlug("Test Drama", "tv", id, null) };
@@ -69,7 +69,7 @@ describe("public reviews", needsDb, () => {
   test("a published review is readable signed out; private ones are not there at all", async (t) => {
     const { who, handle, id, slug } = await published(t);
     const review = (await (await get(`/api/public/people/${handle}/reviews/${slug}`)).json()) as PublicReview;
-    assert.deepEqual([review.author, review.rating, review.verdict, review.title.name], [{ handle, name: "A Reviewer" }, 4.5, "Worth it.", "Test Drama"]);
+    assert.deepEqual([review.author, review.rating, review.verdict, review.title.name], [{ handle, name: "A Reviewer" }, 8.5, "Worth it.", "Test Drama"]);
     assert.doesNotMatch(JSON.stringify(review), /example\.test|Test Person|google/i, "no email, Google name or account details");
 
     // A season review by the same person, still private.
@@ -117,7 +117,7 @@ describe("public reviews", needsDb, () => {
 
     const html = await (await app.request(`/@${handle}/${slug}`)).text();
     assert.match(html, /<meta property="og:title" content="A Reviewer on Test Drama" \/>/);
-    assert.match(html, /og:description" content="★★★★½ &quot;&gt;&lt;script&gt;alert\(1\)&lt;\/script&gt;"/);
+    assert.match(html, /og:description" content="★ 8.5\/10 &quot;&gt;&lt;script&gt;alert\(1\)&lt;\/script&gt;"/);
     assert.match(html, /og:image" content="https:\/\/image\.tmdb\.org\/t\/p\/w500\/poster\.jpg"/);
     assert.doesNotMatch(html, /<script>alert/);
 

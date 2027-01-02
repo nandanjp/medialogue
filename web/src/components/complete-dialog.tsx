@@ -4,7 +4,7 @@ import type { TitleDetail } from "../../../src/catalog/shared.ts";
 import { finishOn, type LibraryEntry } from "../../../src/library/shared.ts";
 import { MAX_VERDICT } from "../../../src/reviews/shared.ts";
 import { Poster } from "@/components/poster.tsx";
-import { RatingStepper } from "@/components/rating.tsx";
+import { RatingSlider } from "@/components/rating.tsx";
 import { TitleLabel } from "@/components/title-label.tsx";
 import { genreColor } from "@/lib/library-facts.ts";
 import { libraryChanged } from "@/lib/library-events.ts";
@@ -108,7 +108,7 @@ function Form({ title, entry, onClose, onSaved }: { title: TitleDetail; entry: L
             <DatePicker size="sm" className="max-w-56" clearable={false} max={today()} disabled={busy} value={date} onChange={(picked) => picked !== null && setDate(picked)} />
           </Field>
           <Field label="Rating">
-            <RatingStepper value={rating} disabled={busy || !known} onChange={setRated} />
+            <RatingSlider value={rating} disabled={busy || !known} onChange={setRated} />
           </Field>
         </div>
         <Field
