@@ -160,6 +160,8 @@ work.
       ending in Remove from library.
 - [x] **47 — The library on a phone.** One list at a time, a line a title, nothing off
       the side of the screen (ADR-0020).
+- [x] **48 — Sort and filter on a phone.** The library's lines take the tables' sort and
+      filter, over the same properties, and say how many of the list they leave.
 
 ## Configuration
 
