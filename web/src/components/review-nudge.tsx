@@ -1,11 +1,10 @@
-import { Star } from "lucide-react";
 import { Link, navigate, reviewPath, titlePath } from "../routing.ts";
 import { tmdbImage } from "../../../src/catalog/shared.ts";
 import type { LibraryEntry } from "../../../src/library/shared.ts";
 import { TitleLabel } from "@/components/title-label.tsx";
 import { Button } from "@kujoforall/paper-ui";
 
-/** A finished title asking to be reviewed: its poster, when it was finished, five stars to start with, and Review. */
+/** A finished title asking to be reviewed: its poster, when it was finished, and Review. */
 export function ReviewNudge({ entry: e }: { entry: LibraryEntry }) {
   const go = () => navigate(reviewPath(e.title.kind, e.title.externalId));
   return (
@@ -21,14 +20,6 @@ export function ReviewNudge({ entry: e }: { entry: LibraryEntry }) {
           <TitleLabel title={e.title} size="sm" />
           {e.finishedAt !== null && <span>Finished {new Date(e.finishedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</span>}
         </p>
-        {/* Stars to start with: any of them opens the review, to rate it there. */}
-        <div className="flex gap-0.5 pt-0.5" role="group" aria-label={`Rate ${e.title.name}`}>
-          {Array.from({ length: 5 }, (_, i) => (
-            <button key={i} type="button" onClick={go} aria-label={`${i + 1} of 5`} className="peer text-ink-disabled transition-colors hover:text-tag-yellow-ink [&:has(~button:hover)]:text-tag-yellow-ink">
-              <Star className="size-4 fill-current" />
-            </button>
-          ))}
-        </div>
       </div>
       <Button size="sm" variant="secondary" onClick={go} aria-label={`Review ${e.title.name}`}>
         Review

@@ -154,6 +154,10 @@ work.
       rating from red to green.
 - [x] **45 — Finish dates you can set.** A completed title's finish is picked from a
       calendar, for what was watched before it was added here.
+- [x] **46 — Completing with a dialog.** Choosing Completed opens a dialog that shows
+      the title and takes the finish date, a rating and a note (ADR-0019). Ratings are
+      given on a − / + stepper and shown as a tag, not stars; the status is one menu,
+      ending in Remove from library.
 
 ## Configuration
 

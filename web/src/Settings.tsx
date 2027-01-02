@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { Check, Copy, Globe, LayoutGrid, List, Lock, MonitorSmartphone, Palette, Play, Star, Trash2, User, UserRound } from "lucide-react";
+import { Check, Copy, Globe, LayoutGrid, List, Lock, MonitorSmartphone, Palette, Play, Trash2, User, UserRound } from "lucide-react";
+import { RatingTag } from "@/components/rating.tsx";
 import { api, type Account } from "./api.ts";
 import { Link, navigate, settingsPath, useCrumbs, type SettingsSection as SettingsPart } from "./routing.ts";
 import { labelFor, tmdbImage } from "../../src/catalog/shared.ts";
@@ -290,10 +291,8 @@ function ProfilePreview({ handle, name, live }: { handle: string | null; name: s
         <div className="grid gap-2 p-4">
           <p className="font-semibold text-ink">{latest?.title.name ?? "A title you review"}</p>
           {latest?.rating != null && (
-            <p className="flex gap-0.5 text-tag-yellow-ink" aria-label={`${latest.rating} of 5`}>
-              {Array.from({ length: 5 }, (_, i) => (
-                <Star key={i} className={i < Math.round(latest.rating!) ? "size-3.5 fill-current" : "size-3.5 opacity-30"} />
-              ))}
+            <p className="flex">
+              <RatingTag rating={latest.rating} size="sm" />
             </p>
           )}
           <p className="line-clamp-2 text-sm text-ink-secondary">{latest?.verdict || "Your verdict, in a line."}</p>

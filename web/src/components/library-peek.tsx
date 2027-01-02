@@ -4,6 +4,7 @@ import { api } from "../api.ts";
 import { navigate, reviewPath, titlePath } from "../routing.ts";
 import type { LibraryEntry } from "../../../src/library/shared.ts";
 import { LibraryPanel } from "@/components/library-panel.tsx";
+import { RatingStepper } from "@/components/rating.tsx";
 import { Poster } from "@/components/poster.tsx";
 import { TitleLabel } from "@/components/title-label.tsx";
 import { CastList } from "@/components/cast-list.tsx";
@@ -16,7 +17,6 @@ import {
   Loading,
   Property,
   PropertyList,
-  Rating,
   Sheet,
   SheetBody,
   SheetContent,
@@ -69,6 +69,12 @@ function PeekBody({ entry, onChanged }: { entry: LibraryEntry; onChanged: () => 
   // The cast comes apart from the title, as on its page; a failure only leaves it out.
   const { data: extras, error: noExtras } = useResource((signal) => api.titleExtras(kind, externalId, signal), [kind, externalId]);
   const [rating, setRating] = useState(entry.review?.rating ?? null);
+  // A rating given elsewhere (the dialog on completing) arrives with the list's reload.
+  const [listed, setListed] = useState(entry.review?.rating ?? null);
+  if ((entry.review?.rating ?? null) !== listed) {
+    setListed(entry.review?.rating ?? null);
+    setRating(entry.review?.rating ?? null);
+  }
   const facts = [yearOf(entry.title.releasedOn), kind === "tv" && entry.totalEpisodes > 0 && formatCount(entry.totalEpisodes, "episode"), lengthText(entry)].filter(Boolean);
 
   const rate = (next: number | null) => {
@@ -125,7 +131,7 @@ function PeekBody({ entry, onChanged }: { entry: LibraryEntry; onChanged: () => 
               <LibraryPanel title={detail} />
               <PropertyList aria-label="Your review">
                 <Property icon={Star} label="Rating">
-                  <Rating value={rating} step={0.5} size="lg" className="px-1.5 leading-none" label="Your rating" onChange={rate} />
+                  <RatingStepper settle value={rating} onChange={rate} />
                 </Property>
               </PropertyList>
             </div>

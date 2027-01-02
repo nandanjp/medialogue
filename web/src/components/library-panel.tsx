@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { CalendarDays, ChevronDown, CircleDot, Plus, SkipForward, TrendingUp, X } from "lucide-react";
+import { CalendarDays, ChevronDown, CircleDot, Plus, SkipForward, Trash2, TrendingUp } from "lucide-react";
 import { api } from "../api.ts";
 import type { TitleDetail } from "../../../src/catalog/shared.ts";
 import { STATUSES, STATUS_LABELS, finishOn, formatProgress, nextEpisode, type LibraryEntry, type Progress, type Status } from "../../../src/library/shared.ts";
+import { CompleteDialog } from "@/components/complete-dialog.tsx";
 import { STATUS_COLOR, StatusBadge } from "@/components/status-badge.tsx";
 import {
   Button,
@@ -10,6 +11,9 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
   ErrorState,
   Loading,
@@ -23,7 +27,6 @@ import {
   SelectTrigger,
   SelectValue,
   Skeleton,
-  Tooltip,
   useConfirm,
   useToast,
 } from "@kujoforall/paper-ui";
@@ -37,7 +40,8 @@ const SAVE_AFTER_MS = 600;
 /* A title's place in the library, as the kit's property rows: its status (or a way
    to add it), and for a show how far through it is, with the next episode a press
    away and any episode set from a popover. The server keeps the dates; the finish can
-   be corrected, for what was watched before it was added here. */
+   be corrected, for what was watched before it was added here. Completing asks first,
+   in a dialog that also takes a rating and a note (ADR-0019). */
 export function LibraryPanel({ title }: { title: TitleDetail }) {
   const toast = useToast();
   const confirm = useConfirm();
@@ -45,16 +49,25 @@ export function LibraryPanel({ title }: { title: TitleDetail }) {
   // A failed fetch is said, not shown as "not in your library": that would offer to add what may be there.
   const { data: entry, error: failed, reload: load, setData: setEntry } = useResource((signal) => api.entry(title.kind, title.externalId, signal), [title.kind, title.externalId]);
 
+  const [completing, setCompleting] = useState(false);
+
   const run = (work: () => Promise<LibraryEntry | null>) => {
     setBusy(true);
     work()
       .then((next) => {
         setEntry(next);
+        // Only a show's last episode gets here completed: the dialog follows what is already saved.
+        if (next?.status === "completed" && entry?.status !== "completed") setCompleting(true);
       })
       .catch((e: unknown) => toast({ tone: "error", message: errorMessage(e) }))
       .finally(() => setBusy(false));
   };
-  const setStatus = (status: Status) => run(() => api.setEntry(title.kind, title.externalId, status));
+  const setStatus = (status: Status) => {
+    if (status === entry?.status) return;
+    if (status === "completed") setCompleting(true);
+    else run(() => api.setEntry(title.kind, title.externalId, status));
+  };
+  const dot = (s: Status) => <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: `var(--tag-${STATUS_COLOR[s]}-ink)` }} />;
 
   if (failed !== null) return <ErrorState compact title="Your library couldn't be checked" detail={errorMessage(failed)} action={<Button size="sm" onClick={load}>Try again</Button>} />;
   // Until the entry is known, its rows' shape: a button that changes its mind is worse than a pause.
@@ -93,38 +106,39 @@ export function LibraryPanel({ title }: { title: TitleDetail }) {
             </DropdownMenuContent>
           </DropdownMenu>
         ) : (
-          <>
-            {/* A full-size control, as tall and as legible as the episode stepper beside it. */}
-            <Select value={entry.status} onValueChange={(v) => setStatus(v as Status)} disabled={busy}>
-              <SelectTrigger size="sm" aria-label="Status" className="w-auto gap-2">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
+          // One menu: where the title stands, and under a rule, taking it out of the library.
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button size="sm" loading={busy} aria-label={`Status: ${STATUS_LABELS[entry.status]}`}>
+                {dot(entry.status)}
+                {STATUS_LABELS[entry.status]}
+                <ChevronDown className="opacity-70" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+              <DropdownMenuRadioGroup value={entry.status} onValueChange={(v) => setStatus(v as Status)}>
                 {STATUSES.map((s) => (
-                  <SelectItem key={s} value={s}>
+                  <DropdownMenuRadioItem key={s} value={s}>
                     <span className="flex items-center gap-2">
-                      <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: `var(--tag-${STATUS_COLOR[s]}-ink)` }} />
+                      {dot(s)}
                       {STATUS_LABELS[s]}
                     </span>
-                  </SelectItem>
+                  </DropdownMenuRadioItem>
                 ))}
-              </SelectContent>
-            </Select>
-            <Tooltip content="Remove from library">
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Remove from library"
-                className="text-ink-tertiary"
-                onClick={async () => {
+              </DropdownMenuRadioGroup>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                danger
+                onSelect={async () => {
                   const yes = await confirm({ title: `Remove ${title.name} from your library?`, description: "Its status, progress and dates go. Your reviews of it stay.", confirmLabel: "Remove", danger: true });
                   if (yes) run(() => api.removeEntry(title.kind, title.externalId).then(() => null));
                 }}
               >
-                <X />
-              </Button>
-            </Tooltip>
-          </>
+                <Trash2 />
+                Remove from library
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         )}
       </Property>
 
@@ -154,12 +168,13 @@ export function LibraryPanel({ title }: { title: TitleDetail }) {
           <span className="flex flex-wrap items-center gap-x-2 gap-y-2 px-1.5 text-body text-ink-secondary sm:text-sm">
             {entry.startedAt !== null && <span className="whitespace-nowrap">Started {day(entry.startedAt)}{entry.status === "completed" && " ·"}</span>}
             {entry.status === "completed" && (
-              <span className="flex items-center gap-2">
+              <span className="flex max-w-full flex-wrap items-center gap-2">
                 {entry.startedAt === null ? "Finished" : "finished"}
                 <DatePicker
                   aria-label="Finished on"
                   size="sm"
-                  className="w-48"
+                  // Wide enough for the year, which the kit leaves out of a narrower field.
+                  className="w-56 max-w-full"
                   clearable={false}
                   max={today()}
                   disabled={busy}
@@ -174,6 +189,7 @@ export function LibraryPanel({ title }: { title: TitleDetail }) {
           </span>
         </Property>
       )}
+      <CompleteDialog title={title} entry={entry} open={completing} onClose={() => setCompleting(false)} onSaved={setEntry} />
     </PropertyList>
   );
 }

@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { ChevronDown, Globe, PenLine } from "lucide-react";
 import { api } from "../api.ts";
 import { Link, navigate, reviewPath } from "../routing.ts";
@@ -11,15 +12,21 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   ErrorState,
-  Rating,
   Section,
 } from "@kujoforall/paper-ui";
+import { RatingTag } from "@/components/rating.tsx";
+import { LIBRARY_CHANGED } from "@/lib/library-events.ts";
 import { errorMessage } from "@/lib/format.ts";
 import { useResource } from "@kujoforall/paper-ui/hooks/use-resource";
 
 /** Your reviews of this title, the whole and its seasons, and a way to start another. */
 export function ReviewsPanel({ title }: { title: TitleDetail }) {
   const { data: reviews, error: failed, reload: load } = useResource((signal) => api.reviewsOf(title.kind, title.externalId, signal), [title.kind, title.externalId]);
+  // A rating or note given on completing the title shows here at once.
+  useEffect(() => {
+    window.addEventListener(LIBRARY_CHANGED, load);
+    return () => window.removeEventListener(LIBRARY_CHANGED, load);
+  }, [load]);
   if (failed !== null)
     return (
       <Section title="Your review">
@@ -73,7 +80,7 @@ export function ReviewsPanel({ title }: { title: TitleDetail }) {
                 <Link href={reviewPath(title.kind, title.externalId, r.season)}>
                 <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-ink-secondary">
                   <span className="font-medium text-ink-secondary">{r.season === null ? "The whole thing" : seasonName(r.season)}</span>
-                  {r.rating !== null && <Rating value={r.rating} step={0.5} readOnly size="sm" label={`${r.rating} out of 5 stars`} />}
+                  {r.rating !== null && <RatingTag rating={r.rating} size="sm" />}
                   {r.visibility === "public" && (
                     <Badge color="green" size="sm">
                       <Globe />

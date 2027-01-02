@@ -21,12 +21,12 @@ import {
   Loading,
   Page,
   PageHeader,
-  Rating,
   Skeleton,
   TextLink,
   ThemeToggle,
   TopBarShell,
 } from "@kujoforall/paper-ui";
+import { RatingTag } from "@/components/rating.tsx";
 import { formatCount } from "@/lib/format.ts";
 import { useResource } from "@kujoforall/paper-ui/hooks/use-resource";
 import { Failed, Missing, PosterSkeleton } from "@/components/states.tsx";
@@ -100,7 +100,7 @@ export function PublicReviewPage({ handle, slug, signedIn }: { handle: string; s
                 {review.seasonName !== null && <span className="text-ink">· {review.seasonName}</span>}
               </p>
               <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                {review.rating !== null && <Rating value={review.rating} step={0.5} readOnly label={`${review.rating} out of 5 stars`} />}
+                {review.rating !== null && <RatingTag rating={review.rating} />}
                 <span className="flex items-center gap-1.5">
                   <Avatar name={review.author.name} size="xs" />
                   <TextLink asChild>
@@ -157,7 +157,7 @@ export function PublicProfilePage({ handle, signedIn }: { handle: string; signed
                         <p className="font-medium text-ink">{subject(r)}</p>
                         <p className="mt-1 flex flex-wrap items-center gap-2 text-caption text-ink-secondary">
                           <TitleLabel title={r.title} size="sm" />
-                          {r.rating !== null && <Rating value={r.rating} step={0.5} readOnly size="sm" label={`${r.rating} out of 5 stars`} />}
+                          {r.rating !== null && <RatingTag rating={r.rating} size="sm" />}
                           <span>{day(r.publishedAt)}</span>
                         </p>
                         {r.verdict !== "" && <p className="mt-2 font-medium text-ink">{r.verdict}</p>}

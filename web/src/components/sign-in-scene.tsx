@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { EyeOff, Globe } from "lucide-react";
-import { Badge, Card, ProgressBar, Rating, type TagColor } from "@kujoforall/paper-ui";
+import { RatingTag } from "@/components/rating.tsx";
+import { Badge, Card, ProgressBar, type TagColor } from "@kujoforall/paper-ui";
 import { cn } from "@kujoforall/paper-ui/lib/utils";
 
 /* Beside the sign-in on a wide screen: a shelf of posters, fanned like cards in a
@@ -73,7 +74,7 @@ export function SignInScene() {
                 K-drama
               </Badge>
             </p>
-            <Rating value={4.5} step={0.5} readOnly size="sm" className="mt-1" label="4.5 out of 5" />
+            <span className="mt-1 flex"><RatingTag rating={4.5} size="sm" /></span>
             <p className="mt-1.5 text-sm text-ink">A mystery about a building, and then quietly about the people in it.</p>
           </div>
         </div>
