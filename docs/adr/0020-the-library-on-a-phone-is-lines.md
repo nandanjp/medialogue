@@ -1,6 +1,6 @@
 # ADR-0020 — The library on a phone is one list of lines
 
-**Status:** Accepted · 2027-01-02 · amends ADR-0017
+**Status:** Accepted · 2027-01-02 · amends ADR-0017 · sort and filter added in step 48
 
 ## Context
 The library is a table for each status (ADR-0017). On a phone a table shows its poster
@@ -18,13 +18,18 @@ list meant scrolling past the tools of the other four.
   watch; the finish date for Completed), then one row of tags: rating, Airing, kind,
   two genres. Nothing wraps or scrolls sideways; tags past the edge are cut.
 - **A press opens the peek** (ADR-0018), which has everything else and every control.
-- Lists are newest first, Completed by its finish, as the tables start. A search field
-  over names, kinds and genres stands above the open list.
+- **The table's sort and filter stand above the open list,** with its search: the kit's
+  own buttons, over the same properties, kept under the same key as that list's table.
+  They start as the tables do, newest first, Completed by its finish. The first version
+  had the search alone, and a list of 174 finished titles was missed without the rest.
 
 ## Consequences
-- A phone has search but no filter, sort or choice of columns in the library, and a view
-  arranged on a laptop (its sort, its filter) is not what the phone shows. The kit's
-  table tools come only with its table; drawing them over these lines is the kit's to add.
+- A phone has no choice of columns, and no tabs: a second view made on a wide screen in
+  the same browser is not offered, only the first is shown and arranged.
+- Arrangements are kept in the browser (ADR-0017), so what is sorted on a laptop is not
+  how a phone shows it.
+- Sorting by something a line doesn't show (episodes, started) orders the list without
+  saying why.
 - The line's facts are chosen here in code, a second place beside each table's columns
   that says what a list is read for; a new column does not reach the phone by itself.
 - A tablet held upright (under 48rem) gets the phone's lists.

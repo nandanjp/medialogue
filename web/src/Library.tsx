@@ -13,10 +13,10 @@ import { LibraryPeek } from "@/components/library-peek.tsx";
 import { LIBRARY_CHANGED } from "@/lib/library-events.ts";
 import { genreColor, lengthText, RATINGS, RUNS, runOf } from "@/lib/library-facts.ts";
 import { useSavedViews } from "@/lib/saved-views.ts";
-import { Badge, Button, Database, EmptyState, Loading, Page, PageHeader, SearchField, Skeleton, useToast } from "@kujoforall/paper-ui";
+import { Badge, Button, Database, EmptyState, FilterButton, Loading, Page, PageHeader, SearchField, Skeleton, SortButton, useToast } from "@kujoforall/paper-ui";
 import { useIsPhone } from "@kujoforall/paper-ui/hooks/use-media-query";
 import { useResource } from "@kujoforall/paper-ui/hooks/use-resource";
-import { newView, shownProperties, type Property, type Row, type View } from "@kujoforall/paper-ui/lib/database";
+import { applyView, newView, shownProperties, type Property, type Row, type View } from "@kujoforall/paper-ui/lib/database";
 import { day, errorMessage, formatCount, localDay, yearOf } from "@/lib/format.ts";
 import { Failed } from "@/components/states.tsx";
 
@@ -25,7 +25,8 @@ import { Failed } from "@/components/states.tsx";
    arranged by the reader and kept in this browser. Every property is TMDB's or the
    server's, so all are read-only but the status. A row opens a peek beside the list,
    where status, episode and rating are changed without leaving it. On a phone a table
-   scrolls both ways, so there it is one list at a time, a line for each title (ADR-0020). */
+   scrolls both ways, so there it is one list at a time, a line for each title, under the
+   table's own sort and filter (ADR-0020). */
 
 const LABELS = Object.keys(LABEL_COLOURS).concat("Series");
 
@@ -104,6 +105,9 @@ const defaultViews = (status: Status, props: Property[]) => (): View[] => [
     widths: SHOWN[status],
   },
 ];
+
+/** Where a list's arrangement is kept: its table's, and on a phone its lines', by the same key. */
+const viewsKey = (status: Status) => `medialogue-library-columns-${status}`;
 
 export function Library({ statuses }: { statuses: Status[] }) {
   useCrumbs([{ label: "Library" }]);
@@ -201,7 +205,7 @@ export function Library({ statuses }: { statuses: Status[] }) {
                 ))}
               </Loading>
             ) : (
-              <PhoneList key={one} status={one} entries={entries.filter((e) => e.status === one)} onOpen={(e) => open(toRow(e))} />
+              <PhoneList key={one} status={one} properties={props} entries={entries.filter((e) => e.status === one)} onOpen={(e) => open(toRow(e))} />
             )
           ) : (
             <div className="grid gap-14">
@@ -230,18 +234,41 @@ function lineFacts(e: LibraryEntry): string {
 /**
  * One status's list on a phone: a line for each title, with its poster, its name and
  * what the list is read for, nothing off the side of the screen. A press opens the
- * peek, which has the rest. Newest first, as the tables start; a completed list by
- * its finish. A search over names and genres stands in for the table's tools.
+ * peek, which has the rest. Above it are the table's search, filter and sort, on the
+ * same properties and kept the same way, so a list stays as it was last arranged.
  */
-function PhoneList({ status, entries, onOpen }: { status: Status; entries: LibraryEntry[]; onOpen: (entry: LibraryEntry) => void }) {
+function PhoneList({ status, properties, entries, onOpen }: { status: Status; properties: Property[]; entries: LibraryEntry[]; onOpen: (entry: LibraryEntry) => void }) {
   const [query, setQuery] = useState("");
-  const sorted = status === "completed" ? [...entries].sort((a, b) => (b.finishedAt ?? "").localeCompare(a.finishedAt ?? "")) : entries;
+  const [views, setViews] = useSavedViews(viewsKey(status), defaultViews(status, properties));
+  const view = views[0]!;
+  const arrange = (change: Partial<View>) => setViews(views.map((v) => (v === view ? { ...v, ...change } : v)));
   const q = query.trim().toLocaleLowerCase();
-  const found = q === "" ? sorted : sorted.filter((e) => [e.title.name, labelFor(e.title), ...e.title.genres].some((w) => w.toLocaleLowerCase().includes(q)));
+  // Every genre is searched, not only the two a row carries.
+  const matching = q === "" ? entries : entries.filter((e) => [e.title.name, labelFor(e.title), ...e.title.genres].some((w) => w.toLocaleLowerCase().includes(q)));
+  const byKey = new Map(matching.map((e) => [keyOf(e), e]));
+  const found = applyView(matching.map(toRow), properties, view).map((row) => byKey.get(row.id)!);
+  // A poster is nothing to sort or filter by.
+  const arranged = properties.filter((p) => p.type !== "image");
   return (
     <div className="grid gap-2">
       <SearchField value={query} onChange={setQuery} placeholder={`Search ${STATUS_LABELS[status].toLocaleLowerCase()}`} aria-label={`Search ${STATUS_LABELS[status]}`} />
-      {found.length === 0 && <p className="py-6 text-center text-sm text-ink-secondary">Nothing here matches “{query.trim()}”.</p>}
+      <div className="-mx-2 flex items-center gap-1">
+        <SortButton properties={arranged} sorts={view.sort} onChange={(sort) => arrange({ sort })} />
+        <FilterButton properties={arranged} filters={view.filter} onChange={(filter) => arrange({ filter })} match={view.match ?? "all"} onMatchChange={(match) => arrange({ match })} />
+        <span className="ml-auto px-2 text-sm text-ink-tertiary tabular-nums" aria-live="polite">
+          {found.length < entries.length ? `${found.length} of ${entries.length}` : formatCount(entries.length, "title")}
+        </span>
+      </div>
+      {found.length === 0 && (
+        <div className="grid justify-items-center gap-3 py-6">
+          <p className="text-center text-sm text-ink-secondary">{view.filter.length === 0 ? `Nothing here matches “${query.trim()}”.` : q === "" ? "Nothing here matches your filters." : "Nothing here matches your search and filters."}</p>
+          {view.filter.length > 0 && (
+            <Button size="sm" onClick={() => arrange({ filter: [] })}>
+              Clear filters
+            </Button>
+          )}
+        </div>
+      )}
       <ul aria-label={STATUS_LABELS[status]}>
         {found.map((e) => {
           const run = runOf(e);
@@ -314,7 +341,7 @@ function useWidth() {
 /** One status's own database: its views kept apart from the other lists'. */
 function StatusTable({ status, loading, properties, rows, onRowsChange, onOpenRow }: { status: Status; loading: boolean; properties: Property[]; rows: Row[]; onRowsChange: (rows: Row[]) => void; onOpenRow: (row: Row) => void }) {
   // A new key: the columns chosen for each list replace the ones every list shared.
-  const [views, setViews] = useSavedViews(`medialogue-library-columns-${status}`, defaultViews(status, properties));
+  const [views, setViews] = useSavedViews(viewsKey(status), defaultViews(status, properties));
   const [ref, room] = useWidth();
   const shown = views.map((v) => (room === 0 ? v : fitted(v, properties, room)));
   /** Keeps the widths the reader set, not the ones stretched to fit this screen: a column left alone keeps its stored width. */
