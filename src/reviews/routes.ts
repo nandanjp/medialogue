@@ -4,7 +4,7 @@ import { z } from "zod";
 import { TmdbNotFound, TmdbUnavailable } from "../catalog/tmdb.ts";
 import type { AppEnv } from "../http/security.ts";
 import { putBody } from "./schema.ts";
-import { MAX_VERDICT } from "./shared.ts";
+import { MAX_RATING, MAX_VERDICT } from "./shared.ts";
 import { deleteReview, getReview, ImageRuleError, listReviews, ReviewRuleError, reviewsOfTitle, saveBody, saveDetails } from "./store.ts";
 
 /** A very long review is tens of kilobytes; pictures are links, not inline. */
@@ -15,7 +15,7 @@ const titleParams = z.object({ kind: z.enum(["tv", "movie"]), id: z.coerce.numbe
 const scope = z.object({ season: z.coerce.number().int().min(1).max(1_000).optional() });
 const details = z
   .strictObject({
-    rating: z.number().min(0.5).max(5).multipleOf(0.5).nullable().optional(),
+    rating: z.number().min(0.5).max(MAX_RATING).multipleOf(0.5).nullable().optional(),
     verdict: z.string().trim().max(MAX_VERDICT).optional(),
     header: z
       .union([
@@ -84,7 +84,7 @@ export const reviewRoutes = new Hono<AppEnv>()
     const t = target(c);
     if (t === null) return c.json({ error: "not found" }, 404);
     const body = details.safeParse(await c.req.json().catch(() => null));
-    if (!body.success) return c.json({ error: `a rating in half stars from 0.5 to 5, a verdict of up to ${MAX_VERDICT} characters, or a header picture` }, 400);
+    if (!body.success) return c.json({ error: `a rating from 0.5 to ${MAX_RATING} in halves, a verdict of up to ${MAX_VERDICT} characters, or a header picture` }, 400);
     try {
       return c.json(await saveDetails(c.get("user").id, t.kind, t.id, t.season, body.data));
     } catch (e: unknown) {

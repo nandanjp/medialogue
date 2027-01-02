@@ -4,7 +4,7 @@ import { api } from "../api.ts";
 import { navigate, reviewPath, titlePath } from "../routing.ts";
 import type { LibraryEntry } from "../../../src/library/shared.ts";
 import { LibraryPanel } from "@/components/library-panel.tsx";
-import { RatingStepper } from "@/components/rating.tsx";
+import { RatingSlider } from "@/components/rating.tsx";
 import { Poster } from "@/components/poster.tsx";
 import { TitleLabel } from "@/components/title-label.tsx";
 import { CastList } from "@/components/cast-list.tsx";
@@ -131,7 +131,7 @@ function PeekBody({ entry, onChanged }: { entry: LibraryEntry; onChanged: () => 
               <LibraryPanel title={detail} />
               <PropertyList aria-label="Your review">
                 <Property icon={Star} label="Rating">
-                  <RatingStepper settle value={rating} onChange={rate} />
+                  <RatingSlider settle value={rating} onChange={rate} />
                 </Property>
               </PropertyList>
             </div>

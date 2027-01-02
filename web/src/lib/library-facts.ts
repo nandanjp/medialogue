@@ -1,5 +1,6 @@
 import type { TagColor } from "@kujoforall/paper-ui";
 import type { LibraryEntry } from "../../../src/library/shared.ts";
+import { MAX_RATING } from "../../../src/reviews/shared.ts";
 import { toISODate } from "@kujoforall/paper-ui/lib/dates";
 
 /* What a library entry says at a glance, in words and colour, for the table's
@@ -63,9 +64,14 @@ export function lengthText(e: Pick<LibraryEntry, "title">): string {
   return e.title.kind === "movie" ? duration(minutes) : `${duration(minutes)} an episode`;
 }
 
-/** Half stars, lowest first, so sorting a rating column descending puts the best first; coloured from red to green. */
-export const RATINGS: Tag[] = Array.from({ length: 10 }, (_, i) => {
-  const stars = (i + 1) / 2;
-  const color: TagColor = stars >= 4.5 ? "green" : stars >= 3.5 ? "blue" : stars >= 2.5 ? "yellow" : stars >= 1.5 ? "orange" : "red";
-  return { id: String(stars), name: `★ ${stars}`, color };
+/** A rating as it is read: "8.5", "8.0", and "10", as MyDramaList writes its scores. */
+export const ratingText = (rating: number): string => (rating === MAX_RATING ? String(rating) : rating.toFixed(1));
+
+/** From red to green, the same wherever a rating is given or shown. */
+export const ratingColor = (rating: number): TagColor => (rating >= 8.5 ? "green" : rating >= 7 ? "blue" : rating >= 5 ? "yellow" : rating >= 3 ? "orange" : "red");
+
+/** Every rating, lowest first, so sorting a rating column descending puts the best first. */
+export const RATINGS: Tag[] = Array.from({ length: MAX_RATING * 2 }, (_, i) => {
+  const rating = (i + 1) / 2;
+  return { id: String(rating), name: `★ ${ratingText(rating)}`, color: ratingColor(rating) };
 });

@@ -74,7 +74,7 @@ export function SignInScene() {
                 K-drama
               </Badge>
             </p>
-            <span className="mt-1 flex"><RatingTag rating={4.5} size="sm" /></span>
+            <span className="mt-1 flex"><RatingTag rating={9} size="sm" /></span>
             <p className="mt-1.5 text-sm text-ink">A mystery about a building, and then quietly about the people in it.</p>
           </div>
         </div>

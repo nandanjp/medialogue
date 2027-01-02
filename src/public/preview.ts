@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { tmdbImage } from "../catalog/shared.ts";
 import { publicOrigin } from "../config.ts";
 import { parseReviewSlug, reviewSlug } from "../people/shared.ts";
+import { MAX_RATING } from "../reviews/shared.ts";
 import { publicProfile, publicReview } from "./store.ts";
 
 let shell: string | undefined;
@@ -11,7 +12,7 @@ let shell: string | undefined;
 const escape = (value: string): string =>
   value.replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);
 
-const stars = (rating: number | null) => (rating === null ? "" : `${"★".repeat(Math.floor(rating))}${rating % 1 ? "½" : ""} `);
+const score = (rating: number | null) => (rating === null ? "" : `★ ${rating}/${MAX_RATING} `);
 
 type Preview = { title: string; description: string; image: string | null; url: string; type: "article" | "profile" };
 
@@ -43,7 +44,7 @@ async function previewFor(handle: string, slug: string | undefined): Promise<Pre
           : tmdbImage(review.title.posterPath, "w500");
   return {
     title: `${review.author.name} on ${subject}`,
-    description: `${stars(review.rating)}${review.verdict || review.excerpt}`.trim(),
+    description: `${score(review.rating)}${review.verdict || review.excerpt}`.trim(),
     image,
     url: `${publicOrigin()}/@${review.author.handle}/${reviewSlug(review.title.name, review.title.kind, review.title.externalId, review.season)}`,
     type: "article",
